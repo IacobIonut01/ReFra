@@ -61,6 +61,7 @@ import com.dot.gallery.core.decoder.supportPsdDecoder
 import com.dot.gallery.core.decoder.supportJp2Decoder
 import com.dot.gallery.core.decoder.supportTiffDecoder
 import com.dot.gallery.core.decoder.supportRawDecoder
+import com.dot.gallery.core.decoder.supportCameraRawDecoder
 import com.dot.gallery.core.workers.enqueueCaptureTimeIndex
 import com.dot.gallery.core.workers.enqueueDuplicateHash
 import com.dot.gallery.core.workers.enqueueMetadataLocationRepair
@@ -174,6 +175,7 @@ class GalleryApp : Application(), SingletonSketch.Factory, ComponentOwner {
             supportJp2Decoder()
             supportTiffDecoder()
             supportRawDecoder()
+            supportCameraRawDecoder()
             supportVaultDecoder()
             supportCloudMedia()
             supportLocalThumbnailDecoders()
