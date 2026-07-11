@@ -568,7 +568,7 @@ fun <T : Media> ZoomablePagerImage(
             }
         }
     }
-    // Region decoder for formats Android's BitmapRegionDecoder can't subsample (PSD/JP2/TIFF/SVG).
+    // Region decoder for formats Android's BitmapRegionDecoder can't subsample (PSD/JP2/TIFF/SVG/RAW).
     // Without this they only show the screen-resolution base painter and look blurry when zoomed.
     // RAW develop recipe (per-image, session-scoped). Reading it here makes the region decoder
     // rebuild whenever the Develop sheet tunes the recipe, live re-rendering the zoomed image.
@@ -590,6 +590,7 @@ fun <T : Media> ZoomablePagerImage(
             // native lib is unavailable (ABI without prebuilt libs).
             media.isRaw && NativeRawDecoder.isAvailable && rawParams != null ->
                 RawRegionDecoder.forRaw(rawParams)
+            media.isRaw -> FullImageRegionDecoder.forCameraRaw()
             else -> null
         }
     }
