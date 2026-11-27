@@ -1,5 +1,9 @@
 package com.dot.gallery.editor.ui
 
+import androidx.compose.animation.core.animate
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Spring
@@ -8,6 +12,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
@@ -85,6 +90,7 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -119,6 +125,8 @@ import com.dot.gallery.editor.render.photo.PhotoEditorState
 import com.dot.gallery.editor.render.photo.PhotoExportResult
 import com.dot.gallery.editor.ui.generated.resources.Res
 import com.dot.gallery.editor.ui.generated.resources.editor_history_title
+import com.dot.gallery.editor.ui.generated.resources.editor_tip_hold_compare
+import com.dot.gallery.editor.ui.generated.resources.editor_tip_photo_scrub
 import com.dot.gallery.editor.ui.generated.resources.editor_tool_desc_history
 import com.dot.gallery.editor.ui.generated.resources.editor_tool_desc_layers
 import com.dot.gallery.editor.ui.generated.resources.editor_tool_desc_open_in
@@ -159,8 +167,11 @@ import com.dot.gallery.editor.ui.icons.EditorSymbols
 import com.dot.gallery.editor.ui.icons.Layers
 import com.dot.gallery.editor.ui.icons.RestartAlt
 import androidx.compose.ui.platform.LocalDensity
+import kotlin.math.abs
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
 
@@ -531,10 +542,17 @@ fun PhotoEditorContent(
         canvasRefocusTick++
     }
 
+    // The pill menus (Save, the crop aspect) open as glass in the editor's
+    // own window; Back closes an open one before anything else.
+    val editorOverlay = remember { EditorOverlayState() }
+    // The photo as Light's scrubber: the tool publishes, the canvas swipes.
+    val photoScrub = remember { PhotoScrubState() }
+
     fun requestClose() {
         val current = latestState
         when {
             showDiscardDialog || showCancelExportDialog -> Unit
+            editorOverlay.isOpen -> editorOverlay.dismiss()
             workspace.pinEditorOpen && workspace.settingsOpen ->
                 workspace.pinEditorOpen = false
             workspace.settingsOpen -> {
@@ -602,7 +620,10 @@ fun PhotoEditorContent(
         val hazeState = remember { HazeState() }
         CompositionLocalProvider(
             LocalEditorHazeState provides hazeState,
-            LocalHazePerformanceMode provides HazePerformanceMode.Performance
+            // The photo editor wears the redesigned chrome.
+            LocalPhotoEditorChrome provides true,
+            LocalHazePerformanceMode provides HazePerformanceMode.Performance,
+            LocalEditorOverlay provides editorOverlay
         ) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val windowWidthDp = maxWidth.value
@@ -924,7 +945,8 @@ fun PhotoEditorContent(
                 )
                 CompositionLocalProvider(
                     LocalPhotoLayerToolContext provides layerToolContext,
-                    LocalPhotoToolUiState provides toolUiState
+                    LocalPhotoToolUiState provides toolUiState,
+                    LocalPhotoScrub provides photoScrub
                 ) {
                 if (focused) {
                     EditorCanvas(
@@ -1063,14 +1085,19 @@ fun PhotoEditorContent(
                     // workspace (with the modal Tools catalogue and pin
                     // manager over it), the tool surface, the Layers
                     // workspace.
-                    when {
-                        workspace.toolPanelExpanded &&
-                            workspace.panel == EditorWorkspacePanel.Edit ->
-                            PhotoToolCompact(compactArgs)
-                        workspace.toolPanelExpanded &&
-                            workspace.panel == EditorWorkspacePanel.Layers ->
-                            PhotoLayersCompact(compactArgs)
-                        else -> PhotoWorkspaceCompact(compactArgs)
+                    Box(Modifier.fillMaxSize()) {
+                        when {
+                            workspace.toolPanelExpanded &&
+                                workspace.panel == EditorWorkspacePanel.Edit ->
+                                PhotoToolCompact(compactArgs)
+                            workspace.toolPanelExpanded &&
+                                workspace.panel == EditorWorkspacePanel.Layers ->
+                                PhotoLayersCompact(compactArgs)
+                            else -> PhotoWorkspaceCompact(compactArgs)
+                        }
+                        // The pill menus float over every compact surface,
+                        // in the same window, so their glass blurs the photo.
+                        EditorOverlayLayer(editorOverlay)
                     }
                 } else {
                     // Everything that is not a compact window.
@@ -1482,6 +1509,13 @@ private fun PhotoWorkspaceCompact(args: PhotoCompactArgs) {
     LaunchedEffect(toolsSheetVisible) {
         if (!toolsSheetVisible) toolsSheetBody.reset()
     }
+    // Typing in the search: the sheet grows as for a scrolled list, and the
+    // list ends above the keyboard (the editor ignores it otherwise), so the
+    // matches stay in sight.
+    val imeVisible = WindowInsets.ime.getBottom(density) > 0
+    LaunchedEffect(imeVisible, toolsSheetVisible) {
+        if (imeVisible && toolsSheetVisible) toolsSheetBody.onScrolledFromTop(true)
+    }
     EditorSheetLayout(
         state = toolsSheetState,
         // The sheet hides at rest — 1 dp is the smallest legal peek,
@@ -1507,6 +1541,30 @@ private fun PhotoWorkspaceCompact(args: PhotoCompactArgs) {
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(32.dp)
+                        // Pulling the pill up grows the sheet to its full
+                        // height, as scrolling the list does; a downward
+                        // pull stays the sheet's own drag.
+                        .pointerInput(Unit) {
+                            val slop = viewConfiguration.touchSlop
+                            awaitEachGesture {
+                                val down = awaitFirstDown(requireUnconsumed = false)
+                                var total = Offset.Zero
+                                while (true) {
+                                    val event = awaitPointerEvent()
+                                    val change = event.changes
+                                        .firstOrNull { it.id == down.id } ?: break
+                                    if (!change.pressed) break
+                                    total += change.positionChange()
+                                    if (total.getDistance() > slop) {
+                                        if (total.y < 0f && abs(total.y) > abs(total.x)) {
+                                            change.consume()
+                                            toolsSheetBody.onScrolledFromTop(true)
+                                        }
+                                        break
+                                    }
+                                }
+                            }
+                        }
                         .testTag(TAG_MODAL_DRAG_HANDLE),
                     contentAlignment = Alignment.Center
                 ) {
@@ -1526,6 +1584,7 @@ private fun PhotoWorkspaceCompact(args: PhotoCompactArgs) {
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(with(density) { toolsSheetBodyPx.toDp() })
+                        .imePadding()
                         .testTag(TAG_CATALOGUE_CONTENT)
                 ) {
                     if (toolsSheetVisible) {
@@ -1769,10 +1828,11 @@ private fun PhotoToolCompact(args: PhotoCompactArgs) {
     val topInset = safeInsets.calculateTopPadding()
     val bottomInset = safeInsets.calculateBottomPadding()
     val dockLane = EditorV2Layout.PhoneToolbarRegion + bottomInset
-    // The card rests above the dock: the sheet's foot is the dock lane,
-    // left transparent, so the card never overlaps it.
+    // The card rests above the dock: the sheet's foot is the dock lane plus
+    // a small gap, left transparent, so the card never touches the dock
+    // (which fills its 70 dp region).
     val cardPad = 0.dp
-    val sheetFoot = dockLane
+    val sheetFoot = dockLane + EditorFrame.DockGap
     // Large text grows the card's rows; the resting card reserves that
     // growth instead of clipping the ruler or pushing it under the pill.
     val fontScale = LocalDensity.current.fontScale
@@ -1799,10 +1859,15 @@ private fun PhotoToolCompact(args: PhotoCompactArgs) {
     var measuredCardHeight by remember(activeTool, fontScale) {
         mutableStateOf<Dp?>(null)
     }
+    // A card with a second stage says so: a handle on top and the dashed
+    // arrow at its foot, which both of its heights make room for.
+    val expandable = !focusMode && !autoSized &&
+        photoToolSheetHeight(activeTool) > photoToolSheetPeek(activeTool)
+    val hintHeight = if (expandable) PhotoToolExpandHintHeight else 0.dp
     val targetCardPeek = when {
         focusMode -> PhotoToolFocusCardHeight + textGrowth
         autoSized -> measuredCardHeight ?: AutoSizedSheetFallback
-        else -> photoToolSheetPeek(activeTool) + textGrowth
+        else -> photoToolSheetPeek(activeTool) + textGrowth + hintHeight
     }
     val animatedCardPeek by animateDpAsState(
         targetValue = targetCardPeek,
@@ -1813,7 +1878,7 @@ private fun PhotoToolCompact(args: PhotoCompactArgs) {
         targetValue = when {
             focusMode || autoSized -> targetCardPeek
             else -> maxOf(
-                photoToolSheetHeight(activeTool) + textGrowth,
+                photoToolSheetHeight(activeTool) + textGrowth + hintHeight,
                 targetCardPeek
             )
         },
@@ -1846,7 +1911,44 @@ private fun PhotoToolCompact(args: PhotoCompactArgs) {
     val expanded by remember(sheetState, peekPx) {
         derivedStateOf { expansion() > 0.5f }
     }
+    val sheetScope = rememberCoroutineScope()
     val histogramPrefs = args.histogramPrefs
+    val scrub = LocalPhotoScrub.current
+    // Two quiet tips, each shown once: the photo swipe the first time Light
+    // opens, hold-to-compare after the first edit.
+    val tipStore = LocalEditorSettingsStore.current
+    val scrubTip = stringResource(Res.string.editor_tip_photo_scrub)
+    val compareTip = stringResource(Res.string.editor_tip_hold_compare)
+    var tipText by remember { mutableStateOf("") }
+    var tipVisible by remember { mutableStateOf(false) }
+    LaunchedEffect(activeTool) {
+        if (activeTool == EditorToolIds.PhotoLight && tipStore != null &&
+            !tipStore.settings.photoScrubTipSeen
+        ) {
+            tipText = scrubTip
+            tipVisible = true
+            // Leaving Light early takes the tip along, unseen.
+            try {
+                delay(PHOTO_TIP_MS)
+                tipStore.update { it.copy(photoScrubTipSeen = true) }
+            } finally {
+                tipVisible = false
+            }
+        }
+    }
+    LaunchedEffect(args.state.isDirty) {
+        if (args.state.isDirty && tipStore != null && !tipStore.settings.compareTipSeen) {
+            delay(1_200)
+            tipText = compareTip
+            tipVisible = true
+            try {
+                delay(PHOTO_TIP_MS)
+                tipStore.update { it.copy(compareTipSeen = true) }
+            } finally {
+                tipVisible = false
+            }
+        }
+    }
     // Focus belongs to the Light card: switching tools drops it so the
     // next Light visit starts on the full card.
     LaunchedEffect(activeTool) {
@@ -1897,7 +1999,20 @@ private fun PhotoToolCompact(args: PhotoCompactArgs) {
                                 args.toolUiState.lightTab == LightTab.Basics,
                             atRest = { expansion() < 0.05f },
                             onEnterFocus = { args.workspace.focusMode = true },
-                            onExitFocus = { args.workspace.focusMode = false }
+                            onExitFocus = { args.workspace.focusMode = false },
+                            expandHint = expandable,
+                            expanded = expanded,
+                            onToggleExpand = {
+                                sheetScope.launch {
+                                    if (expanded) sheetState.partialExpand() else sheetState.expand()
+                                }
+                            },
+                            // Pulled away by its handle, the tool closes and
+                            // keeps its work, like Close.
+                            onDismissTool = {
+                                args.actions.applyToolEdit()
+                                args.onCollapseContext()
+                            }
                         )
                     }
                 },
@@ -1913,17 +2028,20 @@ private fun PhotoToolCompact(args: PhotoCompactArgs) {
                         mediaCornerRadius = 0.dp,
                         showFooter = false,
                         showBeforeChip = false,
-                        // Tools that own a fixed interactive surface keep
-                        // a handle-safe field above the card. The crop
-                        // family is the exception: its media runs full
-                        // bleed under the header and its action row,
-                        // while the frame frames its own field below them
-                        // (the row is 48 dp plus two 8 dp gaps).
-                        fitFieldInsets = if (boundedField && !isCrop && !isPerspective) {
+                        // Tools that own a fixed handle on the photo (lens
+                        // blur's disc, the layer tools) keep a handle-safe
+                        // field above the card. The crop family runs full
+                        // bleed under the header and its action row while
+                        // the frame frames its own field below them, and the
+                        // retouch tools (Markup) share Light's full-bleed
+                        // photo, so it stays put when switching tools; their
+                        // brush field still clears the ink pill row.
+                        fitFieldInsets = if (boundedField && !isCrop && !isPerspective &&
+                            activeTool !in RETOUCH_RESET_ROW_TOOLS
+                        ) {
                             PaddingValues(
                                 start = 0.dp,
-                                top = topInset +
-                                    if (activeTool in RETOUCH_RESET_ROW_TOOLS) 184.dp else 124.dp,
+                                top = topInset + 124.dp,
                                 end = 0.dp,
                                 bottom = sheetPeekHeight
                             )
@@ -2031,7 +2149,32 @@ private fun PhotoToolCompact(args: PhotoCompactArgs) {
                         },
                         modifier = Modifier
                             .fillMaxSize()
+                            .then(
+                                if (scrub != null) {
+                                    // Light: a sideways swipe on the photo
+                                    // changes the value, up or down picks
+                                    // the parameter.
+                                    Modifier.photoScrub(
+                                        state = scrub,
+                                        enabled = activeTool == EditorToolIds.PhotoLight &&
+                                            !args.viewport.compareSplit,
+                                        zoom = { args.viewport.zoom }
+                                    )
+                                } else {
+                                    Modifier
+                                }
+                            )
                             .testTag(TAG_PHOTO_CANVAS)
+                    )
+                    if (scrub != null) {
+                        PhotoScrubHud(scrub, Modifier.align(Alignment.Center))
+                    }
+                    PhotoTip(
+                        visible = tipVisible,
+                        text = tipText,
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(bottom = sheetPeekHeight + 12.dp)
                     )
                     Column(
                         modifier = Modifier
@@ -2061,8 +2204,8 @@ private fun PhotoToolCompact(args: PhotoCompactArgs) {
                                         // throw the tool away.
                                         args.workspace.focusMode = false
                                     } else {
-                                        // Back keeps the tool's changes,
-                                        // like Done.
+                                        // Close keeps the tool's changes
+                                        // as one history step.
                                         args.actions.applyToolEdit()
                                         args.onCollapseContext()
                                     }
@@ -2078,10 +2221,13 @@ private fun PhotoToolCompact(args: PhotoCompactArgs) {
                                 modifier = Modifier.testTag(TAG_PHOTO_HEADER)
                             )
                         }
-                        // Done and Reset for whichever tool is open: one bar,
-                        // the same place for every tool, under the header.
+                        // Reset for whichever tool is open: one bar, the same
+                        // place for every tool, under the header. No title —
+                        // the dock names the open tool. There is no Done:
+                        // Close, Back, another tool and Save all keep the
+                        // tool's work.
                         ToolActionBar(
-                            title = photoToolTitle(activeTool),
+                            title = null,
                             resetLabel = args.toolMenu.resetParameterLabel,
                             resetEnabled = args.toolMenu.resetParameterEnabled &&
                                 !args.state.interactionActive,
@@ -2091,12 +2237,8 @@ private fun PhotoToolCompact(args: PhotoCompactArgs) {
                             } else {
                                 TAG_RESET_TOOL
                             },
-                            doneEnabled = !args.state.interactionActive,
-                            onDone = {
-                                args.actions.applyToolEdit()
-                                args.workspace.focusMode = false
-                                args.onCollapseContext()
-                            }
+                            doneEnabled = false,
+                            onDone = null
                         )
                         // The contextual tools name the layer they act
                         // on; Double exposure's context is the document
@@ -2153,47 +2295,45 @@ private fun PhotoToolCompact(args: PhotoCompactArgs) {
             }
         }
     }
-    if (args.workspace.catalogueOpen) {
-        ModalBottomSheet(
-            onDismissRequest = { args.workspace.catalogueOpen = false },
-            sheetState = rememberModalBottomSheetState(
-                skipPartiallyExpanded = true
-            ),
-            dragHandle = { BottomSheetDefaults.DragHandle() }
-        ) {
-            Column(Modifier.testTag(TAG_EDITOR_CATALOGUE_SHEET)) {
-                EditorToolCatalogueSheet(
-                    entries = args.toolEntries,
-                    state = args.state,
-                    activeTool = activeTool,
-                    enabled = args.imageCapable,
-                    onSelect = { tool ->
-                        // selectTool keeps the outgoing tool's changes.
-                        args.onSelectTool(tool)
-                    },
-                    title = stringResource(Res.string.editor_all_tools),
-                    pinnedIds = args.workspace.pinnedPhotoDestinations
-                        .mapNotNull { destination ->
-                            if (destination == PHOTO_PIN_LAYERS) {
-                                null
-                            } else {
-                                EditorToolId(destination)
-                            }
+    // Over an open tool, All tools is a glass sheet in the editor's own
+    // window (a modal sheet's window cannot blur the photo behind it).
+    EditorGlassSheetOverlay(
+        visible = args.workspace.catalogueOpen,
+        onDismiss = { args.workspace.catalogueOpen = false }
+    ) {
+        Column(Modifier.weight(1f).testTag(TAG_EDITOR_CATALOGUE_SHEET)) {
+            EditorToolCatalogueSheet(
+                modifier = Modifier.weight(1f),
+                entries = args.toolEntries,
+                state = args.state,
+                activeTool = activeTool,
+                enabled = args.imageCapable,
+                onSelect = { tool ->
+                    // selectTool keeps the outgoing tool's changes.
+                    args.onSelectTool(tool)
+                },
+                title = stringResource(Res.string.editor_all_tools),
+                pinnedIds = args.workspace.pinnedPhotoDestinations
+                    .mapNotNull { destination ->
+                        if (destination == PHOTO_PIN_LAYERS) {
+                            null
+                        } else {
+                            EditorToolId(destination)
                         }
-                        .toSet(),
-                    onTogglePin = { id ->
-                        args.workspace.pinFromCatalogue(id.value)
-                    },
-                    isPinnable = { id ->
-                        id.value in PHOTO_PINNABLE_DESTINATIONS
-                    },
-                    onEditPins = {
-                        args.workspace.pinEditorOpen = true
-                    },
-                    showDragHandle = false,
-                    extraCells = photoPhoneCatalogueExtras(args)
-                )
-            }
+                    }
+                    .toSet(),
+                onTogglePin = { id ->
+                    args.workspace.pinFromCatalogue(id.value)
+                },
+                isPinnable = { id ->
+                    id.value in PHOTO_PINNABLE_DESTINATIONS
+                },
+                onEditPins = {
+                    args.workspace.pinEditorOpen = true
+                },
+                showDragHandle = false,
+                extraCells = photoPhoneCatalogueExtras(args)
+            )
         }
     }
     if (args.workspace.pinEditorOpen) {
@@ -2205,8 +2345,11 @@ private fun PhotoToolCompact(args: PhotoCompactArgs) {
     }
 }
 
-/** The card's top drag strip — no painted handle in the approved card. */
-private val PhotoToolCardHandleHeight = 12.dp
+/** How long a one-time photo tip stays up. */
+private const val PHOTO_TIP_MS = 3_800L
+
+/** The top drag strip of a card that opens further: its pill sits 4 dp under the edge. */
+private val PhotoToolCardHandleHeight = 16.dp
 
 /** The focus card's fixed height — the carousel title plus its ruler,
  *  with the same 16 dp breathing room below the scrubber as at the sides. */
@@ -2223,21 +2366,23 @@ private val SheetHeightSpring = spring<Dp>(
 
 /**
  * The open tool's bar under the header, shared by the phone and the
- * large workspace: Reset on the leading side when the tool publishes
- * one, the tool title centred, Done on the trailing side. The label
- * Reset carries names what it resets for talkback; the visible text is
- * "Reset".
+ * video workspace: Reset on the leading side when the tool publishes
+ * one, the tool title centred, Done on the trailing side when the
+ * surface has a Done step ([onDone]; the photo editor has none — leaving
+ * a tool keeps its work). The label Reset carries names what it resets
+ * for talkback; the visible text is "Reset".
  */
 @Composable
 internal fun ToolActionBar(
-    title: String,
+    /** Null: no title (the photo editor's phone bar; the dock names the tool). */
+    title: String?,
     subtitle: String? = null,
     resetLabel: String?,
     resetEnabled: Boolean,
     onReset: (() -> Unit)?,
     resetTag: String,
     doneEnabled: Boolean,
-    onDone: () -> Unit,
+    onDone: (() -> Unit)?,
     modifier: Modifier = Modifier,
     barTag: String = TAG_TOOL_ACTIONS,
     doneTag: String = TAG_TOOL_APPLY
@@ -2293,13 +2438,13 @@ internal fun ToolActionBar(
                 }
             }
         }
-        Column(
+        if (title != null || subtitle != null) Column(
             modifier = Modifier
                 .align(Alignment.Center)
                 .padding(horizontal = if (narrow) 100.dp else 120.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text(
+            if (title != null) Text(
                 text = title,
                 style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.onSurface,
@@ -2314,7 +2459,7 @@ internal fun ToolActionBar(
                 overflow = TextOverflow.Ellipsis
             )
         }
-        WorkbenchPrimaryAction(
+        if (onDone != null) WorkbenchPrimaryAction(
             label = stringResource(Res.string.editor_done),
             onClick = onDone,
             enabled = doneEnabled,
@@ -2351,10 +2496,37 @@ private fun ColumnScope.PhotoSheetContent(
     canFocus: Boolean,
     atRest: () -> Boolean,
     onEnterFocus: () -> Unit,
-    onExitFocus: () -> Unit
+    onExitFocus: () -> Unit,
+    expandHint: Boolean = false,
+    expanded: Boolean = false,
+    onToggleExpand: () -> Unit = {},
+    onDismissTool: () -> Unit = {}
 ) {
     val histogramPrefs = LocalPhotoHistogramPrefs.current
     val density = LocalDensity.current
+    // Pulling a card down by its handle at rest takes it along with the
+    // finger; far enough, and the tool closes.
+    var dismissDrag by remember { mutableFloatStateOf(0f) }
+    val dismissScope = rememberCoroutineScope()
+    val latestAtRest by rememberUpdatedState(atRest)
+    val latestDismissTool by rememberUpdatedState(onDismissTool)
+    fun settleDismiss(cancelled: Boolean = false) {
+        val start = dismissDrag
+        if (start <= 0f) return
+        dismissScope.launch {
+            if (!cancelled && start > with(density) { 72.dp.toPx() }) {
+                animate(start, start + with(density) { 240.dp.toPx() }, animationSpec = tween(160)) { v, _ ->
+                    dismissDrag = v
+                }
+                latestDismissTool()
+                dismissDrag = 0f
+            } else {
+                animate(start, 0f, animationSpec = spring(stiffness = Spring.StiffnessMediumLow)) { v, _ ->
+                    dismissDrag = v
+                }
+            }
+        }
+    }
     // The sheet lane always measures the expanded card so the scaffold
     // owns a real travel range; the card inside only paints [cardHeight],
     // which keeps its foot glued above the dock at every offset.
@@ -2374,7 +2546,7 @@ private fun ColumnScope.PhotoSheetContent(
     ) {
         PhotoToolSheetSurface(
             expansion = expansion,
-            modifier = if (autoHeight) {
+            modifier = Modifier.graphicsLayer { translationY = dismissDrag }.then(if (autoHeight) {
                 Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 12.dp)
@@ -2393,7 +2565,7 @@ private fun ColumnScope.PhotoSheetContent(
                     .padding(horizontal = 12.dp)
                     .height(cardHeight + cardPad)
                     .testTag(TAG_V3_SHEET_BODY)
-            }
+            })
         ) {
             Column(
                 Modifier
@@ -2401,33 +2573,69 @@ private fun ColumnScope.PhotoSheetContent(
                         if (autoHeight) Modifier.fillMaxWidth()
                         else Modifier.fillMaxSize()
                     )
-                    // The card's own 28 dp shape is the content's clip —
-                    // a scrolled strip never paints outside the corners.
-                    .clip(RoundedCornerShape(28.dp))
+                    // The card's own shape is the content's clip — a
+                    // scrolled strip never paints outside the corners.
+                    .clip(RoundedCornerShape(EditorFrame.Card))
             ) {
                 if (!focusMode && showHandle) Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(PhotoToolCardHandleHeight)
-                        .testTag(TAG_V3_SHEET_HANDLE),
-                    contentAlignment = Alignment.Center
+                        // Up opens the card (the sheet's own drag); down at
+                        // rest pulls the card away and closes the tool.
+                        .pointerInput(Unit) {
+                            val slop = viewConfiguration.touchSlop
+                            awaitEachGesture {
+                                val down = awaitFirstDown(requireUnconsumed = false)
+                                // Only a pull that starts at rest closes the
+                                // tool; one that folds an open card down
+                                // just folds it.
+                                val startedAtRest = latestAtRest()
+                                var tracking = false
+                                var cancelled = false
+                                var total = 0f
+                                while (true) {
+                                    val event = awaitPointerEvent()
+                                    val change = event.changes
+                                        .firstOrNull { it.id == down.id } ?: break
+                                    if (!change.pressed) {
+                                        // A cancel arrives as a consumed up.
+                                        cancelled = change.isConsumed
+                                        break
+                                    }
+                                    val dy = change.positionChange().y
+                                    if (!tracking) {
+                                        total += dy
+                                        if (total > slop && startedAtRest) {
+                                            tracking = true
+                                        } else if (total < -slop) {
+                                            break
+                                        }
+                                    }
+                                    if (tracking) {
+                                        change.consume()
+                                        dismissDrag = (dismissDrag + dy).coerceAtLeast(0f)
+                                    }
+                                }
+                                // A cancelled pull springs back.
+                                if (tracking) settleDismiss(cancelled)
+                            }
+                        }
+                        .testTag(TAG_V3_SHEET_HANDLE)
                 ) {
-                    // The card's grab affordance — the same 32×4 pill the
-                    // sheets use — except on the crop card, whose reference
-                    // draws none.
-                    if (args.workspace.activeTool != EditorToolIds.PhotoCrop &&
-                        args.workspace.activeTool != EditorToolIds.PhotoPerspective
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(width = 32.dp, height = 4.dp)
-                                .clip(RoundedCornerShape(2.dp))
-                                .background(
-                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                        .copy(alpha = 0.4f)
-                                )
-                        )
-                    }
+                    // The card's grab affordance: the same 32×4 pill the
+                    // sheets use, near the card's top edge with room below.
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .padding(top = 4.dp)
+                            .size(width = 32.dp, height = 4.dp)
+                            .clip(RoundedCornerShape(2.dp))
+                            .background(
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                                    .copy(alpha = 0.4f)
+                            )
+                    )
                 }
                 val scrollState = rememberScrollState()
                 var focusDrag by remember { mutableFloatStateOf(0f) }
@@ -2535,6 +2743,15 @@ private fun ColumnScope.PhotoSheetContent(
                         }
                     }
                 }
+                // The card opens further: the dashed arrow at its foot says
+                // so, and a tap on it opens or closes the card.
+                if (expandHint) PhotoCardExpandHint(
+                    expanded = expanded,
+                    onClick = onToggleExpand,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(PhotoToolExpandHintHeight)
+                )
             }
         }
         if (cardPad <= 0.dp) {
@@ -2553,12 +2770,13 @@ private fun ColumnScope.PhotoSheetContent(
 @Composable
 private fun PhotoLayersCompact(args: PhotoCompactArgs) {
     // The same chrome as a tool: the document header, the tool bar with
-    // Done, the photo, a floating card with the layer list, and the dock.
+    // the panel's name, the photo, a floating card with the layer list,
+    // and the dock. Close and Back leave the panel; there is no Done.
     val safeInsets = WindowInsets.safeDrawing.exclude(WindowInsets.ime).asPaddingValues()
     val topInset = safeInsets.calculateTopPadding()
     val bottomInset = safeInsets.calculateBottomPadding()
     val glass = editorGlassColors()
-    val cardShape = RoundedCornerShape(24.dp)
+    val cardShape = RoundedCornerShape(EditorFrame.Card)
     Column(Modifier.fillMaxSize()) {
         Box(
             modifier = Modifier
@@ -2578,15 +2796,6 @@ private fun PhotoLayersCompact(args: PhotoCompactArgs) {
                 modifier = Modifier.testTag(TAG_PHOTO_HEADER)
             )
         }
-        ToolActionBar(
-            title = stringResource(Res.string.editor_layers),
-            resetLabel = null,
-            resetEnabled = false,
-            onReset = null,
-            resetTag = TAG_RESET_TOOL,
-            doneEnabled = !args.state.interactionActive,
-            onDone = args.onCollapseContext
-        )
         StatusStrips(
             state = args.state,
             actions = args.actions,

@@ -329,11 +329,13 @@ class CropToolUiTest {
         awaitState { it.toolEditing }
         val before = s.state.value.document!!.geometry
 
+        // The band's scale follows the finger under its fixed needle, so a
+        // drag to the left brings the higher angles under it.
         onNodeWithTag(TAG_STRAIGHTEN).performTouchInput {
             down(center)
-            moveTo(center + Offset(width * 0.05f, 0f))
-            moveTo(center + Offset(width * 0.1f, 0f))
-            moveTo(center + Offset(width * 0.15f, 0f))
+            moveTo(center - Offset(width * 0.05f, 0f))
+            moveTo(center - Offset(width * 0.1f, 0f))
+            moveTo(center - Offset(width * 0.15f, 0f))
             up()
         }
         awaitState { !it.interactionActive && it.document?.geometry?.warp?.rotationDegrees != 0f }

@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -17,6 +19,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.clickable
@@ -87,6 +90,10 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.dot.gallery.editor.ui.icons.EditorSymbols
 import com.dot.gallery.editor.ui.icons.ZoomIn
+import dev.chrisbanes.haze.HazeInput
+import dev.chrisbanes.haze.blur.HazeBlurStyle
+import dev.chrisbanes.haze.blur.HazeColorEffect
+import dev.chrisbanes.haze.blur.hazeBlur
 import dev.chrisbanes.haze.hazeSource
 import com.dot.gallery.editor.ui.icons.Compare
 import com.dot.gallery.editor.ui.icons.KeyboardArrowDown
@@ -114,10 +121,6 @@ import com.github.panpf.zoomimage.ZoomImage
 import com.github.panpf.zoomimage.subsampling.ImageInfo
 import com.github.panpf.zoomimage.subsampling.SubsamplingImage
 import com.github.panpf.zoomimage.compose.zoom.ZoomableState
-import dev.chrisbanes.haze.HazeInput
-import dev.chrisbanes.haze.blur.HazeBlurStyle
-import dev.chrisbanes.haze.blur.HazeColorEffect
-import dev.chrisbanes.haze.blur.hazeBlur
 import kotlin.math.abs
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -542,6 +545,10 @@ internal fun EditorCanvas(
                     // (navigator, focus bars) lives outside it, so sampling
                     // never reads the consumers back into the backdrop.
                     .hazeSource(LocalEditorHazeState.current)
+                    // The workspace colour is part of the backdrop: glass
+                    // over an empty stretch (no photo behind it) blurs this
+                    // instead of nothing, so it reads as the same glass.
+                    .background(surroundColor ?: editorColors.canvas)
                     .focusRequester(focusRequester)
                     .pointerInput(viewport) {
                         awaitPointerEventScope {
@@ -925,7 +932,20 @@ internal fun EditorCanvas(
                 Box(
                     modifier = Modifier
                         .align(Alignment.TopCenter)
-                        .padding(top = with(density) { cardTop.toDp() } + 12.dp)
+                        // On the photo's top edge, but never under the
+                        // camera cutout, the header or the row under it
+                        // (full-bleed layouts start the card at the top).
+                        .padding(
+                            top = maxOf(
+                                with(density) {
+                                    (cardTop + (cardHeight - fitSizeInt.height) / 2f)
+                                        .coerceAtLeast(cardTop)
+                                        .toDp()
+                                },
+                                WindowInsets.statusBars.asPaddingValues()
+                                    .calculateTopPadding() + 128.dp
+                            ) + 12.dp
+                        )
                         .clip(RoundedCornerShape(16.dp))
                         .chromeBlur(RoundedCornerShape(16.dp))
                         .testTag(TAG_COMPARE)
@@ -1267,14 +1287,25 @@ internal fun UtilityChip(
 /**
  * The floating chrome material — a backdrop blur over the canvas
  * (haze, same 12 dp recipe as [EditorFloatingPanel]) under a tinted
- * fill, so chips legibly ride whatever the media does behind them.
- * With the host's blur disabled the same shape stays opaque.
+ * fill ([baseColor], surfaceContainerHigh by default), so chips legibly
+ * ride whatever the media does behind them. In the photo editor it is
+ * the editor's one glass ([editorSheetBlur], panelGlass by default), so
+ * they match every other floating surface there. With the host's blur
+ * disabled the same shape stays opaque.
  */
 @Composable
 internal fun Modifier.chromeBlur(
     shape: Shape,
-    baseColor: Color = MaterialTheme.colorScheme.surfaceContainerHigh
-): Modifier {
+    baseColor: Color? = null
+): Modifier = if (LocalPhotoEditorChrome.current) {
+    editorSheetBlur(shape, baseColor ?: editorGlassColors().panelGlass)
+} else {
+    classicChromeBlur(shape, baseColor ?: MaterialTheme.colorScheme.surfaceContainerHigh)
+}
+
+/** The classic chrome material, as the video editor wears it. */
+@Composable
+private fun Modifier.classicChromeBlur(shape: Shape, baseColor: Color): Modifier {
     val prefs = LocalEditorUiPreferences.current
     val haze = LocalEditorHazeState.current
     val style = remember(baseColor) {

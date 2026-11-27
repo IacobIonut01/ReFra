@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -29,6 +28,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -265,8 +265,7 @@ internal fun EditorHomeHeader(
                 onSave = onSave,
                 onSaveAndOpen = onSaveAndOpen,
                 rawSource = state.info?.isRaw == true,
-                label = saveLabel,
-                tonal = state.toolEditing
+                label = saveLabel
             )
         } else {
             EditorSaveIconSplit(
@@ -275,8 +274,7 @@ internal fun EditorHomeHeader(
                 onSave = onSave,
                 onSaveAndOpen = onSaveAndOpen,
                 rawSource = state.info?.isRaw == true,
-                label = saveLabel,
-                tonal = state.toolEditing
+                label = saveLabel
             )
         }
     }
@@ -338,7 +336,9 @@ private fun EditorApplyPill(
 /**
  * The document's save action: a filled pill that opens its options on a
  * tap — the copy itself, or the copy plus opening it. There is no
- * overwrite (D2).
+ * overwrite (D2). It is the editor's one commit, so it stays filled while
+ * a tool is open (saving keeps the tool's work first); with nothing to
+ * save it is the header's glass with a faded label.
  */
 @Composable
 private fun EditorSavePill(
@@ -348,68 +348,62 @@ private fun EditorSavePill(
     label: String,
     modifier: Modifier = Modifier,
     onSaveAndOpen: (() -> Unit)? = null,
-    rawSource: Boolean = false,
-    tonal: Boolean = false
+    rawSource: Boolean = false
 ) {
-    val filled = enabled && !tonal
-    val container = if (filled) {
-        MaterialTheme.colorScheme.primary
-    } else {
-        // Dark chrome, not a light overlay: the pill sits on the photo.
-        MaterialTheme.colorScheme.surfaceContainerHigh
-    }
-    val content = if (filled) {
+    val content = if (enabled) {
         MaterialTheme.colorScheme.onPrimary
-    } else if (enabled) {
-        MaterialTheme.colorScheme.onSurface
     } else {
         MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
     }
     val menuLabel = stringResource(Res.string.editor_save_menu)
     var menuOpen by remember { mutableStateOf(false) }
     val pillLabel = if (rawSource) stringResource(Res.string.editor_raw_export_action) else label
-    Box(modifier = modifier) {
-        Row(
-            modifier = Modifier
-                .height(48.dp)
-                .clip(RoundedCornerShape(24.dp))
-                .background(container)
-                .testTag(TAG_SAVE)
-                .clickable(
-                    enabled = enabled,
-                    role = Role.Button,
-                    onClickLabel = menuLabel,
-                    // A RAW has no container to follow: its one action asks.
-                    onClick = { if (rawSource) onSave() else menuOpen = true }
+    // The options drop out of the pill itself, as one shape.
+    PillDropMenuHost(
+        expanded = menuOpen,
+        onDismiss = { menuOpen = false },
+        pillCorner = 24.dp,
+        menuCorner = EditorFrame.Card,
+        modifier = modifier,
+        pill = { bottom ->
+            Row(
+                modifier = Modifier
+                    .height(48.dp)
+                    .saveSurface(enabled, RoundedCornerShape(24.dp, 24.dp, bottom, bottom))
+                    .testTag(TAG_SAVE)
+                    .clickable(
+                        enabled = enabled,
+                        role = Role.Button,
+                        onClickLabel = menuLabel,
+                        // A RAW has no container to follow: its one action asks.
+                        onClick = { if (rawSource) onSave() else menuOpen = true }
+                    )
+                    .padding(horizontal = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(
+                    imageVector = EditorSymbols.Check,
+                    contentDescription = null,
+                    tint = content,
+                    modifier = Modifier.size(20.dp)
                 )
-                .padding(horizontal = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Icon(
-                imageVector = EditorSymbols.Check,
-                contentDescription = null,
-                tint = content,
-                modifier = Modifier.size(20.dp)
-            )
-            Text(
-                text = pillLabel,
-                style = MaterialTheme.typography.labelLarge,
-                color = content,
-                maxLines = 1,
-                softWrap = false
-            )
-            if (!rawSource) Icon(
-                imageVector = EditorSymbols.KeyboardArrowDown,
-                contentDescription = null,
-                tint = content,
-                modifier = Modifier.size(18.dp)
-            )
-        }
-        DropdownMenu(
-            expanded = menuOpen,
-            onDismissRequest = { menuOpen = false }
-        ) {
+                Text(
+                    text = pillLabel,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = content,
+                    maxLines = 1,
+                    softWrap = false
+                )
+                if (!rawSource) Icon(
+                    imageVector = EditorSymbols.KeyboardArrowDown,
+                    contentDescription = null,
+                    tint = content,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+        },
+        items = {
             EditorSaveMenuItems(
                 actions = actions,
                 onSave = onSave,
@@ -417,7 +411,7 @@ private fun EditorSavePill(
                 onDismiss = { menuOpen = false }
             )
         }
-    }
+    )
 }
 
 /**
@@ -435,97 +429,105 @@ private fun EditorSaveIconSplit(
     label: String,
     modifier: Modifier = Modifier,
     onSaveAndOpen: (() -> Unit)? = null,
-    rawSource: Boolean = false,
-    tonal: Boolean = false
+    rawSource: Boolean = false
 ) {
-    val filled = enabled && !tonal
-    val container = if (filled) {
-        MaterialTheme.colorScheme.primary
-    } else {
-        MaterialTheme.colorScheme.surfaceContainerHigh
-    }
-    val content = if (filled) {
+    val content = if (enabled) {
         MaterialTheme.colorScheme.onPrimary
-    } else if (enabled) {
-        MaterialTheme.colorScheme.onSurface
     } else {
         MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
     }
     val menuLabel = stringResource(Res.string.editor_save_menu)
     var menuOpen by remember { mutableStateOf(false) }
     val pillLabel = if (rawSource) stringResource(Res.string.editor_raw_export_action) else label
-    Row(
+    // The options drop out of the pair, as one shape: its outer bottom
+    // corners tighten while the menu is open.
+    PillDropMenuHost(
+        expanded = menuOpen,
+        onDismiss = { menuOpen = false },
+        pillCorner = 24.dp,
+        menuCorner = EditorFrame.Card,
         modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(2.dp)
-    ) {
-        Box(
-            modifier = Modifier
-                .size(48.dp)
-                .clip(
-                    RoundedCornerShape(
-                        topStart = 24.dp, topEnd = 6.dp,
-                        bottomEnd = 6.dp, bottomStart = 24.dp
-                    )
-                )
-                .background(container)
-                .testTag(TAG_SAVE)
-                .clickable(
-                    enabled = enabled,
-                    role = Role.Button,
-                    onClickLabel = pillLabel,
-                    onClick = onSave
-                ),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = EditorSymbols.Check,
-                contentDescription = pillLabel,
-                tint = content,
-                modifier = Modifier.size(24.dp)
-            )
-        }
-        Box(
-            modifier = Modifier
-                .width(32.dp)
-                .height(48.dp)
-                .clip(
-                    RoundedCornerShape(
-                        topStart = 6.dp, topEnd = 24.dp,
-                        bottomEnd = 24.dp, bottomStart = 6.dp
-                    )
-                )
-                .background(container)
-                .testTag(TAG_SAVE_CHEVRON)
-                .clickable(
-                    enabled = enabled,
-                    role = Role.Button,
-                    onClickLabel = menuLabel,
-                    onClick = { menuOpen = true }
-                ),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = EditorSymbols.KeyboardArrowDown,
-                contentDescription = menuLabel,
-                tint = content,
-                modifier = Modifier.size(20.dp)
-            )
-            DropdownMenu(
-                expanded = menuOpen,
-                onDismissRequest = { menuOpen = false }
+        pill = { bottom ->
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(2.dp)
             ) {
-                EditorSaveMenuItems(
-                    actions = actions,
-                    onSave = onSave,
-                    onSaveAndOpen = onSaveAndOpen,
-                    onDismiss = { menuOpen = false }
-                )
+                Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .saveSurface(
+                            enabled,
+                            RoundedCornerShape(
+                                topStart = 24.dp, topEnd = 6.dp,
+                                bottomEnd = 6.dp, bottomStart = bottom
+                            )
+                        )
+                        .testTag(TAG_SAVE)
+                        .clickable(
+                            enabled = enabled,
+                            role = Role.Button,
+                            onClickLabel = pillLabel,
+                            onClick = onSave
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = EditorSymbols.Check,
+                        contentDescription = pillLabel,
+                        tint = content,
+                        modifier = Modifier.size(24.dp)
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .width(32.dp)
+                        .height(48.dp)
+                        .saveSurface(
+                            enabled,
+                            RoundedCornerShape(
+                                topStart = 6.dp, topEnd = 24.dp,
+                                bottomEnd = bottom, bottomStart = 6.dp
+                            )
+                        )
+                        .testTag(TAG_SAVE_CHEVRON)
+                        .clickable(
+                            enabled = enabled,
+                            role = Role.Button,
+                            onClickLabel = menuLabel,
+                            onClick = { menuOpen = true }
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = EditorSymbols.KeyboardArrowDown,
+                        contentDescription = menuLabel,
+                        tint = content,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
             }
+        },
+        items = {
+            EditorSaveMenuItems(
+                actions = actions,
+                onSave = onSave,
+                onSaveAndOpen = onSaveAndOpen,
+                onDismiss = { menuOpen = false }
+            )
         }
-    }
+    )
 }
 
-/** The save options both save forms open: the copy, the formats, open. */
+/** Save's ground: the accent while there is something to save, the glass otherwise. */
+@Composable
+private fun Modifier.saveSurface(enabled: Boolean, shape: Shape): Modifier =
+    if (enabled) clip(shape).background(MaterialTheme.colorScheme.primary)
+    else editorSheetBlur(shape)
+
+/**
+ * The save options both save forms open: the copy, the formats (the same
+ * list and tags as [PhotoExportMenuItems]), open. Rows sit 4 dp inside the
+ * menu's corners.
+ */
 @Composable
 private fun ColumnScope.EditorSaveMenuItems(
     actions: PhotoEditorActions,
@@ -533,18 +535,34 @@ private fun ColumnScope.EditorSaveMenuItems(
     onSaveAndOpen: (() -> Unit)?,
     onDismiss: () -> Unit
 ) {
-    DropdownMenuItem(
-        text = { Text(stringResource(Res.string.editor_save_copy)) },
+    val rowCorner = EditorFrame.Card - 4.dp
+    PillMenuItem(
+        text = stringResource(Res.string.editor_save_copy),
+        selected = false,
+        corner = rowCorner,
         onClick = {
             onDismiss()
             onSave()
         },
         modifier = Modifier.testTag(TAG_SAVE_MENU_COPY)
     )
-    PhotoExportMenuItems(actions, onDismiss)
+    for (format in actions.exportFormats.sortedBy { it.ordinal }) {
+        PillMenuItem(
+            text = stringResource(exportFormatLabel(format)),
+            selected = false,
+            corner = rowCorner,
+            onClick = {
+                onDismiss()
+                actions.exportCopy(format)
+            },
+            modifier = Modifier.testTag(TAG_SAVE_MENU_FORMAT_PREFIX + format.name.lowercase())
+        )
+    }
     if (onSaveAndOpen != null) {
-        DropdownMenuItem(
-            text = { Text(stringResource(Res.string.editor_save_and_open)) },
+        PillMenuItem(
+            text = stringResource(Res.string.editor_save_and_open),
+            selected = false,
+            corner = rowCorner,
             onClick = {
                 onDismiss()
                 onSaveAndOpen()

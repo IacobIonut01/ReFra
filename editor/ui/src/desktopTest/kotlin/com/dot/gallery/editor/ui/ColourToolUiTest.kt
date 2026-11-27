@@ -102,7 +102,7 @@ class ColourToolUiTest {
     }
 
     @Test
-    fun hslEditsTheSelectedBandAndItsResetLeavesTheOthers() = colourTest { session ->
+    fun hslEditsTheSelectedBandAndAValueResetLeavesTheOthers() = colourTest { session ->
         onNodeWithTag("editor.colour.mode.hsl").performClick()
         onNodeWithTag("editor.slider.hsl.red.saturation").performSemanticsAction(
             SemanticsActions.SetProgress
@@ -118,7 +118,8 @@ class ColourToolUiTest {
         waitUntil(timeoutMillis = 15_000) {
             grade(session).adjustment(PhotoHslBand.Blue).luminance == -0.5f
         }
-        onNodeWithTag(TAG_COLOUR_RESET_BAND).performClick()
+        // On the phone each value resets in its own pill.
+        onNodeWithTag("editor.value.hsl.blue.luminance.reset").performClick()
         waitUntil(timeoutMillis = 15_000) {
             grade(session).adjustment(PhotoHslBand.Blue).isNeutral
         }
@@ -141,7 +142,7 @@ class ColourToolUiTest {
         // Dragged last to the wheel's right edge: a quarter turn from red.
         assertEquals(90f, grade(session).highlights.hueDegrees)
         assertEquals(0f, grade(session).shadows.amount)
-        onNodeWithTag(TAG_TOOL_APPLY).performClick()
+        closeToolKeepingWork()
         waitUntil(timeoutMillis = 15_000) { session.state.value.canUndo }
         onNodeWithTag(TAG_UNDO).performClick()
         waitUntil(timeoutMillis = 15_000) { grade(session).wheelsAreNeutral }

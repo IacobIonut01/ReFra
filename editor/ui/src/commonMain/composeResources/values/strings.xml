@@ -40,6 +40,10 @@
     <string name="editor_dock_more">More</string>
     <string name="editor_dock_edited">%1$s, edited</string>
     <string name="editor_ruler_hint">Double-tap to reset · tap the number to type</string>
+    <string name="editor_card_show_more">Show more</string>
+    <string name="editor_card_show_less">Show less</string>
+    <string name="editor_tip_photo_scrub">Swipe the photo: ↔ value · ↕ setting</string>
+    <string name="editor_tip_hold_compare">Hold the photo to see the original</string>
     <string name="editor_reset">Reset</string>
     <string name="editor_edit_count_one">1 edit</string>
     <string name="editor_edit_count_many">%1$d edits</string>

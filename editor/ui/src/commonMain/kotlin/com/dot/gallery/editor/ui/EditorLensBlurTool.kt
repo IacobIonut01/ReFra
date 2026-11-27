@@ -1,23 +1,13 @@
 package com.dot.gallery.editor.ui
 
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import com.dot.gallery.editor.core.model.LensBlurMode
 import com.dot.gallery.editor.core.model.PhotoEdits
 import com.dot.gallery.editor.core.model.PhotoLensBlur
@@ -90,11 +80,11 @@ private inline fun PhotoEdits.lensBlur(
 )
 
 /**
- * The Lens blur tool per the approved `p-blur-inline` frame: the
- * Radial/Linear mode chips, the shared precision ruler (Strength
- * selected by default) and the settings rows that reflect every field
- * — Angle appears only under Linear. The focus centre lives on the
- * canvas overlay, not in a settings row.
+ * The Lens blur tool, read like Colour: the Radial/Linear mode group, the
+ * parameter chips with their live values (Strength selected by default;
+ * Angle appears only under Linear) and the shared ruler for the active
+ * one. The inspector adds the settings rows. The focus centre lives on
+ * the canvas overlay, not in a settings row.
  */
 @Composable
 internal fun LensBlurToolContent(
@@ -121,28 +111,42 @@ internal fun LensBlurToolContent(
     )
 
     PhotoParameterControls(modifier = modifier, tabs = {
-        EditorChipRow(
-            modifier = Modifier.height(56.dp),
-            contentPadding = PaddingValues(horizontal = 8.dp)
-        ) {
-            modes.forEach { (m, label, key) ->
-                FinishingChip(
-                    label = label,
-                    selected = mode == m,
-                    enabled = enabled && !state.interactionActive,
-                    tag = "editor.lensBlur.mode.$key",
-                    onClick = {
-                        if (mode != m) {
-                            val current = latestState.document?.toEdits()
-                                ?: return@FinishingChip
-                            latestActions.applyEdits(
-                                label, current.lensBlur { it.copy(mode = m) }
-                            )
-                        }
+        ConnectedButtonGroup(
+            itemCount = modes.size,
+            selectedIndex = modes.indexOfFirst { it.first == mode },
+            enabled = enabled && !state.interactionActive,
+            scrolling = false,
+            label = { modes[it].second },
+            tag = { "editor.lensBlur.mode.${modes[it].third}" },
+            onSelect = { i ->
+                val (m, label, _) = modes[i]
+                if (mode != m) {
+                    latestState.document?.toEdits()?.let { current ->
+                        latestActions.applyEdits(label, current.lensBlur { it.copy(mode = m) })
                     }
-                )
-            }
-        }
+                }
+            },
+            modifier = Modifier.padding(
+                start = EditorFrame.Inset,
+                end = EditorFrame.Inset,
+                top = EditorFrame.Inset
+            )
+        )
+        FinishingParamChips(
+            params = params,
+            labels = params.map { paramLabels[LensBlurParameters.indexOf(it)] },
+            activeIndex = index,
+            edits = edits,
+            enabled = enabled,
+            tagPrefix = "editor.lensBlur.tab",
+            onSelect = { i ->
+                if (i != activeIndex) {
+                    latestActions.cancelEdit()
+                    activeIndex = i
+                }
+            },
+            first = false
+        )
     }, controls = {
         val active = params[index]
         val activeLabel = paramLabels[LensBlurParameters.indexOf(active)]
@@ -152,7 +156,10 @@ internal fun LensBlurToolContent(
             param = active,
             label = activeLabel,
             enabled = enabled,
-            identity = sourceRef to active.key
+            identity = sourceRef to active.key,
+            showMetaRow = false,
+            limitLabels = true,
+            modifier = Modifier.padding(FinishingRulerPadding)
         )
     }, details = {
         params.forEachIndexed { i, param ->

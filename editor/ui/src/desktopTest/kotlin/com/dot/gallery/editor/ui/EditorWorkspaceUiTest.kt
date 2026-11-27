@@ -47,6 +47,7 @@ import androidx.compose.ui.test.assertTouchHeightIsEqualTo
 import androidx.compose.ui.test.assertTouchWidthIsEqualTo
 import androidx.compose.ui.test.assertWidthIsEqualTo
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
@@ -63,7 +64,6 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
-
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
@@ -578,11 +578,11 @@ class EditorWorkspaceUiTest {
         openPhotoTool(TAG_CATEGORY_LIGHT)
         awaitToolSheet()
         onNodeWithTag(TAG_SLIDER_EXPOSURE).assertIsDisplayed()
-        // The tool bar under the header carries Done (TAG_TOOL_APPLY);
-        // there is no Cancel, and Back keeps the changes like Done.
+        // The tool bar under the header carries no Done and no Cancel:
+        // Back and Close keep the changes.
         onNodeWithTag(TAG_PANEL_DONE).assertDoesNotExist()
         onNodeWithTag(TAG_TOOL_CANCEL).assertDoesNotExist()
-        onNodeWithTag(TAG_TOOL_APPLY).assertIsDisplayed()
+        onNodeWithTag(TAG_TOOL_APPLY).assertDoesNotExist()
         onNodeWithTag(TAG_BACK).assertIsDisplayed()
 
         onNodeWithTag(TAG_BACK).performClick()
@@ -604,7 +604,7 @@ class EditorWorkspaceUiTest {
         onNodeWithTag(TAG_LAYER_BASE).assertIsDisplayed()
         onNodeWithTag(TAG_LAYER_ADD).assertIsDisplayed()
         onNodeWithTag(TAG_LAYER_GROUP).assertIsNotEnabled()
-        onNodeWithTag(TAG_TOOL_APPLY).assertIsDisplayed()
+        onNodeWithTag(TAG_TOOL_APPLY).assertDoesNotExist()
         onNodeWithTag(TAG_BACK).performClick()
         onNodeWithTag(TAG_LAYER_BASE).assertDoesNotExist()
         onNodeWithTag(TAG_CATALOGUE).assertIsDisplayed()
@@ -772,7 +772,7 @@ class EditorWorkspaceUiTest {
             up()
         }
         waitUntil(timeoutMillis = 15_000) { !s.state.value.interactionActive }
-        onNodeWithTag(TAG_TOOL_APPLY).performClick()
+        closeToolKeepingWork()
         awaitToolSheetGone()
         waitUntil(timeoutMillis = 15_000) { s.state.value.isDirty }
 
@@ -1132,8 +1132,8 @@ class EditorWorkspaceUiTest {
         onNodeWithTag(TAG_BACK).assertIsDisplayed()
         onNodeWithTag(TAG_UNDO).assertIsDisplayed()
         onNodeWithTag(TAG_BEFORE_CHIP).assertIsDisplayed()
-        // The header keeps Save while a tool is open; the tool bar carries Done.
-        onNodeWithTag(TAG_TOOL_APPLY).assertIsDisplayed()
+        // The header keeps Save while a tool is open; there is no Done.
+        onNodeWithTag(TAG_TOOL_APPLY).assertDoesNotExist()
         onNodeWithTag(TAG_SAVE).assertIsDisplayed()
         onNodeWithTag(TAG_TOOL_CANCEL).assertDoesNotExist()
         onNodeWithTag(TAG_PHOTO_UTILITY).assertDoesNotExist()
@@ -1151,16 +1151,15 @@ class EditorWorkspaceUiTest {
         openPhotoTool(TAG_CATEGORY_LIGHT)
         awaitToolSheet()
 
-        // Content-measured chips start at x36 — the card's 12 dp float
-        // inset, then the inspector's 16 and the strip's 8: label plus
-        // the live value, no fixed cell widths. The selected chip pops to
-        // 1.04×, which expands its painted bounds by ~2.6 dp per side, so
-        // allow for the pop while still guarding the layout.
+        // Content-measured chips start at x24 — the card's 12 dp float
+        // inset, then the strip's own 12 dp frame (the strip itself runs to
+        // the card's edges and fades over it): label plus the live value,
+        // no fixed cell widths.
         val exposureLeft = onNodeWithTag(TAG_PARAM_EXPOSURE)
             .getUnclippedBoundsInRoot().left
         assertTrue(
-            abs(exposureLeft.value - 36f) <= 4f,
-            "exposure chip left $exposureLeft is not ~36 dp"
+            abs(exposureLeft.value - 24f) <= 4f,
+            "exposure chip left $exposureLeft is not ~24 dp"
         )
         onNodeWithTag(TAG_PARAM_EXPOSURE).assertIsDisplayed()
         onNodeWithTag(TAG_PARAM_CONTRAST).assertIsDisplayed()
@@ -1176,12 +1175,18 @@ class EditorWorkspaceUiTest {
             )
         )
         onAllNodesWithText("+0.1 EV").assertCountEquals(0)
-        onNodeWithTag("editor.step.plus.exposure").performClick()
+        // A tap right of the needle steps up by one.
+        onNodeWithTag(TAG_SLIDER_EXPOSURE).performTouchInput {
+            click(Offset(width * 0.85f, height / 2f))
+        }
         waitUntil(timeoutMillis = 15_000) {
             s.state.value.document?.adjustments?.exposureStops == 0.1f
         }
         onAllNodesWithText("+0.1 EV").assertCountEquals(2)
-        onNodeWithTag("editor.step.minus.exposure").performClick()
+        // And left of it, one step down.
+        onNodeWithTag(TAG_SLIDER_EXPOSURE).performTouchInput {
+            click(Offset(width * 0.15f, height / 2f))
+        }
         waitUntil(timeoutMillis = 15_000) {
             s.state.value.document?.adjustments?.exposureStops == 0f
         }
@@ -1200,6 +1205,28 @@ class EditorWorkspaceUiTest {
                     it.document?.adjustments?.exposureStops == 10f
             }
         }
+    }
+
+    @Test
+    fun aParameterChipCanBePickedAgainAfterAnother() =
+        runDesktopComposeUiTest(width = 412, height = 832) {
+        liveSession(widthDp = 412f, heightDp = 832f)
+        openPhotoTool(TAG_CATEGORY_LIGHT)
+        awaitToolSheet()
+
+        // Exposure (the first chip) must answer a tap after another
+        // parameter took over — the chip's click once kept a stale index.
+        onNodeWithTag(TAG_PARAM_EXPOSURE).assertIsSelected()
+        onNodeWithTag(TAG_PARAM_CONTRAST).performClick()
+        waitForIdle()
+        onNodeWithTag(TAG_PARAM_CONTRAST).assertIsSelected()
+        onNodeWithTag(TAG_PARAM_EXPOSURE).performClick()
+        waitForIdle()
+        onNodeWithTag(TAG_PARAM_EXPOSURE).assertIsSelected()
+        onNodeWithTag(TAG_SLIDER_EXPOSURE).assertIsDisplayed()
+        onNodeWithTag(TAG_PARAM_CONTRAST).performClick()
+        waitForIdle()
+        onNodeWithTag(TAG_PARAM_CONTRAST).assertIsSelected()
     }
 
     @Test
@@ -1280,7 +1307,7 @@ class EditorWorkspaceUiTest {
         onNodeWithTag(TAG_V3_SHEET_HANDLE, useUnmergedTree = true).assertIsDisplayed()
         // The approved floating card is painted at rest.
         onNodeWithTag(TAG_PHOTO_SHEET_MATERIAL).assertIsDisplayed()
-        onNodeWithTag(TAG_TOOL_APPLY).assertIsDisplayed()
+        onNodeWithTag(TAG_TOOL_APPLY).assertDoesNotExist()
 
         // A plain geometry tool writes no breadcrumb — the card's own
         // aspect readout names the crop, and the header names nothing.
@@ -1290,11 +1317,14 @@ class EditorWorkspaceUiTest {
         // ruler tabs and the aspect strip with its orientation swap.
         onNodeWithTag(TAG_STRAIGHTEN).assertIsDisplayed()
         onNodeWithTag(TAG_STRAIGHTEN_VALUE).assertIsDisplayed()
-        // The three real rulers sit on a visible Straighten / Vertical /
-        // Horizontal row.
+        // The three real rulers are a dropdown pill on the first row: the
+        // active one names the pill, its list grows out of it.
+        onNodeWithTag(TAG_CROP_AXIS).assertIsDisplayed().assertTextHas("Straighten")
+        onNodeWithTag(TAG_CROP_AXIS).performClick()
+        waitForIdle()
         onNodeWithTag(TAG_CROP_TAB_STRAIGHTEN).assertIsDisplayed()
-        onNodeWithTag(TAG_CROP_TAB_VERTICAL).assertExists()
-        onNodeWithTag(TAG_CROP_TAB_HORIZONTAL).assertExists()
+        onNodeWithTag(TAG_CROP_TAB_VERTICAL).assertIsDisplayed()
+        onNodeWithTag(TAG_CROP_TAB_HORIZONTAL).assertIsDisplayed()
         onNodeWithTag(TAG_CROP_TAB_STRAIGHTEN).performClick()
         waitForIdle()
         // The aspect choice is a split dropdown pill: the current ratio
@@ -1374,7 +1404,7 @@ class EditorWorkspaceUiTest {
             )
         }
         onNodeWithTag(TAG_TOOL_CANCEL).assertDoesNotExist()
-        onNodeWithTag(TAG_TOOL_APPLY).assertIsDisplayed()
+        onNodeWithTag(TAG_TOOL_APPLY).assertDoesNotExist()
     }
 
     @Test
@@ -1401,7 +1431,7 @@ class EditorWorkspaceUiTest {
         onNodeWithTag(TAG_RESET_CROP).assertIsDisplayed()
         onNodeWithTag(TAG_RESET_CROP_FOOTER).assertDoesNotExist()
         onNodeWithTag(TAG_TOOL_CANCEL).assertDoesNotExist()
-        onNodeWithTag(TAG_TOOL_APPLY).assertIsDisplayed()
+        onNodeWithTag(TAG_TOOL_APPLY).assertDoesNotExist()
     }
 
     @Test
@@ -1481,8 +1511,8 @@ class EditorWorkspaceUiTest {
         onNodeWithTag(TAG_PHOTO_CANVAS).assertIsDisplayed()
         onNodeWithTag(TAG_PHOTO_HISTOGRAM).assertDoesNotExist()
 
-        // The header owns the commit while the tool is open.
-        onNodeWithTag(TAG_TOOL_APPLY).assertIsDisplayed()
+        // There is no Done: Close and Back keep the tool's work.
+        onNodeWithTag(TAG_TOOL_APPLY).assertDoesNotExist()
         onNodeWithTag(TAG_PHOTO_HISTOGRAM_PILL_OPEN).assertIsDisplayed()
     }
 
@@ -1496,17 +1526,13 @@ class EditorWorkspaceUiTest {
         waitForIdle()
 
         // Layers wears the tool chrome: the document header (Save kept),
-        // the tool bar with Done, the canvas, the floating layer card and
-        // the dock. There is no Cancel.
+        // the canvas, the floating layer card and the dock. With nothing
+        // to reset it has no tool bar, and there is no Done or Cancel.
         onNodeWithTag(TAG_PHOTO_HEADER).assertIsDisplayed()
         onNodeWithTag(TAG_SAVE).assertIsDisplayed()
         onNodeWithTag(TAG_BACK).assertIsDisplayed()
-        val header = onNodeWithTag(TAG_PHOTO_HEADER).getUnclippedBoundsInRoot()
-        val bar = onNodeWithTag(TAG_TOOL_ACTIONS).getUnclippedBoundsInRoot()
-        assertTrue(bar.top >= header.bottom - 0.5.dp, "tool bar $bar is not under the header $header")
-        onNode(hasTestTag(TAG_TOOL_ACTIONS) and hasAnyDescendant(hasText("Layers")))
-            .assertIsDisplayed()
-        onNodeWithTag(TAG_TOOL_APPLY).assertIsDisplayed()
+        onNodeWithTag(TAG_TOOL_ACTIONS).assertDoesNotExist()
+        onNodeWithTag(TAG_TOOL_APPLY).assertDoesNotExist()
         onNodeWithTag(TAG_TOOL_CANCEL).assertDoesNotExist()
         onNodeWithTag(TAG_V3_INLINE_INSPECTOR).assertIsDisplayed()
         onNodeWithTag(TAG_PHOTO_TOOLBAR_REGION).assertIsDisplayed()
@@ -1596,7 +1622,7 @@ class EditorWorkspaceUiTest {
             .performScrollTo()
             .assertIsDisplayed()
         onNodeWithTag(TAG_TOOL_CANCEL).assertDoesNotExist()
-        onNodeWithTag(TAG_TOOL_APPLY).assertIsDisplayed()
+        onNodeWithTag(TAG_TOOL_APPLY).assertDoesNotExist()
     }
 
     // ── Desktop four-pane composition (P3b2b) ───────────────────────────
@@ -1775,8 +1801,8 @@ class EditorWorkspaceUiTest {
         // interaction).
         onNodeWithTag(TAG_BACK).assertIsDisplayed()
         onNodeWithTag(TAG_UNDO).assertIsDisplayed()
-        // The tool bar keeps Done; the header keeps Save.
-        onNodeWithTag(TAG_TOOL_APPLY).assertIsDisplayed()
+        // The tool bar has no Done; the header keeps Save.
+        onNodeWithTag(TAG_TOOL_APPLY).assertDoesNotExist()
         onNodeWithTag(TAG_SAVE).assertIsDisplayed()
         onNodeWithTag(TAG_EDITOR_PINS).assertIsDisplayed()
         onNodeWithTag(TAG_FOCUS_PARAM_LABEL).assertIsDisplayed()

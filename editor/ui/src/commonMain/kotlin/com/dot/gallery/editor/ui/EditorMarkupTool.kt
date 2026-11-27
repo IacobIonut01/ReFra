@@ -86,6 +86,7 @@ import com.dot.gallery.editor.core.model.toEdits
 import com.dot.gallery.editor.render.measureMarkupTextEm
 import com.dot.gallery.editor.render.photo.PhotoEditorState
 import com.dot.gallery.editor.ui.generated.resources.Res
+import com.dot.gallery.editor.ui.generated.resources.editor_reset_parameter
 import com.dot.gallery.editor.ui.generated.resources.editor_retouch_add_text
 import com.dot.gallery.editor.ui.generated.resources.editor_retouch_blur
 import com.dot.gallery.editor.ui.generated.resources.editor_retouch_blur_faces
@@ -278,7 +279,7 @@ internal fun MarkupToolContent(
                 Icon(
                     imageVector = modes[index].icon,
                     contentDescription = if (active) null else stringResource(modes[index].labelRes),
-                    tint = if (active) MaterialTheme.colorScheme.onPrimary
+                    tint = if (active) OnGlass.onPicked
                     else MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.size(20.dp)
                 )
@@ -521,11 +522,13 @@ private fun MarkupSettingRuler(
             onDismiss = { entryOpen = false }
         )
     }
-    EditorRulerSlab(
+    // The rail: its fill follows the finger at once (a setting, not a
+    // recipe value, so there is no interaction to animate around).
+    PhotoRulerSlab(
         label = label,
         value = value,
         display = display,
-        accent = false,
+        accent = value != defaultValue,
         range = range,
         step = 1f,
         summary = "$label $display",
@@ -543,10 +546,11 @@ private fun MarkupSettingRuler(
         onCancelInteraction = {},
         onApplyStep = { onChange(it.coerceIn(range)) },
         onResetValue = { onChange(defaultValue) },
+        resetLabel = stringResource(Res.string.editor_reset_parameter, label),
         hapticAt = null,
         limitStartLabel = formatDecimal(range.start).trimEnd('0').trimEnd('.'),
         limitEndLabel = formatDecimal(range.endInclusive).trimEnd('0').trimEnd('.'),
-        modifier = Modifier.padding(top = 14.dp)
+        rail = true
     )
 }
 

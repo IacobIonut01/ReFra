@@ -40,6 +40,41 @@ internal object EditorV2Layout {
     val PhoneVideoTrackGutter = 76.dp
 }
 
+/**
+ * The tool card's frame: the shape system every phone surface derives from
+ * one radius. The tool card and the dock are [Card]-rounded; content keeps
+ * [Inset] from the card's edges and [Gap] from its neighbours. Chips, mode
+ * groups, rails and wells on a card are [Control] tall with [Inner] ends,
+ * so they read as pills; a fill or a menu row 4 dp inside one of them takes
+ * [Fill]. Joined parts (a pill and the menu it opens, the segments of a mode
+ * group) meet at a [Cut] with small [Joint] corners, like the media
+ * viewer's action groups.
+ */
+internal object EditorFrame {
+    /** The tool card and the dock. */
+    val Card = 28.dp
+    /** The card's frame: content keeps this distance from every edge. */
+    val Inset = 12.dp
+    /** Between neighbouring parts on a card. */
+    val Gap = 8.dp
+    /** The visible height of a chip, a mode group or a rail. */
+    val Control = 40.dp
+    /**
+     * Controls on a card are whole pills. Strictly concentric with the card
+     * would be Card - Inset = 16; at 20 the gap at a corner is about 1.5 dp
+     * wider than along the sides, which keeps the chips round.
+     */
+    val Inner = Control / 2
+    /** A fill or a menu row 4 dp inside an [Inner] surface. */
+    val Fill = Inner - 4.dp
+    /** The small corner where joined parts meet. */
+    val Joint = 4.dp
+    /** The gap between joined parts. */
+    val Cut = 2.dp
+    /** Between the open tool card's foot and the dock under it. */
+    val DockGap = 4.dp
+}
+
 /** Stable region tags for the Figma V3 phone composition. */
 internal const val TAG_PHOTO_HEADER = "editor.region.header"
 internal const val TAG_PHOTO_CANVAS = "editor.region.canvas"

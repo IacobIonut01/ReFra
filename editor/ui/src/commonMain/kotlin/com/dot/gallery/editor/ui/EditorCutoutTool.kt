@@ -261,7 +261,7 @@ internal fun CutoutToolContent(
                 Icon(
                     imageVector = if (index == 0) RetouchSymbols.Add else RetouchSymbols.Remove,
                     contentDescription = null,
-                    tint = if (active) MaterialTheme.colorScheme.onPrimary
+                    tint = if (active) OnGlass.onPicked
                     else MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.size(20.dp)
                 )

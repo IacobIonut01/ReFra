@@ -18,10 +18,18 @@ internal fun TestEditorRoot(
 ) {
     // The histogram pill is off by default in the app; the suite keeps
     // it on so the histogram tests still reach it. The one-time ruler hint
-    // is marked seen so it never shifts the measured layouts.
+    // and photo tips are marked seen so they never shift the measured
+    // layouts or cover the photo.
     val settingsStore = remember {
         EditorSettingsStore().apply {
-            update { it.copy(showHistogram = true, rulerHintSeen = true) }
+            update {
+                it.copy(
+                    showHistogram = true,
+                    rulerHintSeen = true,
+                    photoScrubTipSeen = true,
+                    compareTipSeen = true
+                )
+            }
         }
     }
     CompositionLocalProvider(

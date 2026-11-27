@@ -449,10 +449,12 @@ internal fun CurvesToolContent(
         // A side panel can be far narrower than a sheet: it stacks the
         // steppers, reduces the channel reset to its icon and drops swatches.
         val narrow = maxWidth < 320.dp
-        // The inspector's ground matches the sheet's chip colour, one step up.
-        val raised = if (inSheet) MaterialTheme.colorScheme.surfaceContainerHigh
+        // On the card's glass the channel group and the graph are
+        // see-through like every other control; the inspector's ground
+        // matches its chip colour, one step up.
+        val raised = if (inSheet) OnGlass.rest
         else MaterialTheme.colorScheme.surfaceContainerHighest
-        val slab = if (inSheet) MaterialTheme.colorScheme.surfaceContainer else raised
+        val slab = raised
 
         @Composable
         fun graphColumn(columnModifier: Modifier) {
@@ -621,7 +623,7 @@ internal fun CurvesToolContent(
 
 @Composable
 private fun CurveChannelSwatch(channel: CurveChannel, active: Boolean) {
-    val ring = if (active) MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.5f)
+    val ring = if (active) OnGlass.onPicked.copy(alpha = 0.5f)
     else Color.Black.copy(alpha = 0.4f)
     val fill = if (channel.key == "rgb") {
         Brush.sweepGradient(
@@ -643,7 +645,7 @@ private fun CurveChannelSwatch(channel: CurveChannel, active: Boolean) {
 private fun CurveEditedDot(edited: Boolean, active: Boolean) {
     val color = when {
         !edited -> Color.Transparent
-        active -> MaterialTheme.colorScheme.onPrimary
+        active -> OnGlass.onPicked
         else -> MaterialTheme.colorScheme.primary
     }
     Box(Modifier.size(5.dp).clip(CircleShape).background(color))

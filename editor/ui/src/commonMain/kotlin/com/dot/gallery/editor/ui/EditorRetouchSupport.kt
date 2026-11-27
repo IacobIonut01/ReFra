@@ -7,6 +7,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -21,8 +23,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -89,7 +93,7 @@ class EditorHostTools(
 val LocalEditorHostTools = staticCompositionLocalOf { EditorHostTools() }
 
 /** The retouch cards' inner padding, matching the design's 12 dp panel. */
-internal val RetouchCardPadding = PaddingValues(12.dp)
+internal val RetouchCardPadding = PaddingValues(EditorFrame.Inset)
 
 /** How far below the safe area floating tool chrome clears the header and the tool bar. */
 internal val RETOUCH_HEADER_CLEARANCE = 128.dp
@@ -142,10 +146,18 @@ internal fun RetouchColourRow(
                 label = "swatch"
             )
             val shape = RoundedCornerShape(if (active) 12.dp else 13.dp)
+            // The whole cell takes the tap; the press shows on the swatch.
+            val press = remember { MutableInteractionSource() }
             Box(
                 modifier = Modifier
                     .size(width = 44.dp, height = 48.dp)
-                    .clickable(enabled = enabled, role = Role.Button, onClickLabel = name) {
+                    .clickable(
+                        interactionSource = press,
+                        indication = null,
+                        enabled = enabled,
+                        role = Role.Button,
+                        onClickLabel = name
+                    ) {
                         onSelect(colour.argb)
                     }
                     .semantics {
@@ -160,6 +172,7 @@ internal fun RetouchColourRow(
                         .size(size)
                         .clip(shape)
                         .background(Color(colour.argb))
+                        .indication(press, ripple())
                         .border(
                             width = if (active) 2.dp else 1.dp,
                             color = if (active) Color.White else Color.White.copy(alpha = 0.35f),
@@ -185,7 +198,7 @@ internal fun RetouchActionButton(
         modifier = modifier
             .height(52.dp)
             .clip(RoundedCornerShape(16.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .background(OnGlass.rest)
             .clickable(enabled = enabled, role = Role.Button, onClickLabel = label, onClick = onClick)
             .testTag(tag)
             .padding(horizontal = 12.dp),

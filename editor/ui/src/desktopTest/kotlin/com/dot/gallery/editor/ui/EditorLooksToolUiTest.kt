@@ -446,9 +446,9 @@ class EditorLooksToolUiTest {
         }
         assertEquals(0.6f, look(s)?.amount)
 
-        // Top Apply lands the whole transaction as one document step —
+        // Closing the tool lands the whole transaction as one document step —
         // a single undo restores the neutral recipe.
-        onNodeWithTag(TAG_TOOL_APPLY).performClick()
+        closeToolKeepingWork()
         waitUntil(timeoutMillis = 15_000) {
             !s.state.value.toolEditing && s.state.value.canUndo
         }

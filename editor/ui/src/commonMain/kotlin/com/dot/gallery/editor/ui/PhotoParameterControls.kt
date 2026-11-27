@@ -5,7 +5,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 
-/** Compact sheets follow Light's value/ruler, tabs, then expanded settings rhythm. */
+/**
+ * Light's rhythm for every parameter tool: the parameter chips above the
+ * ruler they drive, on the phone card and in the inspector alike; the
+ * settings rows follow where the surface shows them (the inspector).
+ */
 @Composable
 internal fun PhotoParameterControls(
     modifier: Modifier = Modifier,
@@ -15,9 +19,8 @@ internal fun PhotoParameterControls(
 ) {
     val sheetExpanded = LocalPhotoToolSheetExpanded.current
     Column(modifier.fillMaxWidth()) {
-        if (sheetExpanded == null) tabs()
+        tabs()
         controls()
-        if (sheetExpanded != null) tabs()
         if (sheetExpanded != false) details()
     }
 }

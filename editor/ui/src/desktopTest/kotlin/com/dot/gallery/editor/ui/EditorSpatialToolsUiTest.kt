@@ -84,40 +84,27 @@ class EditorSpatialToolsUiTest {
     private fun spatial(s: PhotoEditorSession) =
         s.state.value.document?.spatial
 
-    /** Drags the adjustment sheet from its 220 dp peek to Expanded —
-     * below-fold settings rows are only on-screen once it is open. */
-    private fun ComposeUiTest.expandToolSheet() {
-        onNodeWithTag(TAG_V3_SHEET_HANDLE, useUnmergedTree = true)
-            .performTouchInput {
-                down(center)
-                moveBy(Offset(0f, -400f))
-                up()
-            }
-        waitForIdle()
-    }
-
     // ── Details ───────────────────────────────────────────────────────
 
     @Test
-    fun detailsTabsDriveTheSharedRulerAndRowsReflectEveryField() =
+    fun detailsChipsDriveTheSharedRulerAndCarryEveryValue() =
         runDesktopComposeUiTest(width = 412, height = 832) {
         val s = liveSession()
         openPhotoTool(TAG_CATEGORY_DETAILS)
         waitUntil(timeoutMillis = 15_000) { s.state.value.toolEditing }
-        expandToolSheet()
 
-        // Four tabs, Texture selected by default; four settings rows
-        // mirror the whole recipe — the sheet peeks, so rows past the
-        // fold scroll into view first.
+        // Four parameter chips, Texture selected by default. Each chip
+        // carries its live value, so the card shows no settings rows
+        // (those are the large inspector's).
         for (key in listOf(
             "detailTexture", "detailClarity",
             "detailSharpening", "detailNoiseReduction"
         )) {
-            onNodeWithTag("editor.details.tab.$key").assertIsDisplayed()
-            onNodeWithTag("editor.details.row.$key")
+            onNodeWithTag("editor.details.tab.$key")
                 .performScrollTo()
                 .assertIsDisplayed()
         }
+        onNodeWithTag("editor.details.row.detailTexture").assertDoesNotExist()
         onNodeWithTag("editor.details.tab.detailTexture")
             .assertIsSelected()
 
@@ -129,11 +116,11 @@ class EditorSpatialToolsUiTest {
         waitUntil(timeoutMillis = 15_000) {
             spatial(s)?.details?.texture == -0.3f
         }
-        onNodeWithTag("editor.details.row.detailTexture")
+        onNodeWithTag("editor.details.tab.detailTexture")
             .assertTextHas("-30")
 
-        // A row tap selects the tab and re-points the shared ruler.
-        onNodeWithTag("editor.details.row.detailNoiseReduction")
+        // A chip tap re-points the shared ruler.
+        onNodeWithTag("editor.details.tab.detailNoiseReduction")
             .performScrollTo()
             .performClick()
         onNodeWithTag("editor.details.tab.detailNoiseReduction")
@@ -169,27 +156,26 @@ class EditorSpatialToolsUiTest {
     // ── Lens blur sheet ───────────────────────────────────────────────
 
     @Test
-    fun lensBlurModeChipsAndRowsReflectTheRecipe() =
+    fun lensBlurModesAndChipsReflectTheRecipe() =
         runDesktopComposeUiTest(width = 412, height = 832) {
         val s = liveSession()
         openPhotoTool(TAG_CATEGORY_LENS_BLUR)
         waitUntil(timeoutMillis = 15_000) { s.state.value.toolEditing }
-        expandToolSheet()
 
         onNodeWithTag("editor.lensBlur.mode.radial")
             .assertIsDisplayed()
             .assertIsSelected()
         onNodeWithTag("editor.lensBlur.mode.linear").assertIsDisplayed()
-        // Radial lists three rows — Angle is a Linear-only field.
+        // Radial offers three parameters — Angle is a Linear-only field.
         for (key in listOf(
             "lensBlurStrength", "lensBlurTransition",
             "lensBlurHighlightBokeh"
         )) {
-            onNodeWithTag("editor.lensBlur.row.$key")
+            onNodeWithTag("editor.lensBlur.tab.$key")
                 .performScrollTo()
                 .assertIsDisplayed()
         }
-        onNodeWithTag("editor.lensBlur.row.lensBlurAngle")
+        onNodeWithTag("editor.lensBlur.tab.lensBlurAngle")
             .assertDoesNotExist()
 
         onNodeWithTag("editor.slider.lensBlurStrength")
@@ -199,19 +185,18 @@ class EditorSpatialToolsUiTest {
         waitUntil(timeoutMillis = 15_000) {
             spatial(s)?.lensBlur?.strength == 0.65f
         }
-        onNodeWithTag("editor.lensBlur.row.lensBlurStrength")
+        onNodeWithTag("editor.lensBlur.tab.lensBlurStrength")
             .assertTextHas("65")
 
         // Switching bands is a transactional applyEdits — Linear gains
-        // the Angle row and keeps the shared ones.
+        // the Angle chip and keeps the shared ones.
         onNodeWithTag("editor.lensBlur.mode.linear").performClick()
         waitUntil(timeoutMillis = 15_000) {
             spatial(s)?.lensBlur?.mode == LensBlurMode.Linear
         }
-        onNodeWithTag("editor.lensBlur.row.lensBlurAngle")
+        onNodeWithTag("editor.lensBlur.tab.lensBlurAngle")
             .performScrollTo()
             .assertIsDisplayed()
-        onNodeWithTag("editor.lensBlur.row.lensBlurAngle")
             .performClick()
         onNodeWithTag("editor.slider.lensBlurAngle")
             .performSemanticsAction(SemanticsActions.SetProgress) {
@@ -262,9 +247,9 @@ class EditorSpatialToolsUiTest {
             blur.centerX != 0.5f && !s.state.value.interactionActive
         }
 
-        // Top Apply lands the whole transaction as one document step:
+        // Closing the tool lands the whole transaction as one document step:
         // a single undo restores the default focus point.
-        onNodeWithTag(TAG_TOOL_APPLY).performClick()
+        closeToolKeepingWork()
         waitUntil(timeoutMillis = 15_000) {
             !s.state.value.toolEditing && s.state.value.canUndo
         }
@@ -375,11 +360,10 @@ class EditorSpatialToolsUiTest {
         val s = liveSession(fontScale = 2f)
         openPhotoTool(TAG_CATEGORY_DETAILS)
         waitUntil(timeoutMillis = 15_000) { s.state.value.toolEditing }
-        expandToolSheet()
 
-        // The sheet scrolls: the last settings row stays reachable and
-        // the shared ruler is still composed.
-        onNodeWithTag("editor.details.row.detailNoiseReduction")
+        // The card grows with the text: the last chip scrolls into view
+        // and the shared ruler stays on screen.
+        onNodeWithTag("editor.details.tab.detailNoiseReduction")
             .performScrollTo()
             .assertIsDisplayed()
         onNodeWithTag("editor.slider.detailTexture").assertIsDisplayed()

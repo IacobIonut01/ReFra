@@ -1,23 +1,13 @@
 package com.dot.gallery.editor.ui
 
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import com.dot.gallery.editor.core.model.PhotoEdits
 import com.dot.gallery.editor.core.model.PhotoGrain
 import com.dot.gallery.editor.core.model.toEdits
@@ -92,34 +82,34 @@ internal fun GrainToolContent(
     val latestActions by rememberUpdatedState(actions)
 
     PhotoParameterControls(modifier = modifier, tabs = {
-        EditorChipRow(
-            modifier = Modifier.height(56.dp),
-            contentPadding = PaddingValues(horizontal = 8.dp)
-        ) {
-            GrainParameters.forEachIndexed { i, param ->
-                FinishingChip(
-                    label = labels[i],
-                    selected = i == index,
-                    enabled = enabled,
-                    tag = "editor.grain.tab.${param.key}",
-                    onClick = {
-                        if (i != activeIndex) {
-                            latestActions.cancelEdit()
-                            activeIndex = i
-                        }
-                    }
-                )
+        FinishingParamChips(
+            params = GrainParameters,
+            labels = labels,
+            activeIndex = index,
+            edits = edits,
+            enabled = enabled,
+            tagPrefix = "editor.grain.tab",
+            onSelect = { i ->
+                if (i != activeIndex) {
+                    latestActions.cancelEdit()
+                    activeIndex = i
+                }
             }
-        }
+        )
     }, controls = {
         val active = GrainParameters[index]
+        // Like Light: no name row — the chip names the parameter and the
+        // range rides the ruler's ends.
         FinishingParamControls(
             state = state,
             actions = actions,
             param = active,
             label = labels[index],
             enabled = enabled,
-            identity = sourceRef to active.key
+            identity = sourceRef to active.key,
+            showMetaRow = false,
+            limitLabels = true,
+            modifier = Modifier.padding(FinishingRulerPadding)
         )
     }, details = {
         GrainParameters.forEachIndexed { i, param ->

@@ -29,6 +29,10 @@ data class EditorSettings(
     val straightenGrid: Boolean = true,
     /** Set once the ruler gesture hint has been dismissed for good. */
     val rulerHintSeen: Boolean = false,
+    /** Set once the Light tool's swipe-the-photo tip has been shown. */
+    val photoScrubTipSeen: Boolean = false,
+    /** Set once the hold-to-compare tip has been shown after a first edit. */
+    val compareTipSeen: Boolean = false,
     /** Save copy's container for non-RAW photos; null follows the source. */
     val copyFormat: PhotoExportFormat? = null,
     /** A developed RAW's save container; null asks every time. */

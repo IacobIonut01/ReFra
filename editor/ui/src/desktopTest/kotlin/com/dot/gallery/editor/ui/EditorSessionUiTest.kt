@@ -19,6 +19,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTouchWidthIsEqualTo
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -48,6 +49,7 @@ import com.dot.gallery.editor.render.SrgbPixels
 import com.dot.gallery.editor.render.photo.PhotoEditorSession
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicInteger
+import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -167,8 +169,8 @@ class EditorSessionUiTest {
         runOnUiThread { s.redo() }
         awaitState { it.document?.adjustments?.exposureStops != 0f }
 
-        // Apply lands the whole tool as exactly one global undo step.
-        onNodeWithTag(TAG_TOOL_APPLY).performClick()
+        // Closing the tool lands it as exactly one global undo step.
+        closeToolKeepingWork()
         awaitState { !it.toolEditing && !it.isDrafting }
         assertTrue(s.state.value.canUndo)
         runOnUiThread { s.undo() }
@@ -188,10 +190,10 @@ class EditorSessionUiTest {
         onNodeWithTag(TAG_SAVE).assertIsNotEnabled()
         openPhotoTool(TAG_CATEGORY_LIGHT)
         awaitState { it.toolEditing && it.isDrafting }
-        // The header keeps Save while a tool is open; Done lives in the
-        // tool bar. With no change yet there is still nothing to save.
+        // The header keeps Save while a tool is open, and there is no Done
+        // step. With no change yet there is still nothing to save.
         onNodeWithTag(TAG_SAVE).assertIsNotEnabled()
-        onNodeWithTag(TAG_TOOL_APPLY).assertIsDisplayed()
+        onNodeWithTag(TAG_TOOL_APPLY).assertDoesNotExist()
         onNodeWithTag(TAG_SLIDER_EXPOSURE).performTouchInput {
             down(center)
             // Two moves, like the other ruler drags: a single jump can land
@@ -203,7 +205,7 @@ class EditorSessionUiTest {
         awaitState { !it.interactionActive }
         // Saving keeps the tool's change first, so Save turns on now.
         onNodeWithTag(TAG_SAVE).assertIsEnabled()
-        onNodeWithTag(TAG_TOOL_APPLY).performClick()
+        closeToolKeepingWork()
         awaitState { !it.toolEditing && !it.isDrafting }
         onNodeWithTag(TAG_SAVE).assertIsEnabled()
     }
@@ -269,7 +271,7 @@ class EditorSessionUiTest {
             !it.interactionActive && it.document?.adjustments?.exposureStops != 0f
         }
         // Leave the tool the way it applies in real use.
-        onNodeWithTag(TAG_TOOL_APPLY).performClick()
+        closeToolKeepingWork()
         awaitState { !it.toolEditing && !it.isDrafting }
         assertTrue(s.state.value.canUndo)
     }
@@ -325,7 +327,7 @@ class EditorSessionUiTest {
         // open — the tool card never owns compare.
         awaitState { it.toolEditing }
         onNodeWithTag(TAG_BEFORE_CHIP).assertIsSelected()
-        onNodeWithTag(TAG_TOOL_APPLY).performClick()
+        closeToolKeepingWork()
         awaitState { !it.toolEditing }
         onNodeWithTag(TAG_BEFORE_CHIP).assertIsSelected()
 
@@ -426,7 +428,7 @@ class EditorSessionUiTest {
         // edit — and applying an unchanged tool lands no global step.
         assertFalse(s.state.value.canUndo)
         assertFalse(s.state.value.isDirty)
-        onNodeWithTag(TAG_TOOL_APPLY).performClick()
+        closeToolKeepingWork()
         awaitState { !it.toolEditing && !it.isDrafting }
         assertFalse(s.state.value.canUndo)
         assertFalse(s.state.value.isDirty)
@@ -482,7 +484,7 @@ class EditorSessionUiTest {
         assertTrue(s.state.value.toolEditing)
         // Applying the untouched tool adds nothing: exactly one history
         // entry survives — the original apply.
-        onNodeWithTag(TAG_TOOL_APPLY).performClick()
+        closeToolKeepingWork()
         awaitState { !it.toolEditing && !it.isDrafting }
         assertTrue(s.state.value.canUndo)
         runOnUiThread { s.undo() }
@@ -602,7 +604,7 @@ class EditorSessionUiTest {
         )
 
         // Applying lands nothing: one undo still reaches the clean recipe.
-        onNodeWithTag(TAG_TOOL_APPLY).performClick()
+        closeToolKeepingWork()
         awaitState { !it.toolEditing && !it.isDrafting }
         runOnUiThread { s.undo() }
         awaitState { it.document?.adjustments == ColorAdjustments() }
@@ -616,7 +618,7 @@ class EditorSessionUiTest {
      * still round-trips a raw finite value.
      */
     @Test
-    fun rulerTapQuantizesPositionButKeyboardKeepsExactDelta() = runComposeUiTest {
+    fun rulerTapStepsOntoTheGridButKeyboardKeepsExactDelta() = runComposeUiTest {
         val s = liveSession()
         openPhotoTool(TAG_CATEGORY_LIGHT)
         // Type an off-step value through the numeric dialog.
@@ -628,20 +630,14 @@ class EditorSessionUiTest {
                 it.document?.adjustments?.exposureStops == 0.73f
         }
 
-        // A tap at the needle's own x quantizes the touched position:
-        // raw 0.73 snaps to its 0.1 step rather than surviving bit-exact.
-        // The needle's fraction sits inside the ±5 EV ruler window.
-        val wPx = onNodeWithTag(TAG_SLIDER_EXPOSURE)
-            .fetchSemanticsNode().size.width.toFloat()
-        val insetPx = with(density) { 12.dp.toPx() }
-        val track = wPx - 2 * insetPx
-        val needleX = insetPx + ((0.73f + 5f) / 10f) * track
+        // A tap beside the needle is one step that lands on the 0.1
+        // grid: right of it, the off-step 0.73 becomes 0.8 (not 0.83).
         onNodeWithTag(TAG_SLIDER_EXPOSURE).performTouchInput {
-            down(Offset(needleX, center.y)); up()
+            click(Offset(width * 0.95f, center.y))
         }
         awaitState {
             !it.interactionActive &&
-                it.document?.adjustments?.exposureStops == 0.7f
+                it.document?.adjustments?.exposureStops == 0.8f
         }
 
         // Arrow Right still takes an exact delta from the committed value.
@@ -650,7 +646,7 @@ class EditorSessionUiTest {
         }
         awaitState {
             !it.interactionActive &&
-                it.document?.adjustments?.exposureStops == 0.7f + 0.1f
+                it.document?.adjustments?.exposureStops == 0.8f + 0.1f
         }
 
         // SetProgress clamps the raw value — 0.73 round-trips unchanged.
@@ -700,7 +696,7 @@ class EditorSessionUiTest {
         assertTrue(pxW < 320.0 || pxH < 400.0)
 
         // Apply lands the whole tool edit as a single undo step.
-        onNodeWithTag(TAG_TOOL_APPLY).performClick()
+        closeToolKeepingWork()
         awaitState { !it.toolEditing && !it.isDrafting }
         assertTrue(s.state.value.canUndo)
         runOnUiThread { s.undo() }
@@ -759,7 +755,7 @@ class EditorSessionUiTest {
         // Release the held pointer — a still-pressed injection blocks
         // the next gesture, and the handle node is gone in wide mode.
         onRoot().performTouchInput { up() }
-        onNodeWithTag(TAG_TOOL_APPLY).performClick()
+        closeToolKeepingWork()
         awaitState { !it.toolEditing && !it.isDrafting }
     }
 
@@ -803,7 +799,7 @@ class EditorSessionUiTest {
                 it.document?.geometry?.warp?.rotationDegrees == -5f
         }
 
-        onNodeWithTag(TAG_TOOL_APPLY).performClick()
+        closeToolKeepingWork()
         awaitState { !it.toolEditing && !it.isDrafting }
         assertTrue(s.state.value.canUndo)
         runOnUiThread { s.undo() }
@@ -845,7 +841,7 @@ class EditorSessionUiTest {
         )
 
         // Both rulers land as one global undo step.
-        onNodeWithTag(TAG_TOOL_APPLY).performClick()
+        closeToolKeepingWork()
         awaitState { !it.toolEditing && !it.isDrafting }
         assertTrue(s.state.value.canUndo)
         runOnUiThread { s.undo() }
@@ -951,7 +947,7 @@ class EditorSessionUiTest {
             "the CPU preview re-rendered while the shader owned the canvas"
         )
 
-        onNodeWithTag(TAG_TOOL_APPLY).performClick()
+        closeToolKeepingWork()
         awaitState { !it.toolEditing && !it.isDrafting }
 
         // The mask tool hands the canvas to the CPU pipeline for the
@@ -980,7 +976,7 @@ class EditorSessionUiTest {
 
         // Apply ends the transaction — the new mask rebuilds the
         // composite program once and the shader draws again.
-        onNodeWithTag(TAG_TOOL_APPLY).performClick()
+        closeToolKeepingWork()
         awaitState { !it.toolEditing && !it.isDrafting }
         waitUntil(timeoutMillis = 15_000) {
             renderers.size >= 3 && renderers[2].draws.get() > 0
@@ -1102,7 +1098,10 @@ class EditorSessionUiTest {
     }
 
     @Test
-    fun layerRowActionsApplyHonestRecipeSteps() = runComposeUiTest {
+    // Every row action below re-renders the composite; the walk runs close
+    // to runComposeUiTest's default minute (56 s on a quiet machine), so a
+    // busy one gets room instead of a timeout.
+    fun layerRowActionsApplyHonestRecipeSteps() = runComposeUiTest(testTimeout = 2.minutes) {
         val s = liveSession()
         runOnUiThread { s.addImageLayer("fixture://one.png", name = "One") }
         awaitState { (it.document?.layers?.size ?: 0) == 1 }
@@ -1274,7 +1273,7 @@ class EditorSessionUiTest {
 
         // The whole tool — rows, entry, move and scale — is one
         // global step under the import step.
-        onNodeWithTag(TAG_TOOL_APPLY).performClick()
+        closeToolKeepingWork()
         awaitState { !it.toolEditing && !it.isDrafting }
         runOnUiThread { s.undo() }
         awaitState {
@@ -1315,7 +1314,7 @@ class EditorSessionUiTest {
                 it.document?.layers?.single()?.clipToBelow == true
         }
 
-        onNodeWithTag(TAG_TOOL_APPLY).performClick()
+        closeToolKeepingWork()
         awaitState { !it.toolEditing && !it.isDrafting }
         runOnUiThread { s.undo() }
         awaitState {
@@ -1359,7 +1358,7 @@ class EditorSessionUiTest {
         awaitState {
             it.document?.layers?.single()?.transform?.translationX == 30f
         }
-        onNodeWithTag(TAG_TOOL_APPLY).performClick()
+        closeToolKeepingWork()
         awaitState { !it.toolEditing && !it.isDrafting }
         runOnUiThread { s.undo() }
         awaitState {
@@ -1450,7 +1449,7 @@ class EditorSessionUiTest {
             it.document?.layers?.single()?.mask?.strokes?.isEmpty() == true
         }
 
-        onNodeWithTag(TAG_TOOL_APPLY).performClick()
+        closeToolKeepingWork()
         awaitState { !it.toolEditing && !it.isDrafting }
         assertTrue(s.state.value.canUndo)
     }
@@ -1506,7 +1505,7 @@ class EditorSessionUiTest {
             s.state.value.document!!.layers.single().mask.strokes.single()
         )
 
-        onNodeWithTag(TAG_TOOL_APPLY).performClick()
+        closeToolKeepingWork()
         awaitState { !it.toolEditing && !it.isDrafting }
         assertTrue(s.state.value.canUndo)
     }
