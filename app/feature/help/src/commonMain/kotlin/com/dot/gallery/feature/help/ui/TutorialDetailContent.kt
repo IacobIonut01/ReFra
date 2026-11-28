@@ -37,7 +37,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -220,9 +222,30 @@ private fun TutorialPageContent(
             }
             page.previewType != PreviewType.NONE -> {
                 Spacer(Modifier.height(8.dp))
-                preview(page.previewType)
+                NonInteractivePreview { preview(page.previewType) }
             }
         }
+    }
+}
+
+/**
+ * Tutorial previews compose real screens over mock media, so they must stay
+ * illustrations: the overlay takes every pointer event without consuming it,
+ * and the preview semantics are cleared so accessibility actions cannot run.
+ */
+@Composable
+private fun NonInteractivePreview(content: @Composable () -> Unit) {
+    Box(Modifier.fillMaxWidth()) {
+        Box(Modifier.clearAndSetSemantics {}) { content() }
+        Box(
+            Modifier
+                .matchParentSize()
+                .pointerInput(Unit) {
+                    awaitPointerEventScope {
+                        while (true) awaitPointerEvent()
+                    }
+                }
+        )
     }
 }
 
@@ -244,7 +267,7 @@ private fun MultiStepPreview(
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Crossfade(targetState = index, label = "help_multi_step") { frame ->
-            preview(steps[frame])
+            NonInteractivePreview { preview(steps[frame]) }
         }
         captions.getOrNull(index)?.let { caption ->
             Text(
