@@ -102,6 +102,7 @@ import org.jetbrains.compose.resources.stringResource
 
 internal const val TAG_CATALOGUE_SEARCH = "editor.catalogue.search"
 internal const val TAG_CATALOGUE_GRID = "editor.catalogue.grid"
+internal const val TAG_CATALOGUE_PIN_MARK = "editor.catalogue.pinMark"
 internal const val TAG_CATALOGUE_HANDLE = "editor.catalogue.handle"
 internal const val TAG_CATALOGUE_LAYERS = "editor.catalogue.layers"
 internal const val TAG_CATALOGUE_CHIPS = "editor.catalogue.chips"
@@ -625,7 +626,9 @@ private fun CatalogueRow(
                 imageVector = EditorSymbols.PushPin,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(18.dp)
+                modifier = Modifier
+                    .size(18.dp)
+                    .testTag(TAG_CATALOGUE_PIN_MARK)
             )
         }
     }

@@ -3,6 +3,7 @@ package com.dot.gallery.editor.ui
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.listSaver
@@ -42,6 +43,12 @@ class EditorWorkspaceState(
 
     /** The History sheet over the workspace. Not saved: it reopens closed. */
     var historyOpen by mutableStateOf(false)
+
+    /**
+     * How many destinations the phone dock showed between Auto and More when
+     * it last laid out; All tools marks exactly those. Not saved.
+     */
+    var dockSlots by mutableIntStateOf(Int.MAX_VALUE)
 
     /**
      * The ordered destinations pinned to the compact home pill — tool

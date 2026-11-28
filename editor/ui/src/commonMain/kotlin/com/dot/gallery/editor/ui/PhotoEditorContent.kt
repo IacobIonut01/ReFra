@@ -1594,6 +1594,12 @@ private fun PhotoWorkspaceCompact(args: PhotoCompactArgs) {
                         .testTag(TAG_CATALOGUE_CONTENT)
                 ) {
                     if (toolsSheetVisible) {
+                        // Marked are exactly the tools the dock shows.
+                        val pins = PhotoCataloguePins(
+                            args.workspace,
+                            rawSource = args.state.info?.isRaw == true,
+                            slots = args.workspace.dockSlots
+                        )
                         EditorToolCatalogueSheet(
                             entries = args.toolEntries,
                             state = args.state,
@@ -1601,21 +1607,9 @@ private fun PhotoWorkspaceCompact(args: PhotoCompactArgs) {
                             enabled = args.imageCapable,
                             onSelect = args.onSelectTool,
                             title = stringResource(Res.string.editor_all_tools),
-                            pinnedIds = args.workspace.pinnedPhotoDestinations
-                                .mapNotNull { destination ->
-                                    if (destination == PHOTO_PIN_LAYERS) {
-                                        null
-                                    } else {
-                                        EditorToolId(destination)
-                                    }
-                                }
-                                .toSet(),
-                            onTogglePin = { id ->
-                                args.workspace.pinFromCatalogue(id.value)
-                            },
-                            isPinnable = { id ->
-                                id.value in PHOTO_PINNABLE_DESTINATIONS
-                            },
+                            pinnedIds = pins.docked,
+                            onTogglePin = { id -> pins.longPress(id) },
+                            isPinnable = { id -> pins.isPinnable(id) },
                             onEditPins = {
                                 args.workspace.pinEditorOpen = true
                             },
@@ -2323,6 +2317,12 @@ private fun PhotoToolCompact(args: PhotoCompactArgs) {
         }
     ) {
         Column(Modifier.weight(1f).testTag(TAG_EDITOR_CATALOGUE_SHEET)) {
+            // Marked are exactly the tools the dock shows.
+            val pins = PhotoCataloguePins(
+                args.workspace,
+                rawSource = args.state.info?.isRaw == true,
+                slots = args.workspace.dockSlots
+            )
             EditorToolCatalogueSheet(
                 modifier = Modifier.weight(1f),
                 entries = args.toolEntries,
@@ -2334,21 +2334,9 @@ private fun PhotoToolCompact(args: PhotoCompactArgs) {
                     args.onSelectTool(tool)
                 },
                 title = stringResource(Res.string.editor_all_tools),
-                pinnedIds = args.workspace.pinnedPhotoDestinations
-                    .mapNotNull { destination ->
-                        if (destination == PHOTO_PIN_LAYERS) {
-                            null
-                        } else {
-                            EditorToolId(destination)
-                        }
-                    }
-                    .toSet(),
-                onTogglePin = { id ->
-                    args.workspace.pinFromCatalogue(id.value)
-                },
-                isPinnable = { id ->
-                    id.value in PHOTO_PINNABLE_DESTINATIONS
-                },
+                pinnedIds = pins.docked,
+                onTogglePin = { id -> pins.longPress(id) },
+                isPinnable = { id -> pins.isPinnable(id) },
                 onEditPins = {
                     args.workspace.pinEditorOpen = true
                 },

@@ -973,6 +973,40 @@ class EditorWorkspaceUiTest {
     }
 
     @Test
+    fun allToolsMarksExactlyTheToolsTheDockShows() =
+        runDesktopComposeUiTest(width = 412, height = 832) {
+        liveSession(widthDp = 412f, heightDp = 832f)
+        // Four fit between Auto and More on this phone: Crop and Light,
+        // Colour's fixed slot, then Markup. Looks, the fourth default pin,
+        // has no room.
+        onNodeWithTag(photoPinTag(EditorToolIds.PhotoColour.value)).assertIsDisplayed()
+        onNodeWithTag(photoPinTag(EditorToolIds.PhotoLooks.value)).assertDoesNotExist()
+        onNodeWithTag(TAG_CATALOGUE).performClick()
+        mainClock.advanceTimeBy(1_000)
+        waitForIdle()
+
+        fun marked(row: String): Boolean {
+            onNodeWithTag(TAG_CATALOGUE_GRID).performScrollToNode(hasTestTag(row))
+            return onAllNodes(
+                hasTestTag(TAG_CATALOGUE_PIN_MARK) and hasAnyAncestor(hasTestTag(row)),
+                useUnmergedTree = true
+            ).fetchSemanticsNodes().isNotEmpty()
+        }
+        for (row in listOf(
+            TAG_CATEGORY_CROP, TAG_CATEGORY_LIGHT, TAG_CATEGORY_COLOUR, TAG_CATEGORY_MARKUP
+        )) {
+            assertTrue(marked(row), "$row is in the dock, so it is marked")
+        }
+        assertFalse(marked(TAG_CATEGORY_LOOKS), "Looks has no room in the dock")
+
+        // With the dock full, a long press on Looks opens the pin manager
+        // instead of quietly unpinning the pin that has no room.
+        onNodeWithTag(TAG_CATEGORY_LOOKS).performTouchInput { longClick() }
+        waitForIdle()
+        onNodeWithTag(TAG_PIN_MANAGER).assertIsDisplayed()
+    }
+
+    @Test
     fun scrollingTheToolsListGrowsTheSheetUpTheWindow() =
         runDesktopComposeUiTest(width = 412, height = 832) {
         liveSession(widthDp = 412f, heightDp = 832f)

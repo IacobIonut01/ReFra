@@ -619,6 +619,12 @@ private fun SimpleCatalogue(args: PhotoDesktopArgs) {
             .padding(horizontal = 12.dp)
             .testTag(TAG_EDITOR_CATALOGUE_SHEET)
     ) {
+        // The large dock shows every pin: marked are those and Colour.
+        val pins = PhotoCataloguePins(
+            args.workspace,
+            rawSource = args.state.info?.isRaw == true,
+            slots = Int.MAX_VALUE
+        )
         EditorToolCatalogueSheet(
             entries = args.toolEntries,
             state = args.state,
@@ -626,21 +632,9 @@ private fun SimpleCatalogue(args: PhotoDesktopArgs) {
             enabled = args.imageCapable,
             onSelect = { tool -> args.onSelectTool(tool) },
             title = stringResource(Res.string.editor_all_tools),
-            pinnedIds = args.workspace.pinnedPhotoDestinations
-                .mapNotNull { destination ->
-                    if (destination == PHOTO_PIN_LAYERS) {
-                        null
-                    } else {
-                        EditorToolId(destination)
-                    }
-                }
-                .toSet(),
-            onTogglePin = { id ->
-                args.workspace.pinFromCatalogue(id.value)
-            },
-            isPinnable = { id ->
-                id.value in PHOTO_PINNABLE_DESTINATIONS
-            },
+            pinnedIds = pins.docked,
+            onTogglePin = { id -> pins.longPress(id) },
+            isPinnable = { id -> pins.isPinnable(id) },
             onEditPins = {
                 args.workspace.pinEditorOpen = true
             },
