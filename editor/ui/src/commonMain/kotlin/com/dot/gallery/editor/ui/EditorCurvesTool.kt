@@ -16,6 +16,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -25,6 +28,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -1266,6 +1270,7 @@ private fun CurveStepper(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun CurvePresetChoices(
     curve: PhotoToneCurve,
@@ -1274,12 +1279,26 @@ private fun CurvePresetChoices(
     onPick: (CurvePreset) -> Unit
 ) {
     if (grid) {
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            CurvePresets.chunked(2).forEach { row ->
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    row.forEach { preset ->
-                        CurvePresetChip(preset, curve, enabled, onPick, Modifier.weight(1f))
-                    }
+        // Two to a row where both names fit in half of it; a longer name
+        // (or a longer translation, or a narrower panel) takes a row of its
+        // own instead of being cut off. The rows break on each chip's whole
+        // width, never less than half the row: a name never wraps, so its
+        // longest word is no measure, and a shared row is split evenly.
+        BoxWithConstraints {
+            val half = (maxWidth - 4.dp) / 2
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+                maxItemsInEachRow = 2
+            ) {
+                CurvePresets.forEach { preset ->
+                    CurvePresetChip(
+                        preset, curve, enabled, onPick,
+                        Modifier
+                            .weight(1f)
+                            .widthIn(min = half)
+                            .width(IntrinsicSize.Max)
+                    )
                 }
             }
         }

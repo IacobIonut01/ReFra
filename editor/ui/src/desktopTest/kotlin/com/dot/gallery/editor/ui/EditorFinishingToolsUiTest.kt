@@ -23,6 +23,7 @@ import androidx.compose.ui.test.assertTouchHeightIsEqualTo
 import androidx.compose.ui.test.assertTouchWidthIsEqualTo
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
@@ -33,6 +34,7 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.dot.gallery.editor.core.model.PhotoCurves
@@ -47,6 +49,7 @@ import com.dot.gallery.editor.render.photo.PhotoEditorSession
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlinx.collections.immutable.persistentListOf
 
@@ -100,6 +103,49 @@ class EditorFinishingToolsUiTest {
         s.state.value.document?.finishing
 
     // ── Curves ────────────────────────────────────────────────────────
+
+    /** Opens Curves and fails on any preset whose name is cut off. */
+    private fun ComposeUiTest.assertCurvesPresetNamesFit(widthDp: Float, heightDp: Float) {
+        val s = liveSession(widthDp = widthDp, heightDp = heightDp)
+        openPhotoTool(TAG_CATEGORY_CURVES)
+        waitUntil(timeoutMillis = 15_000) { s.state.value.toolEditing }
+        mainClock.advanceTimeBy(1_000)
+        waitForIdle()
+        for (key in listOf("auto", "linear", "soft", "strong", "fade", "brighten")) {
+            val chip = "editor.curves.preset.$key"
+            // The large inspector scrolls; a tablet's card does not.
+            runCatching { onNodeWithTag(chip).performScrollTo() }
+            val label = onAllNodes(
+                hasAnyAncestor(hasTestTag(chip)) and
+                    SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult),
+                useUnmergedTree = true
+            ).fetchSemanticsNodes().first()
+            val layouts = mutableListOf<TextLayoutResult>()
+            label.config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
+            // The label never wraps, so a name wider than its room is cut.
+            val text = layouts.single()
+            val needs = text.multiParagraph.intrinsics.maxIntrinsicWidth
+            val room = text.layoutInput.constraints.maxWidth
+            assertFalse(
+                needs > room + 0.5f,
+                "${widthDp.toInt()}x${heightDp.toInt()}: the $key preset's name " +
+                    "'${text.layoutInput.text}' needs $needs px but has $room px"
+            )
+        }
+    }
+
+    @Test
+    fun curvesPresetNamesFitOnATabletCard() =
+        runDesktopComposeUiTest(width = 800, height = 1280) {
+        // A portrait tablet's card sets the graph beside steppers and presets.
+        assertCurvesPresetNamesFit(800f, 1280f)
+    }
+
+    @Test
+    fun curvesPresetNamesFitInTheLargeInspector() =
+        runDesktopComposeUiTest(width = 1280, height = 800) {
+        assertCurvesPresetNamesFit(1280f, 800f)
+    }
 
     @Test
     fun curvesToolOpensOnTheIdentityWithAccessibleEndPoints() =
