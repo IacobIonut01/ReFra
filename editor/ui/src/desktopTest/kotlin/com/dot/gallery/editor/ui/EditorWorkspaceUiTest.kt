@@ -1718,6 +1718,21 @@ class EditorWorkspaceUiTest {
     }
 
     @Test
+    fun allToolsMarksOnlyMoreInALargeWindow() =
+        runDesktopComposeUiTest(width = 1280, height = 800) {
+        liveSession(widthDp = 1280f, heightDp = 800f)
+        onNodeWithTag(photoPinTag(EditorToolIds.PhotoLight.value)).performClick()
+        mainClock.advanceTimeBy(1_000)
+        waitForIdle()
+        onNodeWithTag(photoPinTag(EditorToolIds.PhotoLight.value)).assertIsSelected()
+        onNodeWithTag(TAG_CATALOGUE).performClick()
+        mainClock.advanceTimeBy(1_000)
+        waitForIdle()
+        onNodeWithTag(TAG_CATALOGUE).assertIsSelected()
+        onNodeWithTag(photoPinTag(EditorToolIds.PhotoLight.value)).assertIsNotSelected()
+    }
+
+    @Test
     fun largeMarkupCarriesItsInkModesInThePanel() =
         runDesktopComposeUiTest(width = 1280, height = 800) {
         liveSession(widthDp = 1280f, heightDp = 800f)

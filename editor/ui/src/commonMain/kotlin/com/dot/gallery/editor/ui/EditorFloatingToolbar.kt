@@ -200,9 +200,11 @@ internal fun photoDockItems(
                 id = destination,
                 label = layersLabel,
                 icon = EditorSymbols.Layers,
+                // While All tools is open only More is marked.
                 selected = workspace.panel ==
                     EditorWorkspacePanel.Layers &&
-                    workspace.toolPanelExpanded,
+                    workspace.toolPanelExpanded &&
+                    !workspace.catalogueOpen,
                 enabled = enabled,
                 tag = photoPinTag(destination)
             )
@@ -218,7 +220,8 @@ internal fun photoDockItems(
                         EditorWorkspacePanel.Edit &&
                         workspace.activeTool ==
                         entry.descriptor.id &&
-                        workspace.toolPanelExpanded,
+                        workspace.toolPanelExpanded &&
+                        !workspace.catalogueOpen,
                     // The slot mirrors the catalogue gate — an
                     // unavailable contextual tool shows but refuses
                     // the tap.
