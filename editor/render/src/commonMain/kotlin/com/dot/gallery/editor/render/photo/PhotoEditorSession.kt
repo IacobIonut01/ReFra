@@ -25,6 +25,7 @@ import com.dot.gallery.editor.render.renderGraph
 import com.dot.gallery.editor.render.toLinearFrame
 import com.dot.gallery.editor.render.toSrgbPixels
 import kotlin.coroutines.cancellation.CancellationException
+import kotlin.time.TimeSource
 import kotlinx.collections.immutable.toPersistentList
 import kotlinx.collections.immutable.toPersistentMap
 import kotlinx.coroutines.CoroutineDispatcher
@@ -203,6 +204,10 @@ class PhotoEditorSession(
     private val previewScheduler =
         PreviewScheduler(sessionScope, CpuFrameRenderer(frameSource), workerDispatcher)
 
+    /** Lets a slow CPU render land during a drag instead of being cancelled by it. */
+    private val previewClock = TimeSource.Monotonic.markNow()
+    private val previewPacer = PreviewPacer { previewClock.elapsedNow().inWholeMilliseconds }
+
     init {
         sessionScope.launch {
             previewScheduler.state.collectLatest { preview ->
@@ -228,6 +233,8 @@ class PhotoEditorSession(
                                         ?: _state.value.document,
                                     rendering = false
                                 )
+                            // A request parked behind this render goes out now.
+                            if (previewPacer.landed()) requestPreview()
                         }
                     }
                     is PreviewState.Failed -> {
@@ -240,6 +247,7 @@ class PhotoEditorSession(
                                 ),
                                 errorKind = PhotoErrorKind.Preview
                             )
+                            if (previewPacer.landed()) requestPreview()
                         }
                     }
                 }
@@ -274,6 +282,7 @@ class PhotoEditorSession(
         layerImportJob?.cancel()
         val generation = ++openGeneration
         requestGeneration += 1L // invalidate in-flight preview publication
+        previewPacer.reset()
         history = null
         toolHistory = null // no draft crosses sources
         source = null
@@ -806,6 +815,7 @@ class PhotoEditorSession(
             requestPreview()
         } else {
             requestGeneration += 1L
+            previewPacer.reset()
             _state.value = _state.value.copy(rendering = false)
         }
     }
@@ -1149,6 +1159,7 @@ class PhotoEditorSession(
         // Bump every guard first: no in-flight callback can republish.
         openGeneration += 1L
         requestGeneration += 1L
+        previewPacer.reset()
         exportGeneration += 1L
         layerImportJob?.cancel()
         history = null
@@ -1293,6 +1304,11 @@ class PhotoEditorSession(
         // Crop drags rewrite only the recipe's crop; the display document
         // drops it, so identical display requests are not re-rendered.
         if (cropPreviewMode && displayDocument == lastCropDisplayDocument) return
+        // A render slower than the requests would be cancelled by each of
+        // them and land nothing until they stop: past its patience it
+        // finishes first, and the newest request goes out when it lands.
+        // Checked before the crop dedup records this document as sent.
+        if (!previewPacer.shouldSubmit()) return
         lastCropDisplayDocument = displayDocument.takeIf { cropPreviewMode }
         requestGeneration += 1L
         lastSubmittedDocument = displayDocument
@@ -1307,6 +1323,7 @@ class PhotoEditorSession(
             previewScheduler.submit(
                 RenderRequest(requestGeneration, displayDocument.renderGraph(canvas))
             )
+            previewPacer.submitted()
         } catch (e: IllegalStateException) {
             onError(e)
             _state.value = _state.value.copy(
