@@ -1809,6 +1809,23 @@ class EditorWorkspaceUiTest {
             .performScrollTo().assertIsDisplayed()
         headerHasNoReset()
     }
+
+    @Test
+    fun largeRailHugsItsItemsFromTheTop() =
+        runDesktopComposeUiTest(width = 1280, height = 800) {
+        liveSession(widthDp = 1280f, heightDp = 800f)
+        openPhotoTool(TAG_CATEGORY_LIGHT)
+        mainClock.advanceTimeBy(1_000)
+        waitForIdle()
+        val rail = onNodeWithTag(TAG_SIMPLE_RAIL).getUnclippedBoundsInRoot()
+        val card = onNodeWithTag(TAG_SIMPLE_CARD).getUnclippedBoundsInRoot()
+        assertTrue(abs((rail.top - card.top).value) < 0.5f, "rail $rail, card $card")
+        assertTrue(
+            rail.bottom - rail.top < card.bottom - card.top - 48.dp,
+            "the rail ends under its last item: rail $rail, card $card"
+        )
+    }
+
     // ── Layers workspace (P3b1) ─────────────────────────────────────────
 
     @Test

@@ -83,6 +83,9 @@ internal fun EditorDock(
 ) {
     val glass = editorGlassColors()
     val horizontal = orientation == Orientation.Horizontal
+    // The photo editor's rail hugs its items from the top, like its phone
+    // dock turned on its side: no capsule of empty glass above and below.
+    val hugging = !horizontal && LocalPhotoEditorChrome.current
     val shape = RoundedCornerShape(
         when {
             !horizontal -> 40.dp
@@ -93,10 +96,10 @@ internal fun EditorDock(
     Box(
         modifier = modifier
             .then(
-                if (horizontal) {
-                    Modifier.fillMaxWidth().height(72.dp)
-                } else {
-                    Modifier.width(80.dp).fillMaxHeight()
+                when {
+                    horizontal -> Modifier.fillMaxWidth().height(72.dp)
+                    hugging -> Modifier.width(80.dp)
+                    else -> Modifier.width(80.dp).fillMaxHeight()
                 }
             )
             // The same panelGlass material the large tool card uses —
@@ -105,7 +108,13 @@ internal fun EditorDock(
             .chromeBlur(shape, glass.panelGlass)
             .padding(
                 horizontal = if (horizontal) 8.dp else 4.dp,
-                vertical = if (horizontal) 4.dp else 8.dp
+                // The hugging rail's round ends get a little more room
+                // above its first and below its last item.
+                vertical = when {
+                    horizontal -> 4.dp
+                    hugging -> 16.dp
+                    else -> 8.dp
+                }
             )
     ) {
         if (horizontal) {
@@ -201,12 +210,13 @@ internal fun EditorDock(
                 // A short landscape window cannot fit every destination:
                 // the rail scrolls rather than clipping its tail.
                 modifier = Modifier
-                    .fillMaxSize()
+                    .then(if (hugging) Modifier.fillMaxWidth() else Modifier.fillMaxSize())
                     .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(
-                    2.dp,
-                    Alignment.CenterVertically
-                ),
+                verticalArrangement = if (hugging) {
+                    Arrangement.spacedBy(8.dp)
+                } else {
+                    Arrangement.spacedBy(2.dp, Alignment.CenterVertically)
+                },
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 items.forEach { item ->
