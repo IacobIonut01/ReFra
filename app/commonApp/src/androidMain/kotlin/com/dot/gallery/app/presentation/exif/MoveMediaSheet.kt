@@ -10,6 +10,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
+import android.widget.Toast
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
@@ -498,6 +499,9 @@ fun <T : Media> MoveMediaSheet(
         },
         onFailed = {
             pendingLockedMove = null
+        },
+        onError = { _, message ->
+            Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
         }
     )
 

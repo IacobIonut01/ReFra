@@ -17,6 +17,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
+import com.dot.gallery.core.logging.printWarn
 import com.dot.gallery.core.util.or
 
 
@@ -32,14 +33,30 @@ fun rememberBiometricManager(): BiometricManager {
 @Composable
 fun rememberBiometricCallback(
     onSuccess: () -> Unit,
-    onFailed: () -> Unit
+    onFailed: () -> Unit,
+    onError: ((errorCode: Int, errString: CharSequence) -> Unit)? = null
 ): BiometricPrompt.AuthenticationCallback {
     val currentOnSuccess by rememberUpdatedState(onSuccess)
     val currentOnFailed by rememberUpdatedState(onFailed)
+    val currentOnError by rememberUpdatedState(onError)
     return remember {
         object : BiometricPrompt.AuthenticationCallback() {
             override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
                 super.onAuthenticationError(errorCode, errString)
+                if (errorCode != BiometricPrompt.ERROR_USER_CANCELED &&
+                    errorCode != BiometricPrompt.ERROR_NEGATIVE_BUTTON &&
+                    errorCode != BiometricPrompt.ERROR_CANCELED
+                ) {
+                    printWarn(
+                        "vault.biometric",
+                        "BiometricPrompt authentication error",
+                        ctx = mapOf(
+                            "errorCode" to errorCode.toString(),
+                            "errString" to errString.toString()
+                        )
+                    )
+                    currentOnError?.invoke(errorCode, errString)
+                }
                 currentOnFailed()
             }
 
@@ -60,11 +77,12 @@ fun rememberBiometricState(
     title: String,
     subtitle: String,
     onSuccess: () -> Unit,
-    onFailed: () -> Unit
+    onFailed: () -> Unit,
+    onError: ((errorCode: Int, errString: CharSequence) -> Unit)? = null
 ): BiometricState {
     val context = LocalContext.current
     val biometricManager = rememberBiometricManager()
-    val callback = rememberBiometricCallback(onSuccess, onFailed)
+    val callback = rememberBiometricCallback(onSuccess, onFailed, onError)
     return remember(biometricManager, title, subtitle) {
         val promptInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             PromptInfo.Builder()
