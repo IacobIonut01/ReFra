@@ -1659,6 +1659,45 @@ class EditorWorkspaceUiTest {
         }
     }
 
+    // ── Tablet round: an Android 11 tablet, 800x1280 dp ─────────────────
+
+    /** Window bounds: a large window's pill menus are popups of their own. */
+    private fun androidx.compose.ui.test.ComposeUiTest.windowBounds(tag: String) =
+        onNodeWithTag(tag).fetchSemanticsNode().boundsInWindow
+
+    @Test
+    fun aPillMenuDropsWhenItHasNoRoomToRise() =
+        runDesktopComposeUiTest(width = 1280, height = 800) {
+        liveSession(widthDp = 1280f, heightDp = 800f)
+        openPhotoTool(TAG_CATEGORY_CROP)
+        mainClock.advanceTimeBy(1_000)
+        waitForIdle()
+        // The large panel puts the aspect pill near the window's top: the
+        // menu cannot rise out of it, so it drops below it.
+        val pill = windowBounds(TAG_CROP_ASPECT)
+        onNodeWithTag(TAG_CROP_ASPECT).performClick()
+        mainClock.advanceTimeBy(1_000)
+        waitForIdle()
+        val free = windowBounds(TAG_CROP_FREE)
+        assertTrue(free.top >= pill.bottom, "the menu drops: pill $pill, Free row $free")
+        assertTrue(windowBounds(TAG_CROP_4_5).bottom <= 800f * density.density)
+    }
+
+    @Test
+    fun aPillMenuStillRisesOutOfThePhoneCard() =
+        runDesktopComposeUiTest(width = 412, height = 832) {
+        liveSession(widthDp = 412f, heightDp = 832f)
+        openPhotoTool(TAG_CATEGORY_CROP)
+        awaitToolSheet()
+        mainClock.advanceTimeBy(1_000)
+        waitForIdle()
+        val pill = windowBounds(TAG_CROP_ASPECT)
+        onNodeWithTag(TAG_CROP_ASPECT).performClick()
+        mainClock.advanceTimeBy(1_000)
+        waitForIdle()
+        val free = windowBounds(TAG_CROP_FREE)
+        assertTrue(free.bottom <= pill.top, "the menu rises: pill $pill, Free row $free")
+    }
     // ── Layers workspace (P3b1) ─────────────────────────────────────────
 
     @Test

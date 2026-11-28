@@ -10,12 +10,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -50,6 +52,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -99,9 +102,12 @@ private fun rememberMenuProgress(expanded: Boolean): Animatable<Float, *> {
 
 /**
  * A pill whose menu rises out of it (the tool card sits low, so up is where
- * the room is), end edges aligned: at least as wide as the pill, wider when
- * its rows need it. [pill] draws the pill with the shape it is handed;
- * [items] fill the menu, built from [PillMenuItem].
+ * the room usually is), end edges aligned: at least as wide as the pill,
+ * wider when its rows need it. A pill high in its window, like the crop
+ * pills in a large window's side panel, has no room above: when the menu
+ * does not fit there and below is roomier, it drops out of the pill's foot
+ * instead, the way the Save menu does. [pill] draws the pill with the
+ * shape it is handed; [items] fill the menu, built from [PillMenuItem].
  */
 @Composable
 internal fun PillMenuHost(
@@ -117,17 +123,34 @@ internal fun PillMenuHost(
     val showMenu by remember { derivedStateOf { currentExpanded || progress.value > 0f } }
     var pillWidth by remember { mutableIntStateOf(0) }
     val density = LocalDensity.current
+    var anchor by remember { mutableStateOf(Rect.Zero) }
+    // Measured on the menu's first frame, while it is still closed, so the
+    // side is picked before anything shows.
+    var menuHeight by remember { mutableIntStateOf(0) }
+    val drop = menuDrops(anchor, menuHeight)
+    val latestDrop by rememberUpdatedState(drop)
     // Read in composition on purpose: a shape's outline is only rebuilt
     // when the shape changes.
-    val top = corner + (EditorFrame.Joint - corner) * progress.value.coerceIn(0f, 1f)
-    val pillShape = RoundedCornerShape(
-        topStart = top, topEnd = top, bottomEnd = corner, bottomStart = corner
-    )
+    val joint = corner + (EditorFrame.Joint - corner) * progress.value.coerceIn(0f, 1f)
+    val pillShape = if (drop) {
+        RoundedCornerShape(
+            topStart = corner, topEnd = corner, bottomEnd = joint, bottomStart = joint
+        )
+    } else {
+        RoundedCornerShape(
+            topStart = joint, topEnd = joint, bottomEnd = corner, bottomStart = corner
+        )
+    }
     val outerPx = with(density) { corner.toPx() }
     val jointPx = with(density) { EditorFrame.Joint.toPx() }
+    fun menuShape(open: Float, pillPx: Float, dropping: Boolean): Shape =
+        if (dropping) {
+            DroppingShape(open, outerPx, jointPx, pillPx)
+        } else {
+            RisingShape(open, outerPx, jointPx, pillPx)
+        }
 
     val overlay = LocalEditorOverlay.current?.takeIf { it.attached }
-    var anchor by remember { mutableStateOf(Rect.Zero) }
     if (overlay != null) {
         val latestItems by rememberUpdatedState(items)
         val latestDismiss by rememberUpdatedState(onDismiss)
@@ -138,13 +161,14 @@ internal fun PillMenuHost(
                     OverlayMenuPanel(
                         origin = overlay.origin,
                         anchor = anchor,
-                        above = true,
-                        menuShape = RisingShape(
-                            progress.value.coerceIn(0f, 1f), outerPx, jointPx, anchor.width
+                        above = !latestDrop,
+                        menuShape = menuShape(
+                            progress.value.coerceIn(0f, 1f), anchor.width, latestDrop
                         ),
-                        glassShape = RisingShape(1f, outerPx, jointPx, anchor.width),
+                        glassShape = menuShape(1f, anchor.width, latestDrop),
                         contentAlpha = { progress.menuContentAlpha() },
                         onDismiss = { latestDismiss() },
+                        onMeasured = { menuHeight = it },
                         items = latestItems
                     )
                 }
@@ -160,8 +184,9 @@ internal fun PillMenuHost(
         pill(pillShape)
         if (overlay == null && showMenu && pillWidth > 0) {
             Popup(
-                popupPositionProvider = remember(density) {
-                    AbovePillEndPosition(with(density) { EditorFrame.Cut.roundToPx() })
+                popupPositionProvider = remember(density, drop) {
+                    val gap = with(density) { EditorFrame.Cut.roundToPx() }
+                    if (drop) BelowPillEndPosition(gap) else AbovePillEndPosition(gap)
                 },
                 onDismissRequest = onDismiss,
                 properties = PopupProperties(focusable = true)
@@ -172,10 +197,9 @@ internal fun PillMenuHost(
                         // At least the pill's width, so the two read as one group.
                         .widthIn(min = with(density) { pillWidth.toDp() }, max = MenuMaxWidth)
                         .width(IntrinsicSize.Max)
+                        .onSizeChanged { menuHeight = it.height }
                         .graphicsLayer {
-                            shape = RisingShape(
-                                progress.value.coerceIn(0f, 1f), outerPx, jointPx, pillPx
-                            )
+                            shape = menuShape(progress.value.coerceIn(0f, 1f), pillPx, drop)
                             clip = true
                         }
                         .background(opaqueMenuGlass())
@@ -188,6 +212,23 @@ internal fun PillMenuHost(
             }
         }
     }
+}
+
+/**
+ * Whether a rising menu [menuHeight] px tall drops below [anchor] instead:
+ * only when it does not fit between the safe top and its pill, and the
+ * room below is larger. Unmeasured, it rises as it always did.
+ */
+@Composable
+private fun menuDrops(anchor: Rect, menuHeight: Int): Boolean {
+    val density = LocalDensity.current
+    val window = LocalWindowInfo.current.containerSize
+    val insets = WindowInsets.safeDrawing
+    if (menuHeight <= 0 || anchor == Rect.Zero) return false
+    val gap = with(density) { EditorFrame.Cut.toPx() }
+    val above = anchor.top - insets.getTop(density) - gap
+    val below = window.height - insets.getBottom(density) - anchor.bottom - gap
+    return above < menuHeight && below > above
 }
 
 /**
@@ -237,6 +278,7 @@ internal fun PillDropMenuHost(
                         glassShape = DroppingShape(1f, outerPx, jointPx, anchor.width),
                         contentAlpha = { progress.menuContentAlpha() },
                         onDismiss = { latestDismiss() },
+                        onMeasured = {},
                         items = latestItems
                     )
                 }
@@ -509,6 +551,8 @@ private fun OverlayMenuPanel(
     glassShape: Shape,
     contentAlpha: () -> Float,
     onDismiss: () -> Unit,
+    /** The menu's measured height, so its host can pick a side. */
+    onMeasured: (Int) -> Unit,
     items: @Composable ColumnScope.() -> Unit
 ) {
     val density = LocalDensity.current
@@ -529,7 +573,10 @@ private fun OverlayMenuPanel(
             }
             .widthIn(min = anchorWidth, max = MenuMaxWidth)
             .width(IntrinsicSize.Max)
-            .onSizeChanged { menuSize = it }
+            .onSizeChanged {
+                menuSize = it
+                onMeasured(it.height)
+            }
             .graphicsLayer {
                 shape = menuShape
                 clip = true
