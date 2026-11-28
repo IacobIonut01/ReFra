@@ -59,7 +59,10 @@ private val NAV_HEIGHT = 88.dp
  *
  * [canvasSizePx]/[imageSizePx] are the live canvas box and the displayed
  * output frame — the same values the fit maths run against, so the drawn
- * rectangle is exact. A GPU draw that returns false reports through
+ * rectangle is exact. [panShift] is what the viewport's pan lacks to count
+ * from the canvas box's centre, as the minimap's maths do: ZoomImage keeps
+ * its user offset about its own scale origin, so a zoom about the middle
+ * already carries a pan. A GPU draw that returns false reports through
  * [onGpuFrameFailed], the same owner failure path the main canvas uses.
  */
 @Composable
@@ -71,7 +74,8 @@ internal fun EditorNavigator(
     gpuRenderer: PhotoShaderRenderer?,
     gpuEdits: PhotoEdits?,
     onGpuFrameFailed: (PhotoShaderRenderer) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    panShift: () -> Offset = { Offset.Zero }
 ) {
     if (imageSizePx.width <= 0f || imageSizePx.height <= 0f) return
     val density = LocalDensity.current
@@ -89,6 +93,7 @@ internal fun EditorNavigator(
     val currentCanvas by rememberUpdatedState(canvasSizePx)
     val currentImage by rememberUpdatedState(imageSizePx)
     val currentOnGpuFrameFailed by rememberUpdatedState(onGpuFrameFailed)
+    val currentPanShift by rememberUpdatedState(panShift)
 
     /** The aspect-fitted image rect (px) inside this fixed-size box. */
     fun imageRect(boxSize: Size): Rect {
@@ -121,8 +126,10 @@ internal fun EditorNavigator(
             fx = fx,
             fy = fy
         )
-        currentViewport.panX = pan.x
-        currentViewport.panY = pan.y
+        // Back into the viewport's own count.
+        val shift = currentPanShift()
+        currentViewport.panX = pan.x - shift.x
+        currentViewport.panY = pan.y - shift.y
     }
 
     val rectColor = MaterialTheme.colorScheme.primary
@@ -165,14 +172,15 @@ internal fun EditorNavigator(
                         if (imgRect.width <= 0f || imgRect.height <= 0f) {
                             return@drawWithContent
                         }
+                        val shift = currentPanShift()
                         val visible = visibleImageRect(
                             canvasWidth = canvasSizePx.width,
                             canvasHeight = canvasSizePx.height,
                             imageWidth = imageSizePx.width,
                             imageHeight = imageSizePx.height,
                             zoom = viewport.zoom,
-                            panX = viewport.panX,
-                            panY = viewport.panY
+                            panX = viewport.panX + shift.x,
+                            panY = viewport.panY + shift.y
                         )
                         val stroke = 1.5.dp.toPx()
                         val rect = Rect(

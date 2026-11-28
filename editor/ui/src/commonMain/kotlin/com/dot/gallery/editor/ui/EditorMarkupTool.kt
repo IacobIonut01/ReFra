@@ -956,7 +956,9 @@ internal fun MarkupCanvasOverlay(
                                 .padding(top = RETOUCH_HEADER_CLEARANCE)
                         }
                     )
-                    .padding(end = 12.dp)
+                    // The header's 8 dp side inset: the pill ends where
+                    // Save does, as Reset starts where Close does.
+                    .padding(end = 8.dp)
                     .onSizeChanged { pillHeight = it.height }
             )
         }
@@ -1004,7 +1006,8 @@ private fun MarkupInkGroup(toolUi: PhotoToolUiState, enabled: Boolean) {
 internal fun MarkupInkPill(toolUi: PhotoToolUiState, modifier: Modifier = Modifier) {
     val ink = toolUi.markupInk
     EditorFloatingPanel(
-        shape = RoundedCornerShape(24.dp),
+        // A capsule at any height, like the header's capsules above it.
+        shape = CircleShape,
         modifier = modifier.testTag("editor.markup.ink")
     ) {
         Row(

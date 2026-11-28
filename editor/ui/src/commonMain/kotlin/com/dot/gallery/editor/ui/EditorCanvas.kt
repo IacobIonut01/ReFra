@@ -459,8 +459,8 @@ internal fun EditorCanvas(
                     zoomable.scale(
                         viewport.zoom * zoomable.baseTransform.scaleX
                     )
-                    zoomable.offset(
-                        Offset(viewport.panX, viewport.panY)
+                    zoomable.offsetToPan(
+                        Offset(viewport.panX, viewport.panY), viewport.zoom
                     )
                 }
             }
@@ -500,7 +500,7 @@ internal fun EditorCanvas(
                         t.offsetY != panY
                     ) {
                         zoomable.scale(zoom * zoomable.baseTransform.scaleX)
-                        zoomable.offset(Offset(panX, panY))
+                        zoomable.offsetToPan(Offset(panX, panY), zoom)
                     }
                 }
             }
@@ -907,7 +907,24 @@ internal fun EditorCanvas(
                         .padding(
                             top = if (focusMode) 88.dp else 12.dp,
                             end = 12.dp
+                        ),
+                    // The image's centre against the card's, from the same
+                    // transform the overlays are placed with, less the
+                    // viewport's stored pan.
+                    panShift = {
+                        val t = zoomable.transform
+                        val user = zoomable.userTransform
+                        val originX = t.scaleOrigin.pivotFractionX * viewingWidth
+                        val originY = t.scaleOrigin.pivotFractionY * viewingHeight
+                        val centreX = viewingLeft + originX - originX * t.scaleX +
+                            t.offsetX + fitSizeInt.width * t.scaleX / 2f
+                        val centreY = viewingTop + originY - originY * t.scaleY +
+                            t.offsetY + fitSizeInt.height * t.scaleY / 2f
+                        Offset(
+                            centreX - (cardLeft + cardWidth / 2f) - user.offsetX,
+                            centreY - (cardTop + cardHeight / 2f) - user.offsetY
                         )
+                    }
                 )
             }
             // The standalone Before peek: a 75×48 chip parked 24/20 dp in
@@ -1795,4 +1812,17 @@ private fun SplitStageLabel(text: String, modifier: Modifier = Modifier) {
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
         )
     }
+}
+
+/**
+ * Moves the photo to a stored viewport pan. The viewport keeps ZoomImage's
+ * user offset (what `userTransform` reports), while `offset()` places the
+ * whole transform, base and user, so the base offset goes back on, scaled
+ * by the zoom. Without it a stored pan landed off by that much as soon as
+ * the photo was zoomed past its fit (at fit `offset()` clamps a photo that
+ * fits back to its rest): the overview's recentring jumped, and so did a
+ * restored zoom.
+ */
+private suspend fun ZoomableState.offsetToPan(pan: Offset, zoom: Float) {
+    offset(pan + baseTransform.offset * zoom)
 }

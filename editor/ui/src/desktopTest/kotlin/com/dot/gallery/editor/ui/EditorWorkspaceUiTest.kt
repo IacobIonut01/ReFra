@@ -1715,6 +1715,9 @@ class EditorWorkspaceUiTest {
         val pillMid = (pill.top + pill.bottom).value / 2f
         assertTrue(abs(resetMid - pillMid) < 1f, "Reset $reset, ink pill $pill")
         assertTrue(pill.left > reset.right, "the pill sits at the row's other end")
+        // Its end lines up with Save's above it, as Reset's start does with Close.
+        val save = onNodeWithTag(TAG_SAVE).getUnclippedBoundsInRoot()
+        assertTrue(abs((pill.right - save.right).value) < 0.5f, "Save $save, ink pill $pill")
     }
 
     @Test
@@ -1823,6 +1826,29 @@ class EditorWorkspaceUiTest {
         assertTrue(
             rail.bottom - rail.top < card.bottom - card.top - 48.dp,
             "the rail ends under its last item: rail $rail, card $card"
+        )
+    }
+
+    @Test
+    fun overviewTapOnItsMiddleKeepsAMiddleZoomInPlace() =
+        runDesktopComposeUiTest(width = 1280, height = 800) {
+        liveSession(widthDp = 1280f, heightDp = 800f)
+        // The pinch zooms about the photo's middle, so the visible part is
+        // the photo's middle and the overview frames the middle of its map:
+        // a tap there must leave the view where it is.
+        pinchToZoomIn()
+        mainClock.advanceTimeBy(1_000)
+        waitForIdle()
+        val before = onNodeWithTag(TAG_IMAGE).getUnclippedBoundsInRoot()
+        onNode(hasContentDescription("Overview map: tap or drag to move the view"))
+            .performTouchInput { click(center) }
+        mainClock.advanceTimeBy(1_000)
+        waitForIdle()
+        val after = onNodeWithTag(TAG_IMAGE).getUnclippedBoundsInRoot()
+        assertTrue(
+            abs((after.left - before.left).value) < 2f &&
+                abs((after.top - before.top).value) < 2f,
+            "a tap on the overview's middle moved the view: $before -> $after"
         )
     }
 
