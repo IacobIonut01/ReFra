@@ -21,6 +21,7 @@ import com.dot.gallery.domain.model.MediaState
 import com.dot.gallery.domain.model.MediaTypeFilter
 import com.dot.gallery.domain.model.TimelineFilter
 import com.dot.gallery.domain.model.UriMedia
+import com.dot.gallery.domain.model.pageGrouping
 import com.dot.gallery.feature.timeline.generated.resources.Res
 import com.dot.gallery.feature.timeline.generated.resources.sort_and_filter
 import org.jetbrains.compose.resources.stringResource
@@ -99,13 +100,14 @@ fun rememberFilteredMediaPageState(
     val albumSourceIdsById = remember(albums) {
         albums.associate { album -> album.id to album.sourceAlbumIds.toSet() }
     }
+    val pageGrouping = settings.pageGrouping(isMainTimeline = false)
     return rememberFilteredTimelineState(
         mediaState = mediaState,
         timelineFilter = filter,
         albumSourceIdsById = albumSourceIdsById,
         dateFormats = dateFormats,
-        groupByMonth = settings?.groupTimelineByMonth == true,
-        groupByYear = settings?.groupTimelineByYear == true,
+        groupByMonth = pageGrouping.byMonth,
+        groupByYear = pageGrouping.byYear,
         groupSimilarMedia = groupSimilarMedia,
         enabledGroupTypes = enabledGroupTypes,
         albumId = albumId,

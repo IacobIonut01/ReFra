@@ -31,6 +31,7 @@ import com.dot.gallery.domain.model.MergedSubfolderAlbum
 import com.dot.gallery.domain.model.PinnedAlbum
 import com.dot.gallery.domain.model.TimelineDateSource
 import com.dot.gallery.domain.model.TimelineSettings
+import com.dot.gallery.domain.model.pageGrouping
 import com.dot.gallery.domain.model.UIEvent
 import com.dot.gallery.domain.model.Vault
 import com.dot.gallery.domain.model.VaultState
@@ -1177,12 +1178,13 @@ class MediaDistributorImpl @Inject constructor(
                         val error = if (resource is Resource.Error) resource.message ?: "" else ""
                         val (defaultDateFormat, extendedDateFormat, weeklyDateFormat) = dateFormats
                         val sorter = albumSort.toMediaOrder()
+                        val pageGrouping = settings.pageGrouping(isMainTimeline = false)
                         mapMediaToItem(
                             data = sorter.sortMedia(media),
                             error = error,
                             albumId = albumId,
-                            groupByMonth = settings?.groupTimelineByMonth == true,
-                            groupByYear = settings?.groupTimelineByYear == true,
+                            groupByMonth = pageGrouping.byMonth,
+                            groupByYear = pageGrouping.byYear,
                             defaultDateFormat = defaultDateFormat,
                             extendedDateFormat = extendedDateFormat,
                             weeklyDateFormat = weeklyDateFormat,
@@ -1209,12 +1211,13 @@ class MediaDistributorImpl @Inject constructor(
             }
             val (defaultDateFormat, extendedDateFormat, weeklyDateFormat) = dateFormats
             val sorter = albumSort.toMediaOrder()
+            val pageGrouping = settings.pageGrouping(isMainTimeline = false)
             mapMediaToItem(
                 data = sorter.sortMedia(unsortedMedia),
                 error = "",
                 albumId = albumId,
-                groupByMonth = settings?.groupTimelineByMonth == true,
-                groupByYear = settings?.groupTimelineByYear == true,
+                groupByMonth = pageGrouping.byMonth,
+                groupByYear = pageGrouping.byYear,
                 defaultDateFormat = defaultDateFormat,
                 extendedDateFormat = extendedDateFormat,
                 weeklyDateFormat = weeklyDateFormat,
@@ -1283,12 +1286,13 @@ class MediaDistributorImpl @Inject constructor(
                     val filtered = (mediaResult.data ?: emptyList()).toMutableList().apply {
                         removeAll { media -> blacklistedAlbums.any { it.shouldIgnore(media, albumId) } }
                     }
+                    val pageGrouping = settings.pageGrouping(isMainTimeline = false)
                     mapMediaToItem(
                         data = sorter.sortMedia(filtered),
                         error = if (mediaResult is Resource.Error) mediaResult.message ?: "" else "",
                         albumId = albumId,
-                        groupByMonth = settings.groupTimelineByMonth == true,
-                        groupByYear = settings.groupTimelineByYear == true,
+                        groupByMonth = pageGrouping.byMonth,
+                        groupByYear = pageGrouping.byYear,
                         groupSimilarMedia = shouldGroupSimilar,
                         dateHeadersEnabled = dateHeadersEnabled,
                         enabledGroupTypes = groupTypes,
@@ -1452,12 +1456,13 @@ class MediaDistributorImpl @Inject constructor(
                 cloudBackups = emptyMap()
             }
             val mapSpan = StartupTracer.begin("$tag.mapMediaToItem(${data.size} items)")
+            val pageGrouping = settings.pageGrouping(isMainTimeline)
             val state = mapMediaToItem(
                 data = sorter.sortMedia(data),
                 error = result.message ?: "",
                 albumId = albumId,
-                groupByMonth = settings.groupTimelineByMonth == true,
-                groupByYear = settings.groupTimelineByYear == true,
+                groupByMonth = pageGrouping.byMonth,
+                groupByYear = pageGrouping.byYear,
                 groupSimilarMedia = shouldGroupSimilar,
                 dateHeadersEnabled = if (isMainTimeline) timelineDateHeadersEnabled else true,
                 enabledGroupTypes = groupTypes,
@@ -1678,12 +1683,13 @@ class MediaDistributorImpl @Inject constructor(
         settingsFlow,
         dateFormatsFlow
     ) { result, settings, (defaultDateFormat, extendedDateFormat, weeklyDateFormat) ->
+        val pageGrouping = settings.pageGrouping(isMainTimeline = false)
         mapMediaToItem(
             data = result.data ?: emptyList(),
             error = result.message ?: "",
             albumId = -1L,
-            groupByMonth = settings?.groupTimelineByMonth == true,
-            groupByYear = settings?.groupTimelineByYear == true,
+            groupByMonth = pageGrouping.byMonth,
+            groupByYear = pageGrouping.byYear,
             defaultDateFormat = defaultDateFormat,
             extendedDateFormat = extendedDateFormat,
             weeklyDateFormat = weeklyDateFormat
@@ -1739,12 +1745,13 @@ class MediaDistributorImpl @Inject constructor(
 
             val sorter = albumSort.toMediaOrder()
 
+            val pageGrouping = settings.pageGrouping(isMainTimeline = false)
             mapMediaToItem(
                 data = sorter.sortMedia(collectionMedia),
                 error = allMediaResult.message ?: "",
                 albumId = collectionId,
-                groupByMonth = settings?.groupTimelineByMonth == true,
-                groupByYear = settings?.groupTimelineByYear == true,
+                groupByMonth = pageGrouping.byMonth,
+                groupByYear = pageGrouping.byYear,
                 groupSimilarMedia = shouldGroupSimilar,
                 enabledGroupTypes = groupTypes,
                 defaultDateFormat = defaultDateFormat,
