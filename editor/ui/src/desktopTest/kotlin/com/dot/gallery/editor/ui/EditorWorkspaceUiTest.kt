@@ -1698,6 +1698,44 @@ class EditorWorkspaceUiTest {
         val free = windowBounds(TAG_CROP_FREE)
         assertTrue(free.bottom <= pill.top, "the menu rises: pill $pill, Free row $free")
     }
+
+    @Test
+    fun markupInkPillSitsLevelWithReset() =
+        runDesktopComposeUiTest(width = 800, height = 1280) {
+        liveSession(widthDp = 800f, heightDp = 1280f)
+        openPhotoTool(TAG_CATEGORY_MARKUP)
+        awaitToolSheet()
+        mainClock.advanceTimeBy(1_000)
+        waitForIdle()
+        // The bar under the header holds only Reset now; the pill takes its
+        // free end instead of a row of its own below it.
+        val reset = onNodeWithTag(TAG_RESET_TOOL).getUnclippedBoundsInRoot()
+        val pill = onNodeWithTag("editor.markup.ink").getUnclippedBoundsInRoot()
+        val resetMid = (reset.top + reset.bottom).value / 2f
+        val pillMid = (pill.top + pill.bottom).value / 2f
+        assertTrue(abs(resetMid - pillMid) < 1f, "Reset $reset, ink pill $pill")
+        assertTrue(pill.left > reset.right, "the pill sits at the row's other end")
+    }
+
+    @Test
+    fun largeMarkupCarriesItsInkModesInThePanel() =
+        runDesktopComposeUiTest(width = 1280, height = 800) {
+        liveSession(widthDp = 1280f, heightDp = 800f)
+        openPhotoTool(TAG_CATEGORY_MARKUP)
+        mainClock.advanceTimeBy(1_000)
+        waitForIdle()
+        onNode(hasTestTag("editor.markup.ink") and hasAnyAncestor(hasTestTag(TAG_SIMPLE_CARD)))
+            .assertIsDisplayed()
+        assertTrue(
+            onAllNodes(
+                hasTestTag("editor.markup.ink") and hasAnyAncestor(hasTestTag(TAG_SIMPLE_HEADER))
+            ).fetchSemanticsNodes().isEmpty(),
+            "no ink pill among the header's controls"
+        )
+        onNodeWithTag("editor.markup.ink.erase").performClick()
+        waitForIdle()
+        onNodeWithTag("editor.markup.ink.erase").assertIsSelected()
+    }
     // ── Layers workspace (P3b1) ─────────────────────────────────────────
 
     @Test

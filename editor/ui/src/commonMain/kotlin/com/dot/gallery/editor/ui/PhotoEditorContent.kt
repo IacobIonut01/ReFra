@@ -13,6 +13,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
@@ -111,6 +112,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.toSize
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationEventHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
@@ -1103,8 +1105,8 @@ fun PhotoEditorContent(
                     }
                 } else {
                     // Everything that is not a compact window.
-                    // The large header carries Markup's mode pill.
-                    CompositionLocalProvider(LocalMarkupInkInHeader provides true) {
+                    // The large panel carries Markup's ink modes.
+                    CompositionLocalProvider(LocalMarkupInkInPanel provides true) {
                         PhotoSimpleLargeWorkspace(workbenchArgs)
                     }
                 }
@@ -2232,6 +2234,8 @@ private fun PhotoToolCompact(args: PhotoCompactArgs) {
                         ToolActionBar(
                             modifier = Modifier.onGloballyPositioned {
                                 toolBarTopPx = it.positionInRoot().y
+                                args.toolUiState.toolBarBounds =
+                                    Rect(it.positionInRoot(), it.size.toSize())
                             },
                             title = null,
                             resetLabel = args.toolMenu.resetParameterLabel,

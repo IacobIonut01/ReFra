@@ -119,11 +119,6 @@ internal fun PhotoSimpleLargeWorkspace(args: PhotoDesktopArgs) {
                 args,
                 toolActions = if (toolOpen) {
                     {
-                        if (workspace.activeTool == EditorToolIds.PhotoMarkup &&
-                            args.toolUiState.markupMode != MarkupMode.Text
-                        ) {
-                            MarkupInkPill(args.toolUiState, Modifier.padding(end = 8.dp))
-                        }
                         ToolHeaderActions(
                             resetLabel = args.toolMenu.resetParameterLabel,
                             resetEnabled = args.toolMenu.resetParameterEnabled &&
