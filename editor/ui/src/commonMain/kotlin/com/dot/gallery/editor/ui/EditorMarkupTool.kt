@@ -35,7 +35,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -232,13 +231,9 @@ internal fun MarkupToolContent(
     val noFaces = stringResource(Res.string.editor_retouch_no_faces)
 
     val toolMenu = LocalPhotoToolMenu.current
-    DisposableEffect(toolMenu) {
-        onDispose {
-            toolMenu?.resetParameterLabel = null
-            toolMenu?.onResetParameter = null
-        }
-    }
+    val resetClaim = rememberResetClaim(toolMenu)
     toolMenu?.apply {
+        resetSource = resetClaim
         resetParameterLabel = clearLabel
         resetParameterTag = "editor.markup.clear"
         resetParameterEnabled = enabled && !markup.isEmpty

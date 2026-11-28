@@ -219,13 +219,9 @@ internal fun CutoutToolContent(
     }
 
     val toolMenu = LocalPhotoToolMenu.current
-    DisposableEffect(toolMenu) {
-        onDispose {
-            toolMenu?.resetParameterLabel = null
-            toolMenu?.onResetParameter = null
-        }
-    }
+    val resetClaim = rememberResetClaim(toolMenu)
     toolMenu?.apply {
+        resetSource = resetClaim
         resetParameterLabel = resetLabel
         resetParameterTag = "editor.cutout.reset"
         resetParameterEnabled = enabled && controller.pins.isNotEmpty()

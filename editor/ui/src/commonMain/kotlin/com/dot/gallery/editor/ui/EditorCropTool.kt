@@ -208,18 +208,14 @@ internal fun CropToolContent(
     // The header's More menu carries the whole-geometry reset.
     val toolMenu = LocalPhotoToolMenu.current
     val resetCropLabel = stringResource(Res.string.editor_reset_crop)
+    val resetClaim = rememberResetClaim(toolMenu)
     toolMenu?.apply {
+        resetSource = resetClaim
         resetParameterLabel = resetCropLabel
         resetParameterTag = "$TAG_RESET_CROP.menu"
         resetParameterFooterTag = TAG_RESET_CROP_FOOTER
         resetParameterEnabled = canEdit && ops.canReset
         onResetParameter = { ops.reset() }
-    }
-    DisposableEffect(toolMenu) {
-        onDispose {
-            toolMenu?.resetParameterLabel = null
-            toolMenu?.onResetParameter = null
-        }
     }
 
     val tab = uiState.cropTab

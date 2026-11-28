@@ -42,7 +42,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -330,18 +329,14 @@ internal fun ColourToolContent(
 
     val inSheet = LocalPhotoToolSheetExpanded.current != null
     val toolMenu = LocalPhotoToolMenu.current.takeIf { inSheet }
+    val resetClaim = rememberResetClaim(toolMenu)
     toolMenu?.apply {
+        resetSource = resetClaim
         resetParameterLabel = resetLabel
         resetParameterTag = "editor.reset.colour.${mode.key}"
         resetParameterFooterTag = "editor.reset.colour.${mode.key}.foot"
         resetParameterEnabled = canReset
         onResetParameter = onReset
-    }
-    DisposableEffect(toolMenu) {
-        onDispose {
-            toolMenu?.resetParameterLabel = null
-            toolMenu?.onResetParameter = null
-        }
     }
 
     @Composable

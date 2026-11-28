@@ -419,18 +419,14 @@ internal fun CurvesToolContent(
 
     val inSheet = LocalPhotoToolSheetExpanded.current != null
     val toolMenu = LocalPhotoToolMenu.current.takeIf { inSheet }
+    val resetClaim = rememberResetClaim(toolMenu)
     toolMenu?.apply {
+        resetSource = resetClaim
         resetParameterLabel = resetAllLabel
         resetParameterTag = "editor.reset.curves.menu"
         resetParameterFooterTag = "editor.reset.curves.foot"
         resetParameterEnabled = canResetAll
         onResetParameter = onResetAll
-    }
-    DisposableEffect(toolMenu) {
-        onDispose {
-            toolMenu?.resetParameterLabel = null
-            toolMenu?.onResetParameter = null
-        }
     }
 
     val density = LocalDensity.current

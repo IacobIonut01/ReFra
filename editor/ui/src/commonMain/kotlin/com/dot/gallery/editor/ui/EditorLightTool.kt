@@ -303,12 +303,12 @@ internal fun LightToolContent(
 
     // The compact tool surface publishes the per-parameter reset into the
     // context header's More menu and the floating row under the header.
-    // The token keeps the full card's disposal from clearing the focus
+    // The claim keeps the full card's disposal from clearing the focus
     // card's publication when the two forms swap.
     val toolMenu = LocalPhotoToolMenu.current
-    val resetToken = remember { Any() }
+    val resetClaim = rememberResetClaim(toolMenu)
     toolMenu?.apply {
-        resetSource = resetToken
+        resetSource = resetClaim
         resetParameterLabel = stringResource(
             Res.string.editor_reset_parameter, activeLabel
         )
@@ -320,16 +320,6 @@ internal fun LightToolContent(
         onResetParameter = {
             editsFor(active, 0f)?.let {
                 latestActions.applyEdits("Reset $activeLabel", it)
-            }
-        }
-    }
-    DisposableEffect(toolMenu, resetToken) {
-        onDispose {
-            if (toolMenu?.resetSource === resetToken) {
-                toolMenu.resetSource = null
-                toolMenu.resetParameterLabel = null
-                toolMenu.resetParameterEnabled = false
-                toolMenu.onResetParameter = null
             }
         }
     }

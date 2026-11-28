@@ -1626,6 +1626,39 @@ class EditorWorkspaceUiTest {
         onNodeWithTag(TAG_PHOTO_HISTOGRAM_PILL_OPEN).assertIsDisplayed()
     }
 
+    @Test
+    fun switchingToolsInTheDockKeepsTheArrivingToolsReset() =
+        runDesktopComposeUiTest(width = 412, height = 832) {
+        liveSession(widthDp = 412f, heightDp = 832f)
+        openPhotoTool(TAG_CATEGORY_LIGHT)
+        awaitToolSheet()
+        onNodeWithTag(TAG_RESET_TOOL).assertIsDisplayed()
+
+        // Straight from one tool to the next: the arriving tool publishes
+        // its Reset while the departing one is still composed, and the
+        // departure must not take the new Reset with it.
+        var from = "Light"
+        for (destination in listOf(
+            EditorToolIds.PhotoColour, EditorToolIds.PhotoLight,
+            EditorToolIds.PhotoMarkup, EditorToolIds.PhotoColour,
+            EditorToolIds.PhotoCrop, EditorToolIds.PhotoLight
+        )) {
+            onNodeWithTag(photoPinTag(destination.value)).performClick()
+            mainClock.advanceTimeBy(1_000)
+            waitForIdle()
+            val reset = if (destination == EditorToolIds.PhotoCrop) {
+                TAG_RESET_CROP
+            } else {
+                TAG_RESET_TOOL
+            }
+            assertTrue(
+                onAllNodesWithTag(reset).fetchSemanticsNodes().isNotEmpty(),
+                "$from -> ${destination.value}: the Reset button is gone"
+            )
+            from = destination.value
+        }
+    }
+
     // ── Layers workspace (P3b1) ─────────────────────────────────────────
 
     @Test

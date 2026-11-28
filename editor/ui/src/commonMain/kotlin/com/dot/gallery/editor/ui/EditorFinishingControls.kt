@@ -12,7 +12,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -127,7 +126,11 @@ internal fun FinishingParamControls(
     // showing several parameters at once — keep the visible icon.
     val toolMenu = LocalPhotoToolMenu.current
     val resetViaMenu = toolMenu != null && publishResetToMenu
+    // A control that never published never claimed, so its disposal
+    // leaves its host's reset alone.
+    val resetClaim = rememberResetClaim(toolMenu)
     if (resetViaMenu) toolMenu?.apply {
+        resetSource = resetClaim
         resetParameterLabel = stringResource(
             Res.string.editor_reset_parameter, label
         )
@@ -140,15 +143,6 @@ internal fun FinishingParamControls(
                 latestActions.applyEdits(
                     "Reset $label", param.write(current, param.neutral)
                 )
-            }
-        }
-    }
-    // A control that never published must not clear what its host published.
-    DisposableEffect(toolMenu, resetViaMenu) {
-        onDispose {
-            if (resetViaMenu) {
-                toolMenu?.resetParameterLabel = null
-                toolMenu?.onResetParameter = null
             }
         }
     }

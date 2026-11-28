@@ -2964,9 +2964,9 @@ internal class PhotoToolMenuState {
     var resetParameterFooterTag by mutableStateOf("editor.reset.param.foot")
     var resetParameterEnabled by mutableStateOf(false)
     var onResetParameter by mutableStateOf<(() -> Unit)?>(null)
-    // The instance that published the reset: the Light card swaps between
-    // its full and focus forms, and the departing form must not clear the
-    // arriving form's reset on disposal.
+    // The claim that published the reset ([rememberResetClaim]): a
+    // departing tool, or the Light card's departing full or focus form,
+    // must not clear the arriving one's reset on disposal.
     var resetSource by mutableStateOf<Any?>(null)
     // A tool's second published action — Blend's View original compare
     // toggle lives here instead of a visible inspector row.
@@ -2974,6 +2974,35 @@ internal class PhotoToolMenuState {
     var compareTag by mutableStateOf("editor.compare.param")
     var compareEnabled by mutableStateOf(false)
     var onCompare by mutableStateOf<(() -> Unit)?>(null)
+
+    /**
+     * Clears the published reset, but only while [claim] still holds it. A
+     * tool publishes on composition and releases on disposal; when one tool
+     * replaces another, the arriving tool has already published by the
+     * time the departing one is disposed, so an unconditional clear took
+     * the new tool's Reset with it.
+     */
+    fun releaseReset(claim: Any) {
+        if (resetSource !== claim) return
+        resetSource = null
+        resetParameterLabel = null
+        resetParameterEnabled = false
+        onResetParameter = null
+    }
+}
+
+/**
+ * A publisher's claim on the tool menu's reset: set `resetSource` to it
+ * with the reset, and its disposal releases the reset only if no other
+ * publisher has taken it over since.
+ */
+@Composable
+internal fun rememberResetClaim(toolMenu: PhotoToolMenuState?): Any {
+    val claim = remember { Any() }
+    DisposableEffect(toolMenu, claim) {
+        onDispose { toolMenu?.releaseReset(claim) }
+    }
+    return claim
 }
 
 /** Present only inside the compact tool inspector. */
