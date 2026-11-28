@@ -154,11 +154,21 @@ suspend fun <T : Media> Context.shareMedia(media: T) {
     }
 }
 
+/**
+ * The narrowest MIME type covering every shared item: the exact type when all
+ * items match, a top-level wildcard such as image-star when they share a
+ * top-level type, or the all-types wildcard otherwise.
+ */
+fun shareMimeType(mimeTypes: Collection<String>): String {
+    val distinct = mimeTypes.map { it.trim().lowercase() }.distinct()
+    if (distinct.isEmpty() || distinct.any { '/' !in it }) return "*/*"
+    distinct.singleOrNull()?.let { return it }
+    val topLevel = distinct.map { it.substringBefore('/') }.distinct().singleOrNull()
+    return if (topLevel != null) "$topLevel/*" else "*/*"
+}
+
 suspend fun <T : Media> Context.shareMedia(mediaList: List<T>) {
-    val mimeTypes =
-        if (mediaList.find { it.duration != null } != null) {
-            if (mediaList.find { it.duration == null } != null) "video/*,image/*" else "video/*"
-        } else "image/*"
+    val mimeTypes = shareMimeType(mediaList.map { it.mimeType })
 
     val uris = withContext(Dispatchers.IO) {
         mediaList.map { resolveShareableUri(it) }
@@ -248,10 +258,7 @@ suspend fun <T : Media> Context.shareMediaWithVaultSupport(
         }
         
         if (shareStreams.isNotEmpty()) {
-            // Determine appropriate mime type
-            val mimeTypes = if (mediaList.find { it.duration != null } != null) {
-                if (mediaList.find { it.duration == null } != null) "video/*,image/*" else "video/*"
-            } else "image/*"
+            val mimeTypes = shareMimeType(mediaList.map { it.mimeType })
             
             withContext(Dispatchers.Main) {
                 val shareBuilder = ShareCompat
