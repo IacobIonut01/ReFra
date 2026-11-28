@@ -4,6 +4,7 @@ import androidx.compose.animation.core.animate
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Spring
@@ -1756,7 +1757,14 @@ private fun PhotoWorkspaceCompact(args: PhotoCompactArgs) {
                 // The dock spans the lane minus its 10 dp side insets —
                 // the inset rides this wrapper so the pill's tag bounds
                 // stay the capsule itself.
-                Box(Modifier.fillMaxWidth().padding(horizontal = 10.dp)) {
+                Box(
+                    // As wide as the tool card above it: a tablet's portrait
+                    // window caps both at the sheet's width.
+                    Modifier
+                        .widthIn(max = EditorSheetMaxWidth)
+                        .fillMaxWidth()
+                        .padding(horizontal = 10.dp)
+                ) {
                     EditorFloatingToolbar(
                         workspace = args.workspace,
                         state = args.state,
@@ -2290,7 +2298,14 @@ private fun PhotoToolCompact(args: PhotoCompactArgs) {
                     .testTag(TAG_PHOTO_TOOLBAR_REGION),
                 contentAlignment = Alignment.Center
             ) {
-                Box(Modifier.fillMaxWidth().padding(horizontal = 10.dp)) {
+                Box(
+                    // As wide as the tool card above it: a tablet's portrait
+                    // window caps both at the sheet's width.
+                    Modifier
+                        .widthIn(max = EditorSheetMaxWidth)
+                        .fillMaxWidth()
+                        .padding(horizontal = 10.dp)
+                ) {
                     EditorFloatingToolbar(
                         workspace = args.workspace,
                         state = args.state,
@@ -2857,7 +2872,14 @@ private fun PhotoLayersCompact(args: PhotoCompactArgs) {
                 .testTag(TAG_PHOTO_TOOLBAR_REGION),
             contentAlignment = Alignment.Center
         ) {
-            Box(Modifier.fillMaxWidth().padding(horizontal = 10.dp)) {
+            Box(
+                // As wide as the tool card above it: a tablet's portrait
+                // window caps both at the sheet's width.
+                Modifier
+                    .widthIn(max = EditorSheetMaxWidth)
+                    .fillMaxWidth()
+                    .padding(horizontal = 10.dp)
+            ) {
                 EditorFloatingToolbar(
                     workspace = args.workspace,
                     state = args.state,

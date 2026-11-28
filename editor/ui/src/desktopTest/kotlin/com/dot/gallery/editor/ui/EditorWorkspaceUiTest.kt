@@ -1765,6 +1765,17 @@ class EditorWorkspaceUiTest {
         waitForIdle()
         onNodeWithTag("editor.markup.ink.erase").assertIsSelected()
     }
+
+    @Test
+    fun phoneDockIsAsWideAsTheCardOnATablet() =
+        runDesktopComposeUiTest(width = 800, height = 1280) {
+        liveSession(widthDp = 800f, heightDp = 1280f)
+        val dock = onNodeWithTag(TAG_EDITOR_PINS).getUnclippedBoundsInRoot()
+        // The card caps at the sheet's 640 dp; the dock follows it instead
+        // of stretching across the whole portrait window.
+        assertTrue((dock.right - dock.left).value <= 640f - 20f + 0.5f, "dock $dock")
+        assertTrue(abs((dock.left + dock.right).value / 2f - 400f) < 0.5f, "centred: $dock")
+    }
     // ── Layers workspace (P3b1) ─────────────────────────────────────────
 
     @Test
