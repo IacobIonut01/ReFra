@@ -69,6 +69,7 @@ import com.dot.gallery.editor.ui.generated.resources.editor_compare
 import com.dot.gallery.editor.ui.generated.resources.editor_done
 import com.dot.gallery.editor.ui.generated.resources.editor_edit_count_many
 import com.dot.gallery.editor.ui.generated.resources.editor_edit_count_one
+import com.dot.gallery.editor.ui.generated.resources.editor_edit_pins
 import com.dot.gallery.editor.ui.generated.resources.editor_layer_add_image
 import com.dot.gallery.editor.ui.generated.resources.editor_layers
 import com.dot.gallery.editor.ui.generated.resources.editor_more_options
@@ -84,6 +85,7 @@ import com.dot.gallery.editor.ui.icons.Compare
 import com.dot.gallery.editor.ui.icons.EditorSymbols
 import com.dot.gallery.editor.ui.icons.Layers
 import com.dot.gallery.editor.ui.icons.MoreVert
+import com.dot.gallery.editor.ui.icons.PushPin
 import com.dot.gallery.editor.ui.icons.Redo
 import com.dot.gallery.editor.ui.icons.Undo
 import org.jetbrains.compose.resources.stringResource
@@ -507,6 +509,16 @@ private fun SimpleToolCard(args: PhotoDesktopArgs) {
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
             )
+            if (catalogueOpen) {
+                // All tools names itself once, here; its pin manager rides
+                // this row instead of a second, centred title below it.
+                WorkbenchIconButton(
+                    icon = EditorSymbols.PushPin,
+                    label = stringResource(Res.string.editor_edit_pins),
+                    onClick = { workspace.pinEditorOpen = true },
+                    modifier = Modifier.testTag(TAG_EDITOR_PINS_EDIT)
+                )
+            }
             val compareLabel = args.toolMenu.compareLabel
             val compareAction = args.toolMenu.onCompare
             if (!catalogueOpen && panel == EditorWorkspacePanel.Edit &&
@@ -626,13 +638,11 @@ private fun SimpleCatalogue(args: PhotoDesktopArgs) {
             activeTool = args.workspace.activeTool,
             enabled = args.imageCapable,
             onSelect = { tool -> args.onSelectTool(tool) },
-            title = stringResource(Res.string.editor_all_tools),
+            // The card's header names All tools and carries the pins.
+            title = null,
             pinnedIds = pins.docked,
             onTogglePin = { id -> pins.longPress(id) },
             isPinnable = { id -> pins.isPinnable(id) },
-            onEditPins = {
-                args.workspace.pinEditorOpen = true
-            },
             showDragHandle = false,
             extraCells = simpleCatalogueExtras(args)
         )

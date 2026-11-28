@@ -1733,6 +1733,20 @@ class EditorWorkspaceUiTest {
     }
 
     @Test
+    fun allToolsHasOneHeadingInALargeWindow() =
+        runDesktopComposeUiTest(width = 1280, height = 800) {
+        liveSession(widthDp = 1280f, heightDp = 800f)
+        onNodeWithTag(TAG_CATALOGUE).performClick()
+        mainClock.advanceTimeBy(1_000)
+        waitForIdle()
+        assertEquals(1, onAllNodesWithText("All tools").fetchSemanticsNodes().size)
+        // The pin manager rides the card's own title row.
+        val pins = onNodeWithTag(TAG_EDITOR_PINS_EDIT).getUnclippedBoundsInRoot()
+        val card = onNodeWithTag(TAG_SIMPLE_CARD).getUnclippedBoundsInRoot()
+        assertTrue((pins.bottom - card.top).value <= 56f, "pins $pins in card $card")
+    }
+
+    @Test
     fun largeMarkupCarriesItsInkModesInThePanel() =
         runDesktopComposeUiTest(width = 1280, height = 800) {
         liveSession(widthDp = 1280f, heightDp = 800f)
