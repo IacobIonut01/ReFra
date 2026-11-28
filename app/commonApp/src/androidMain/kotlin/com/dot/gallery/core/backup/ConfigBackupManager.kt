@@ -62,7 +62,6 @@ import com.dot.gallery.core.activeDataStore
 import com.dot.gallery.domain.uri.path
 import com.dot.gallery.domain.util.isEncrypted
 import com.dot.gallery.core.logging.printError
-import com.dot.gallery.core.logging.printInfo
 import com.dot.gallery.generated.resources.Res
 import com.dot.gallery.generated.resources.backup_issue_config_import_failed
 import com.dot.gallery.generated.resources.backup_issue_config_not_inserted
@@ -1204,23 +1203,8 @@ class ConfigBackupManagerImpl @Inject constructor(
         if (serverConfigId > 0L) backupSourceAccountId(providerType, serverConfigId) else ""
     }
 
-    private suspend fun matchLocalFavorites(favorites: List<LocalFavoriteEntry>): List<Uri> {
-        if (favorites.isEmpty()) return emptyList()
-        val deviceMedia = mediaRepository.getMedia()
-            .first { it is Resource.Success || it is Resource.Error }
-            .data.orEmpty()
-        if (deviceMedia.isEmpty()) return emptyList()
-
-        val byPathName = deviceMedia.associateBy { it.relativePath + "/" + it.label }
-        val result = LinkedHashSet<Uri>()
-        favorites.forEach { fav ->
-            val match = byPathName[fav.relativePath + "/" + fav.displayName]
-                ?: deviceMedia.firstOrNull { it.label == fav.displayName && it.size == fav.size }
-            if (match != null) result.add(match.uri)
-        }
-        printInfo("ConfigBackupManager: matched ${result.size}/${favorites.size} local favorites")
-        return result.toList()
-    }
+    private suspend fun matchLocalFavorites(favorites: List<LocalFavoriteEntry>): List<Uri> =
+        matchLocalFavorites(favorites, mediaRepository.getMedia())
 
     // ---------------------------------------------------------------------------------------------
     // Mappers / helpers
