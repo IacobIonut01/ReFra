@@ -2085,6 +2085,7 @@ private fun PhotoToolCompact(args: PhotoCompactArgs) {
                                     state = args.state,
                                     actions = args.actions,
                                     upright = args.state.info?.uprightSize,
+                                    viewport = args.viewport,
                                     onCommit = {
                                         args.actions.applyToolEdit()
                                         args.onCollapseContext()

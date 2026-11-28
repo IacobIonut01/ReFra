@@ -76,6 +76,7 @@ internal fun BoxScope.PhotoToolImageOverlay(
                 state = state,
                 actions = actions,
                 upright = state.info?.uprightSize,
+                viewport = viewport,
                 onCommit = {
                     actions.applyToolEdit()
                     onCanvasRefocus()

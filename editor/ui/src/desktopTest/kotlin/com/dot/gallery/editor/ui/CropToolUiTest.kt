@@ -12,6 +12,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -270,6 +271,46 @@ class CropToolUiTest {
             moved.left > panned.left + 20.dp,
             "the frame follows the finger: $panned -> $moved"
         )
+    }
+
+    @Test
+    fun cropOpensOnTheWholePhotoAfterAZoomElsewhere() = runComposeUiTest {
+        liveSession()
+        val home = onNodeWithTag(TAG_IMAGE).getUnclippedBoundsInRoot()
+        // Where the photo and the frame sit in a crop opened at fit.
+        openPhotoTool(TAG_CATEGORY_CROP)
+        awaitState { it.toolEditing }
+        mainClock.advanceTimeBy(1_000)
+        waitForIdle()
+        val image0 = onNodeWithTag(TAG_IMAGE).getUnclippedBoundsInRoot()
+        val frame0 = onNodeWithTag(TAG_CROP_BOX).getUnclippedBoundsInRoot()
+        closeToolKeepingWork()
+        awaitToolSheetGone()
+
+        // Zoomed in on the home, the photo moves off its fit...
+        pinchToZoomIn()
+        val zoomed = onNodeWithTag(TAG_IMAGE).getUnclippedBoundsInRoot()
+        assertTrue(
+            abs((zoomed.left - home.left).value) > 20f ||
+                abs((zoomed.top - home.top).value) > 20f,
+            "the home zoomed: $home -> $zoomed"
+        )
+
+        // ...but the crop opens on the whole photo again: no shared zoom
+        // under its own camera, so photo and frame sit where they did.
+        openPhotoTool(TAG_CATEGORY_CROP)
+        awaitState { it.toolEditing }
+        mainClock.advanceTimeBy(1_000)
+        waitForIdle()
+        val image1 = onNodeWithTag(TAG_IMAGE).getUnclippedBoundsInRoot()
+        val frame1 = onNodeWithTag(TAG_CROP_BOX).getUnclippedBoundsInRoot()
+        for ((a, b) in listOf(image0 to image1, frame0 to frame1)) {
+            assertTrue(
+                abs((a.left - b.left).value) < 1f && abs((a.right - b.right).value) < 1f &&
+                    abs((a.top - b.top).value) < 1f && abs((a.bottom - b.bottom).value) < 1f,
+                "crop at fit $a, after a home zoom $b"
+            )
+        }
     }
 
     @Test
