@@ -1441,6 +1441,10 @@ private fun PhotoWorkspaceCompact(args: PhotoCompactArgs) {
             args.canvasFocusRequester.requestFocus()
         }
     }
+    // The workspace is per source, so it is replaced once the photo loads.
+    // The sheet's long-lived readers below (the collector that clears the
+    // flag, the visibility) outlive that and must read the live one.
+    val latestWorkspace by rememberUpdatedState(args.workspace)
     LaunchedEffect(toolsSheetState) {
         // The flag only clears when the sheet genuinely LEAVES
         // Expanded — a user drag to a lower anchor. The transition is
@@ -1457,11 +1461,11 @@ private fun PhotoWorkspaceCompact(args: PhotoCompactArgs) {
                     previous = value
                 }
         }.collect { (previous, value) ->
-            if (args.workspace.catalogueOpen &&
+            if (latestWorkspace.catalogueOpen &&
                 previous == SheetValue.Expanded &&
                 value != SheetValue.Expanded
             ) {
-                args.workspace.catalogueOpen = false
+                latestWorkspace.catalogueOpen = false
             }
         }
     }
@@ -1502,7 +1506,7 @@ private fun PhotoWorkspaceCompact(args: PhotoCompactArgs) {
     // hidden sheet is an empty surface for tests and readers.
     val toolsSheetVisible by remember {
         derivedStateOf {
-            args.workspace.catalogueOpen || sheetProgress() > 0f
+            latestWorkspace.catalogueOpen || sheetProgress() > 0f
         }
     }
     // A closed sheet opens at its base height again.

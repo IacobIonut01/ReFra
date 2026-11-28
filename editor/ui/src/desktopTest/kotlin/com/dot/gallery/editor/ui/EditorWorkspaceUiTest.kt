@@ -94,6 +94,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 
 /**
  * The B0 workspace: registry contents, saveable workspace state, the
@@ -894,6 +896,60 @@ class EditorWorkspaceUiTest {
         onAllNodesWithTag(TAG_MODAL_DRAG_HANDLE, useUnmergedTree = true)
             .assertCountEquals(1)
         onNodeWithTag(TAG_CATALOGUE_HANDLE).assertDoesNotExist()
+    }
+
+    @Test
+    fun swipingAllToolsAwayAfterThePhotoLoadsLetsTheDockGo() =
+        runDesktopComposeUiTest(width = 412, height = 832) {
+        // As in the app, the home composes while the photo still loads, and
+        // the workspace (one per source) is replaced when it lands.
+        val pixels = samplePixels()
+        lateinit var s: PhotoEditorSession
+        runOnUiThread {
+            s = PhotoEditorSession(
+                scope = CoroutineScope(Dispatchers.Main),
+                media = FixturePhotoMediaAccess { pixels },
+                onError = {}
+            )
+        }
+        session = s
+        setContent {
+            TestEditorRoot {
+                Box(Modifier.size(412.dp, 832.dp)) {
+                    PhotoEditorScreen(
+                        session = s,
+                        onClose = {},
+                        onRetryOpen = {},
+                        onRequestAddImage = {}
+                    )
+                }
+            }
+        }
+        waitForIdle()
+        runOnUiThread { s.open("fixture://editor_sample.jpg") }
+        awaitImage(s)
+
+        // Pulled down by its handle, or on its list at the top, the sheet
+        // leaves and All tools closes with it: More lets go each time.
+        for (pull in listOf(TAG_MODAL_DRAG_HANDLE, TAG_CATALOGUE_GRID)) {
+            onNodeWithTag(TAG_CATALOGUE).performClick()
+            mainClock.advanceTimeBy(1_000)
+            waitForIdle()
+            onNodeWithTag(TAG_CATALOGUE).assertIsSelected()
+            onNodeWithTag(pull, useUnmergedTree = true).performTouchInput {
+                down(Offset(centerX, if (pull == TAG_MODAL_DRAG_HANDLE) centerY else top + 40f))
+                repeat(12) { moveBy(Offset(0f, 50f)) }
+                up()
+            }
+            mainClock.advanceTimeBy(1_000)
+            waitForIdle()
+            onNodeWithTag(TAG_CATALOGUE).assertIsNotSelected()
+        }
+        // And the dock answers again.
+        onNodeWithTag(photoPinTag(EditorToolIds.PhotoLight.value))
+            .assertIsEnabled()
+            .performClick()
+        awaitToolSheet()
     }
 
     @Test
