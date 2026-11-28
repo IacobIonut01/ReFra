@@ -27,12 +27,17 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -64,6 +69,8 @@ import androidx.compose.ui.unit.dp
 import com.dot.gallery.editor.ui.generated.resources.Res
 import com.dot.gallery.editor.ui.generated.resources.editor_card_show_less
 import com.dot.gallery.editor.ui.generated.resources.editor_card_show_more
+import com.dot.gallery.editor.ui.icons.EditorSymbols
+import com.dot.gallery.editor.ui.icons.RestartAlt
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
@@ -321,5 +328,34 @@ internal fun EditorGlassSheetOverlay(
                 content()
             }
         }
+    }
+}
+
+/**
+ * A large window's in-panel reset: the restart glyph and the reset's own
+ * label as a text button at the panel's foot, where Colour has it. The
+ * phone card's tools reset from the bar under the header instead.
+ */
+@Composable
+internal fun PanelResetButton(
+    label: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    tag: String,
+    modifier: Modifier = Modifier
+) {
+    TextButton(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = modifier
+            .heightIn(min = 48.dp)
+            .testTag(tag)
+    ) {
+        Icon(
+            imageVector = EditorSymbols.RestartAlt,
+            contentDescription = null,
+            modifier = Modifier.padding(end = 8.dp).size(18.dp)
+        )
+        Text(label, maxLines = 1, softWrap = false)
     }
 }

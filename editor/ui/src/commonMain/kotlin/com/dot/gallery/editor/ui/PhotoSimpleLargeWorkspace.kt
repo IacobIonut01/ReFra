@@ -121,11 +121,12 @@ internal fun PhotoSimpleLargeWorkspace(args: PhotoDesktopArgs) {
                 args,
                 toolActions = if (toolOpen) {
                     {
+                        // The open tool resets at the foot of its panel
+                        // (see SimpleToolCard), not among these controls.
                         ToolHeaderActions(
-                            resetLabel = args.toolMenu.resetParameterLabel,
-                            resetEnabled = args.toolMenu.resetParameterEnabled &&
-                                !state.interactionActive,
-                            onReset = args.toolMenu.onResetParameter,
+                            resetLabel = null,
+                            resetEnabled = false,
+                            onReset = null,
                             resetTag = args.toolMenu.resetParameterFooterTag,
                             doneEnabled = !state.interactionActive,
                             onDone = {
@@ -554,6 +555,21 @@ private fun SimpleToolCard(args: PhotoDesktopArgs) {
                             state = state,
                             actions = args.actions,
                             tool = workspace.activeTool
+                        )
+                    }
+                    // Every tool resets at the foot of its panel, the way
+                    // Colour and Curves draw it themselves, instead of in
+                    // the header's row of controls.
+                    val resetLabel = args.toolMenu.resetParameterLabel
+                    val onReset = args.toolMenu.onResetParameter
+                    if (resetLabel != null && onReset != null) {
+                        PanelResetButton(
+                            label = resetLabel,
+                            enabled = args.toolMenu.resetParameterEnabled &&
+                                !state.interactionActive,
+                            onClick = onReset,
+                            tag = args.toolMenu.resetParameterFooterTag,
+                            modifier = Modifier.padding(horizontal = 8.dp)
                         )
                     }
                 }

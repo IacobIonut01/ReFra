@@ -389,21 +389,13 @@ internal fun ColourToolContent(
                 ColourMode.Wheels -> WheelsMode(state, actions, edits, enabled, layout, narrow, toolUi)
             }
             if (!inSheet) {
-                TextButton(
-                    onClick = onReset,
+                PanelResetButton(
+                    label = resetLabel,
                     enabled = canReset,
-                    modifier = Modifier
-                        .padding(horizontal = 8.dp)
-                        .heightIn(min = 48.dp)
-                        .testTag("editor.reset.colour.${mode.key}")
-                ) {
-                    Icon(
-                        imageVector = EditorSymbols.RestartAlt,
-                        contentDescription = null,
-                        modifier = Modifier.padding(end = 8.dp).size(18.dp)
-                    )
-                    Text(resetLabel, maxLines = 1, softWrap = false)
-                }
+                    onClick = onReset,
+                    tag = "editor.reset.colour.${mode.key}",
+                    modifier = Modifier.padding(horizontal = 8.dp)
+                )
             }
         }
     }

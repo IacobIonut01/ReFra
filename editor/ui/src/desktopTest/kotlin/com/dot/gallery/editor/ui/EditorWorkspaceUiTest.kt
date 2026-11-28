@@ -1776,6 +1776,39 @@ class EditorWorkspaceUiTest {
         assertTrue((dock.right - dock.left).value <= 640f - 20f + 0.5f, "dock $dock")
         assertTrue(abs((dock.left + dock.right).value / 2f - 400f) < 0.5f, "centred: $dock")
     }
+
+    @Test
+    fun largeToolsResetInThePanel() =
+        runDesktopComposeUiTest(width = 1280, height = 800) {
+        liveSession(widthDp = 1280f, heightDp = 800f)
+        fun headerHasNoReset() = assertTrue(
+            onAllNodes(hasText("Reset", substring = true) and
+                hasAnyAncestor(hasTestTag(TAG_SIMPLE_HEADER))
+            ).fetchSemanticsNodes().isEmpty(),
+            "no Reset among the header's controls"
+        )
+        openPhotoTool(TAG_CATEGORY_LIGHT)
+        mainClock.advanceTimeBy(1_000)
+        waitForIdle()
+        onNode(hasTestTag("editor.reset.exposure.foot") and
+            hasAnyAncestor(hasTestTag(TAG_SIMPLE_CARD))
+        ).assertExists()
+        headerHasNoReset()
+        onNodeWithTag(photoPinTag(EditorToolIds.PhotoCrop.value)).performClick()
+        mainClock.advanceTimeBy(1_000)
+        waitForIdle()
+        onNode(hasTestTag(TAG_RESET_CROP_FOOTER) and
+            hasAnyAncestor(hasTestTag(TAG_SIMPLE_CARD))
+        ).performScrollTo().assertIsDisplayed()
+        headerHasNoReset()
+        // Every other tool too: Markup's Clear markup sits in its panel.
+        onNodeWithTag(photoPinTag(EditorToolIds.PhotoMarkup.value)).performClick()
+        mainClock.advanceTimeBy(1_000)
+        waitForIdle()
+        onNode(hasText("Clear markup") and hasAnyAncestor(hasTestTag(TAG_SIMPLE_CARD)))
+            .performScrollTo().assertIsDisplayed()
+        headerHasNoReset()
+    }
     // ── Layers workspace (P3b1) ─────────────────────────────────────────
 
     @Test
