@@ -15,6 +15,16 @@ internal object EditorV2Layout {
     val Header = 64.dp
     val PhoneWorkspaceCanvas = 624.dp
     val PhoneUtility = 48.dp
+    /**
+     * Where the row under the header starts, below the window's top inset:
+     * the 12 dp window inset, the 56 dp header and the tool bar's 4 dp
+     * padding. An open tool's Reset button sits here (the home's histogram
+     * pill floats at the same height). The All tools sheet over a tool rests
+     * level with the measured button, since the layout rounds each of those
+     * steps to whole pixels on its own; it uses this sum until the bar is
+     * placed.
+     */
+    val PhoneUtilityTop = 72.dp
     val PhoneToolbarRegion = 70.dp
     // Tool canvases retain a small inset; V4 uses generous field corners.
     val PhoneFieldMargin = 4.dp

@@ -953,6 +953,26 @@ class EditorWorkspaceUiTest {
     }
 
     @Test
+    fun allToolsOverAToolRestsLevelWithTheResetButton() =
+        runDesktopComposeUiTest(width = 412, height = 832) {
+        liveSession(widthDp = 412f, heightDp = 832f)
+        openPhotoTool(TAG_CATEGORY_LIGHT)
+        awaitToolSheet()
+        onNodeWithTag(TAG_CATALOGUE).performClick()
+        mainClock.advanceTimeBy(1_000)
+        waitForIdle()
+
+        // At rest the glass sheet's top edge is the Reset button's: the row
+        // under the header, not a share of the window.
+        val reset = onNodeWithTag(TAG_RESET_TOOL).getUnclippedBoundsInRoot()
+        val sheetTop = onNodeWithTag(TAG_MODAL_DRAG_HANDLE, useUnmergedTree = true)
+            .assertIsDisplayed()
+            .getUnclippedBoundsInRoot()
+            .top
+        assertEquals(reset.top.value, sheetTop.value, 0.5f)
+    }
+
+    @Test
     fun scrollingTheToolsListGrowsTheSheetUpTheWindow() =
         runDesktopComposeUiTest(width = 412, height = 832) {
         liveSession(widthDp = 412f, heightDp = 832f)

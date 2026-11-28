@@ -57,6 +57,7 @@ import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
@@ -141,15 +142,18 @@ internal fun PhotoCardExpandHint(
 /**
  * A bottom sheet in the editor's glass, drawn in the editor's own window (a
  * modal sheet's separate window cannot blur the photo). It slides up over
- * a light scrim; dragging its handle down, or pulling the content down once
- * it is scrolled to the top, takes it away with the finger.
+ * a light scrim and rests with its top edge at [restingTop]; pulling its
+ * fixed parts up opens it to the full height. Dragging its handle down, or
+ * pulling the content down once it is scrolled to the top, takes it away
+ * with the finger.
  */
 @Composable
 internal fun EditorGlassSheetOverlay(
     visible: Boolean,
     onDismiss: () -> Unit,
+    /** Where the resting sheet's top edge sits, from the overlay's top. */
+    restingTop: Dp,
     modifier: Modifier = Modifier,
-    heightFraction: Float = 0.86f,
     content: @Composable ColumnScope.() -> Unit
 ) {
     val density = LocalDensity.current
@@ -211,9 +215,12 @@ internal fun EditorGlassSheetOverlay(
     }
     BoxWithConstraints(modifier.fillMaxSize()) {
         val topInset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+        // A window too short for the resting top keeps half its height for
+        // the list.
+        val restingHeight = (maxHeight - restingTop).coerceAtLeast(maxHeight / 2)
         val sheetHeight by animateDpAsState(
-            if (full) (maxHeight - topInset).coerceAtLeast(maxHeight * heightFraction)
-            else maxHeight * heightFraction,
+            if (full) (maxHeight - topInset).coerceAtLeast(restingHeight)
+            else restingHeight,
             animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
             label = "glassSheetHeight"
         )

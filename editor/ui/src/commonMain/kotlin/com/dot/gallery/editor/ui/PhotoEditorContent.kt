@@ -91,7 +91,9 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -1830,6 +1832,8 @@ private fun PhotoToolCompact(args: PhotoCompactArgs) {
     // Text entry happens in dialogs, so the keyboard never reflows this surface.
     val safeInsets = WindowInsets.safeDrawing.exclude(WindowInsets.ime).asPaddingValues()
     val topInset = safeInsets.calculateTopPadding()
+    // The tool bar's top in the window, once placed (All tools rests by it).
+    var toolBarTopPx by remember { mutableFloatStateOf(Float.NaN) }
     val bottomInset = safeInsets.calculateBottomPadding()
     val dockLane = EditorV2Layout.PhoneToolbarRegion + bottomInset
     // The card rests above the dock: the sheet's foot is the dock lane plus
@@ -2231,6 +2235,9 @@ private fun PhotoToolCompact(args: PhotoCompactArgs) {
                         // Close, Back, another tool and Save all keep the
                         // tool's work.
                         ToolActionBar(
+                            modifier = Modifier.onGloballyPositioned {
+                                toolBarTopPx = it.positionInRoot().y
+                            },
                             title = null,
                             resetLabel = args.toolMenu.resetParameterLabel,
                             resetEnabled = args.toolMenu.resetParameterEnabled &&
@@ -2300,10 +2307,19 @@ private fun PhotoToolCompact(args: PhotoCompactArgs) {
         }
     }
     // Over an open tool, All tools is a glass sheet in the editor's own
-    // window (a modal sheet's window cannot blur the photo behind it).
+    // window (a modal sheet's window cannot blur the photo behind it). At
+    // rest its top edge is level with the Reset button's: the tool bar's
+    // measured top plus its 4 dp padding, so the pixels the header above
+    // rounds to are the layout's own. Both are measured from the window's
+    // top, which the editor fills.
     EditorGlassSheetOverlay(
         visible = args.workspace.catalogueOpen,
-        onDismiss = { args.workspace.catalogueOpen = false }
+        onDismiss = { args.workspace.catalogueOpen = false },
+        restingTop = if (toolBarTopPx.isNaN()) {
+            topInset + EditorV2Layout.PhoneUtilityTop
+        } else {
+            with(density) { (toolBarTopPx + 4.dp.roundToPx()).toDp() }
+        }
     ) {
         Column(Modifier.weight(1f).testTag(TAG_EDITOR_CATALOGUE_SHEET)) {
             EditorToolCatalogueSheet(
