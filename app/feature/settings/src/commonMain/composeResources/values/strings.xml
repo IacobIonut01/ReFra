@@ -872,6 +872,9 @@
     <string name="code_scan_header">Codes in photos</string>
     <string name="code_scan_title">Read QR codes and barcodes</string>
     <string name="code_scan_summary">Finds codes in the photo you are viewing. Runs on this device only.</string>
+    <string name="code_scan_options_title">QR code and barcode options</string>
+    <string name="code_scan_options_summary">%1$s · %2$s</string>
+    <string name="code_scan_options_summary_off">Off</string>
     <string name="code_scan_description">When a photo contains a QR code or barcode, the viewer marks it and shows what it says, such as a link or a Wi-Fi network. Reading happens on this device and nothing is uploaded. Nothing opens until you choose an action.</string>
     <string name="code_scan_mode_title">When to look</string>
     <string name="code_scan_mode_description">Choose whether the viewer looks for codes on its own or only when you ask.</string>

@@ -1179,8 +1179,8 @@
     <string name="help_tip_view_codes_p2_title">Choose when it looks</string>
     <string name="help_tip_view_codes_p2_desc">Codes in photos is on by default. You can make it wait until you ask, limit which code types it reads, or turn it off.</string>
     <string name="help_tip_view_codes_p2_s1">Open Settings, then Media viewer</string>
-    <string name="help_tip_view_codes_p2_s2">Under Codes in photos, set When to look to Only when I tap Scan to add a Scan button to the viewer</string>
-    <string name="help_tip_view_codes_p2_s3">Use Code types to choose QR codes, other 2D codes, product barcodes or other barcodes</string>
+    <string name="help_tip_view_codes_p2_s2">Open QR code and barcode options, then under When to look choose Only when I tap Scan to add a Scan button to the viewer</string>
+    <string name="help_tip_view_codes_p2_s3">On the same page, use Code types to choose QR codes, other 2D codes, product barcodes or other barcodes</string>
     <string name="help_tip_view_cutout_title">Cut out a subject</string>
     <string name="help_tip_view_cutout_subtitle">Lift a person or object from the background</string>
     <string name="help_tip_view_cutout_p1_title">Lift the detected subject</string>

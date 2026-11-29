@@ -284,7 +284,7 @@ fun SettingsMediaViewerContent(
                 enabled = state.hdrDisplayCapable,
             )
         }
-        DETAIL_CODE_SCAN, DETAIL_CODE_SCAN_MODE, DETAIL_CODE_SCAN_TYPES -> {
+        DETAIL_CODE_SCAN -> {
             BackHandler { detailKey = null }
             CodeScanSettingsDetail(detailKey)
         }
