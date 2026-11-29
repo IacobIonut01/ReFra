@@ -9,6 +9,7 @@ import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
 import com.dot.gallery.core.Settings
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -110,6 +111,7 @@ class ModelManager @Inject constructor(
     fun downloadInfo(group: ModelGroup): StateFlow<DownloadInfo> = flows(group).info.asStateFlow()
 
     private val mutex = Mutex()
+    private val initialized = CompletableDeferred<Unit>()
 
     fun isReady(group: ModelGroup): Boolean = flows(group).status.value == ModelStatus.READY
 
@@ -242,6 +244,13 @@ class ModelManager @Inject constructor(
             }
             ModelGroup.entries.forEach { group -> initializeGroup(group, removedGroups) }
         }
+        initialized.complete(Unit)
+    }
+
+    /** Runs [initializeModels] unless an app start path already did — work started in a
+     * process without UI (e.g. WorkManager resuming a scan) never reaches the startup call. */
+    suspend fun ensureInitialized() {
+        if (!initialized.isCompleted) initializeModels()
     }
 
     private fun initializeGroup(group: ModelGroup, removedGroups: Set<ModelGroup>) {

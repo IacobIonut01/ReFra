@@ -607,52 +607,55 @@ class SearchIndexPhaseProcessor @Inject constructor(
                     return@forEachIndexed
                 }
                 val result = runCatching {
-                    withTimeout(itemTimeout) {
-                    val embedding = if (isVideo && searchModel.supportsVideo) {
-                        val frames = videoFrameSampler.sampleFrames(item.uri)
-                        if (frames.isNotEmpty()) {
-                            try {
-                                helper.getVideoEmbedding(session, frames)
-                            } finally {
-                                frames.forEach { it.recycle() }
-                            }
-                        } else {
-                            // Undecodable video track (e.g. remote stream): fall back to a
-                            // poster-frame image embed rather than leaving it unindexed.
-                            val bitmap = thumbnailLoader.load(item, thumbnailSize)
-                                ?: error("decode_failed")
-                            try {
-                                helper.getImageEmbedding(session, bitmap)
-                            } finally {
-                                bitmap.recycle()
-                            }
-                        }
+                    val bitmap = if (!isVideo || !searchModel.supportsVideo) {
+                        thumbnailLoader.load(item, thumbnailSize) ?: error("decode_failed")
                     } else {
-                        val bitmap = thumbnailLoader.load(item, thumbnailSize)
-                            ?: error("decode_failed")
-                        try {
-                            helper.getImageEmbedding(session, bitmap)
-                        } finally {
-                            bitmap.recycle()
-                        }
+                        null
                     }
-                    check(isValidEmbeddingVector(embedding, dimension))
-                    repository.addImageEmbedding(
-                        ImageEmbedding(
-                            item.id,
-                            item.timestamp,
-                            embedding,
-                            resultRevision = revision
-                        )
-                    )
-                    scanDao.finishFeature(
-                        item.id,
-                        MediaFeature.SEARCH_EMBEDDING,
-                        owner,
-                        MediaFeatureStatus.SUCCEEDED,
-                        revision,
-                        System.currentTimeMillis()
-                    )
+                    try {
+                        withTimeout(itemTimeout) {
+                            val embedding = if (isVideo && searchModel.supportsVideo) {
+                                val frames = videoFrameSampler.sampleFrames(item.uri)
+                                if (frames.isNotEmpty()) {
+                                    try {
+                                        helper.getVideoEmbedding(session, frames)
+                                    } finally {
+                                        frames.forEach { it.recycle() }
+                                    }
+                                } else {
+                                    // Undecodable video track (e.g. remote stream): fall back to a
+                                    // poster-frame image embed rather than leaving it unindexed.
+                                    val posterBitmap = thumbnailLoader.load(item, thumbnailSize)
+                                        ?: error("decode_failed")
+                                    try {
+                                        helper.getImageEmbedding(session, posterBitmap)
+                                    } finally {
+                                        posterBitmap.recycle()
+                                    }
+                                }
+                            } else {
+                                helper.getImageEmbedding(session, bitmap ?: error("decode_failed"))
+                            }
+                            check(isValidEmbeddingVector(embedding, dimension))
+                            repository.addImageEmbedding(
+                                ImageEmbedding(
+                                    item.id,
+                                    item.timestamp,
+                                    embedding,
+                                    resultRevision = revision
+                                )
+                            )
+                            scanDao.finishFeature(
+                                item.id,
+                                MediaFeature.SEARCH_EMBEDDING,
+                                owner,
+                                MediaFeatureStatus.SUCCEEDED,
+                                revision,
+                                System.currentTimeMillis()
+                            )
+                        }
+                    } finally {
+                        bitmap?.recycle()
                     }
                 }
                 if (result.isSuccess) succeeded++ else {

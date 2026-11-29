@@ -59,6 +59,7 @@ class SearchIndexerUpdaterWorker @Inject constructor(
             runCatching {
                 WorkSignals.reportProgress(INDEXER_WORK_NAME, workData("progress" to -1f))
                 if (!BuildConfig.ENABLE_INDEXING) return@withLogScope WorkerResult.Success()
+                modelManager.ensureInitialized()
                 val searchModel = modelManager.activeSearchModel
                 if (!modelManager.isReady(searchModel)) {
                     printInfo("ML models not installed, skipping indexing")

@@ -408,8 +408,7 @@ private fun ScanProgressCard(
     val overallProgress = SmartScanPlan.overallProgress(phases)
     val stageNumber = phases.indexOf(current).takeIf { it >= 0 }?.plus(1) ?: 0
     val eta = current
-        ?.takeIf { it.status == SmartScanStatus.RUNNING }
-        ?.let { SmartScanPlan.estimatedRemainingMillis(it.totalMedia, it.processedMedia, it.startedAt) }
+        ?.let { SmartScanPlan.estimatedRemainingMillis(it) }
         ?.let { smartScanEtaLabel(it) }
     val body = listOfNotNull(
         current?.phase?.label() ?: stringResource(Res.string.smart_scan_preparing_stage),

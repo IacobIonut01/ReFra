@@ -41,6 +41,7 @@ import java.util.concurrent.ConcurrentHashMap
 import com.dot.gallery.core.presentation.util.add
 import com.dot.gallery.core.presentation.util.remove
 import com.dot.gallery.core.smart.SmartScanProcessorRegistry
+import com.dot.gallery.core.ml.ModelManager
 import me.tatarka.inject.annotations.Inject
 import com.dot.gallery.core.logging.printError
 import com.dot.gallery.core.logging.printWarn
@@ -49,6 +50,7 @@ import com.dot.gallery.core.logging.printWarn
 class SmartScanWorker @Inject constructor(
     private val dao: SmartScanDao,
     private val processors: SmartScanProcessorRegistry,
+    private val modelManager: ModelManager,
 ) : GalleryWorker {
     private lateinit var runId: String
     private lateinit var owner: String
@@ -76,6 +78,7 @@ class SmartScanWorker @Inject constructor(
         // elevated this execution to a foreground service — no manual setForeground call.
 
         try {
+            modelManager.ensureInitialized()
             dispatch()
         } catch (cancelled: CancellationException) {
             withContext(NonCancellable) { persistInterruption() }

@@ -45,10 +45,6 @@ fun deriveSearchIndexerState(
         total = searchPhase.totalMedia,
         stageNumber = planned.indexOf(SmartScanPhase.SEARCH_INDEX) + 1,
         stageCount = planned.size,
-        estimatedRemainingMillis = SmartScanPlan.estimatedRemainingMillis(
-            searchPhase.totalMedia,
-            searchPhase.processedMedia,
-            searchPhase.startedAt
-        )
+        estimatedRemainingMillis = SmartScanPlan.estimatedRemainingMillis(searchPhase)
     )
 }

@@ -59,6 +59,7 @@ class ModelDownloadWorker @Inject constructor(
                 val group = input.getString(KEY_GROUP)
                     ?.let { runCatching { ModelGroup.valueOf(it) }.getOrNull() }
                     ?: ModelGroup.SEARCH_CLIP
+                modelManager.ensureInitialized()
                 try {
                     reportProgress(0f, "Starting download...")
                     modelManager.updateDownloadProgress(group, 0f)

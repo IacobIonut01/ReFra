@@ -120,6 +120,18 @@ object SmartScanPlan {
             .coerceAtLeast(0L)
     }
 
+    fun estimatedRemainingMillis(
+        phase: SmartScanPhaseEntity,
+        now: Long = kotlin.time.Clock.System.now().toEpochMilliseconds()
+    ): Long? {
+        if (phase.status != SmartScanStatus.RUNNING) return null
+        // A RUNNING row whose lease lapsed has no live worker behind it (process death); its
+        // wall-clock age is dead time, not throughput.
+        val lease = phase.leaseExpiresAt ?: return null
+        if (lease <= now) return null
+        return estimatedRemainingMillis(phase.totalMedia, phase.processedMedia, phase.startedAt, now)
+    }
+
     fun requiresForeground(mediaCount: Int): Boolean = mediaCount > FOREGROUND_MEDIA_THRESHOLD
 
     fun shouldShowRun(userVisible: Boolean, totalMedia: Int): Boolean = userVisible || totalMedia > 0

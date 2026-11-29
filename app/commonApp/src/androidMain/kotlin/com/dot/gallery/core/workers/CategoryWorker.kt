@@ -74,6 +74,7 @@ class CategoryWorker @Inject constructor(
         withLogScope("worker.category") {
             runCatching {
                 printInfo("CategoryWorker starting classification")
+                modelManager.ensureInitialized()
 
                 // Check if classification is disabled
                 val noClassification = Settings.Misc.getSetting(appContext, Settings.Misc.NO_CLASSIFICATION, false)

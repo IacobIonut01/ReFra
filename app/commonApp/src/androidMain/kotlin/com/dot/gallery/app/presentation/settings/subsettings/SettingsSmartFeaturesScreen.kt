@@ -50,15 +50,7 @@ fun SettingsSmartFeaturesScreen(
     val smartScanSummary = activeSmartScan?.let {
         val overallPercent = (SmartScanPlan.overallProgress(activeSmartScanPhases) * 100).toInt()
         if (activePhase != null && activePhase.totalMedia > 0) {
-            val eta = activePhase
-                .takeIf { it.status == SmartScanStatus.RUNNING }
-                ?.let {
-                    SmartScanPlan.estimatedRemainingMillis(
-                        it.totalMedia,
-                        it.processedMedia,
-                        it.startedAt
-                    )
-                }
+            val eta = SmartScanPlan.estimatedRemainingMillis(activePhase)
             if (eta == null) {
                 stringResource(
                     Res.string.smart_scan_settings_progress,

@@ -427,6 +427,29 @@ class SmartScanPlanTest {
     }
 
     @Test
+    fun etaIgnoresStagesWithoutALiveLease() {
+        val base = SmartScanPhaseEntity(
+            runId = "run",
+            phase = SmartScanPhase.SEARCH_INDEX,
+            status = SmartScanStatus.RUNNING,
+            startedAt = 10_000L,
+            updatedAt = 20_000L,
+            leaseExpiresAt = 25_000L,
+            totalMedia = 100,
+            processedMedia = 25
+        )
+
+        assertEquals(null, SmartScanPlan.estimatedRemainingMillis(base.copy(status = SmartScanStatus.QUEUED), now = 20_000L))
+        assertEquals(null, SmartScanPlan.estimatedRemainingMillis(base.copy(leaseExpiresAt = 20_000L), now = 20_000L))
+        assertEquals(null, SmartScanPlan.estimatedRemainingMillis(base.copy(leaseExpiresAt = 19_999L), now = 20_000L))
+        assertEquals(null, SmartScanPlan.estimatedRemainingMillis(base.copy(leaseExpiresAt = null), now = 20_000L))
+        assertEquals(
+            SmartScanPlan.estimatedRemainingMillis(100, 25, 10_000L, 20_000L),
+            SmartScanPlan.estimatedRemainingMillis(base, now = 20_000L)
+        )
+    }
+
+    @Test
     fun largeLibrariesRequireForegroundProcessing() {
         assertEquals(false, SmartScanPlan.requiresForeground(1_000))
         assertEquals(true, SmartScanPlan.requiresForeground(1_001))
