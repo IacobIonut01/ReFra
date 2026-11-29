@@ -73,14 +73,14 @@ kotlin {
             // platform/OpenCV/camera stack out; javacpp and ffmpeg bases plus
             // the needed native classifiers are pinned explicitly. These are
             // `api`: public signatures surface AVFrame/Buffer types.
-            api("org.bytedeco:javacv:1.5.13") { isTransitive = false }
-            api("org.bytedeco:javacpp:1.5.13")
-            api("org.bytedeco:ffmpeg:8.0.1-1.5.13")
+            api("org.bytedeco:javacv:1.5.14") { isTransitive = false }
+            api("org.bytedeco:javacpp:1.5.14")
+            api("org.bytedeco:ffmpeg:8.1.2-1.5.14")
         }
         named("desktopMain") {
             dependencies {
-                runtimeOnly("org.bytedeco:javacpp:1.5.13:$desktopClassifier")
-                runtimeOnly("org.bytedeco:ffmpeg:8.0.1-1.5.13:$desktopClassifier")
+                runtimeOnly("org.bytedeco:javacpp:1.5.14:$desktopClassifier")
+                runtimeOnly("org.bytedeco:ffmpeg:8.1.2-1.5.14:$desktopClassifier")
             }
         }
         named("desktopTest") {
@@ -104,8 +104,8 @@ val androidNativeArtifacts = configurations.create("androidVideoNativeArtifacts"
 
 dependencies {
     for (abi in listOf("android-arm64", "android-x86_64")) {
-        androidNativeArtifacts("org.bytedeco:ffmpeg:8.0.1-1.5.13:$abi")
-        androidNativeArtifacts("org.bytedeco:javacpp:1.5.13:$abi")
+        androidNativeArtifacts("org.bytedeco:ffmpeg:8.1.2-1.5.14:$abi")
+        androidNativeArtifacts("org.bytedeco:javacpp:1.5.14:$abi")
     }
 }
 
