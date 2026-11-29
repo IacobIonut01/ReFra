@@ -76,7 +76,10 @@ native_prepare_source() {
             fi
             download="$(mktemp "$download_dir/.$key-$expected_sha.XXXXXX")"
             echo "==> Downloading $key"
-            if ! curl -fsSL "$url" -o "$download"; then
+            # Upstream source hosts fail transiently (osgeo returned 500/502 for hours at
+            # a time), and one 5xx used to kill the whole CI matrix.
+            if ! curl -fsSL --retry 5 --retry-delay 5 --retry-max-time 300 --retry-all-errors \
+                --connect-timeout 30 "$url" -o "$download"; then
                 rm -f "$download"
                 exit 1
             fi
