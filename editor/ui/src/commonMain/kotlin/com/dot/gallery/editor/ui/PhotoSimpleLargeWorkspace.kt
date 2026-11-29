@@ -69,6 +69,7 @@ import com.dot.gallery.editor.ui.generated.resources.editor_compare
 import com.dot.gallery.editor.ui.generated.resources.editor_done
 import com.dot.gallery.editor.ui.generated.resources.editor_edit_count_many
 import com.dot.gallery.editor.ui.generated.resources.editor_edit_count_one
+import com.dot.gallery.editor.ui.generated.resources.editor_edit_pins
 import com.dot.gallery.editor.ui.generated.resources.editor_layer_add_image
 import com.dot.gallery.editor.ui.generated.resources.editor_layers
 import com.dot.gallery.editor.ui.generated.resources.editor_more_options
@@ -84,6 +85,7 @@ import com.dot.gallery.editor.ui.icons.Compare
 import com.dot.gallery.editor.ui.icons.EditorSymbols
 import com.dot.gallery.editor.ui.icons.Layers
 import com.dot.gallery.editor.ui.icons.MoreVert
+import com.dot.gallery.editor.ui.icons.PushPin
 import com.dot.gallery.editor.ui.icons.Redo
 import com.dot.gallery.editor.ui.icons.Undo
 import org.jetbrains.compose.resources.stringResource
@@ -119,16 +121,12 @@ internal fun PhotoSimpleLargeWorkspace(args: PhotoDesktopArgs) {
                 args,
                 toolActions = if (toolOpen) {
                     {
-                        if (workspace.activeTool == EditorToolIds.PhotoMarkup &&
-                            args.toolUiState.markupMode != MarkupMode.Text
-                        ) {
-                            MarkupInkPill(args.toolUiState, Modifier.padding(end = 8.dp))
-                        }
+                        // The open tool resets at the foot of its panel
+                        // (see SimpleToolCard), not among these controls.
                         ToolHeaderActions(
-                            resetLabel = args.toolMenu.resetParameterLabel,
-                            resetEnabled = args.toolMenu.resetParameterEnabled &&
-                                !state.interactionActive,
-                            onReset = args.toolMenu.onResetParameter,
+                            resetLabel = null,
+                            resetEnabled = false,
+                            onReset = null,
                             resetTag = args.toolMenu.resetParameterFooterTag,
                             doneEnabled = !state.interactionActive,
                             onDone = {
@@ -512,6 +510,16 @@ private fun SimpleToolCard(args: PhotoDesktopArgs) {
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
             )
+            if (catalogueOpen) {
+                // All tools names itself once, here; its pin manager rides
+                // this row instead of a second, centred title below it.
+                WorkbenchIconButton(
+                    icon = EditorSymbols.PushPin,
+                    label = stringResource(Res.string.editor_edit_pins),
+                    onClick = { workspace.pinEditorOpen = true },
+                    modifier = Modifier.testTag(TAG_EDITOR_PINS_EDIT)
+                )
+            }
             val compareLabel = args.toolMenu.compareLabel
             val compareAction = args.toolMenu.onCompare
             if (!catalogueOpen && panel == EditorWorkspacePanel.Edit &&
@@ -547,6 +555,21 @@ private fun SimpleToolCard(args: PhotoDesktopArgs) {
                             state = state,
                             actions = args.actions,
                             tool = workspace.activeTool
+                        )
+                    }
+                    // Every tool resets at the foot of its panel, the way
+                    // Colour and Curves draw it themselves, instead of in
+                    // the header's row of controls.
+                    val resetLabel = args.toolMenu.resetParameterLabel
+                    val onReset = args.toolMenu.onResetParameter
+                    if (resetLabel != null && onReset != null) {
+                        PanelResetButton(
+                            label = resetLabel,
+                            enabled = args.toolMenu.resetParameterEnabled &&
+                                !state.interactionActive,
+                            onClick = onReset,
+                            tag = args.toolMenu.resetParameterFooterTag,
+                            modifier = Modifier.padding(horizontal = 8.dp)
                         )
                     }
                 }
@@ -619,31 +642,23 @@ private fun SimpleCatalogue(args: PhotoDesktopArgs) {
             .padding(horizontal = 12.dp)
             .testTag(TAG_EDITOR_CATALOGUE_SHEET)
     ) {
+        // The large dock shows every pin: marked are those and Colour.
+        val pins = PhotoCataloguePins(
+            args.workspace,
+            rawSource = args.state.info?.isRaw == true,
+            slots = Int.MAX_VALUE
+        )
         EditorToolCatalogueSheet(
             entries = args.toolEntries,
             state = args.state,
             activeTool = args.workspace.activeTool,
             enabled = args.imageCapable,
             onSelect = { tool -> args.onSelectTool(tool) },
-            title = stringResource(Res.string.editor_all_tools),
-            pinnedIds = args.workspace.pinnedPhotoDestinations
-                .mapNotNull { destination ->
-                    if (destination == PHOTO_PIN_LAYERS) {
-                        null
-                    } else {
-                        EditorToolId(destination)
-                    }
-                }
-                .toSet(),
-            onTogglePin = { id ->
-                args.workspace.pinFromCatalogue(id.value)
-            },
-            isPinnable = { id ->
-                id.value in PHOTO_PINNABLE_DESTINATIONS
-            },
-            onEditPins = {
-                args.workspace.pinEditorOpen = true
-            },
+            // The card's header names All tools and carries the pins.
+            title = null,
+            pinnedIds = pins.docked,
+            onTogglePin = { id -> pins.longPress(id) },
+            isPinnable = { id -> pins.isPinnable(id) },
             showDragHandle = false,
             extraCells = simpleCatalogueExtras(args)
         )

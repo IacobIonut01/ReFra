@@ -35,9 +35,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -62,6 +63,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.AwaitPointerEventScope
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -69,6 +73,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -86,6 +91,7 @@ import com.dot.gallery.editor.core.model.toEdits
 import com.dot.gallery.editor.render.measureMarkupTextEm
 import com.dot.gallery.editor.render.photo.PhotoEditorState
 import com.dot.gallery.editor.ui.generated.resources.Res
+import com.dot.gallery.editor.ui.generated.resources.editor_reset_parameter
 import com.dot.gallery.editor.ui.generated.resources.editor_retouch_add_text
 import com.dot.gallery.editor.ui.generated.resources.editor_retouch_blur
 import com.dot.gallery.editor.ui.generated.resources.editor_retouch_blur_faces
@@ -118,6 +124,7 @@ import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.max
+import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toPersistentList
@@ -231,13 +238,9 @@ internal fun MarkupToolContent(
     val noFaces = stringResource(Res.string.editor_retouch_no_faces)
 
     val toolMenu = LocalPhotoToolMenu.current
-    DisposableEffect(toolMenu) {
-        onDispose {
-            toolMenu?.resetParameterLabel = null
-            toolMenu?.onResetParameter = null
-        }
-    }
+    val resetClaim = rememberResetClaim(toolMenu)
     toolMenu?.apply {
+        resetSource = resetClaim
         resetParameterLabel = clearLabel
         resetParameterTag = "editor.markup.clear"
         resetParameterEnabled = enabled && !markup.isEmpty
@@ -257,6 +260,11 @@ internal fun MarkupToolContent(
             .testTag("editor.markup"),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
+        // A large window's tall panel carries the ink modes as a group of
+        // their own, instead of a pill among the header's controls.
+        if (LocalMarkupInkInPanel.current && mode != MarkupMode.Text) {
+            MarkupInkGroup(toolUi, enabled)
+        }
         ConnectedButtonGroup(
             itemCount = modes.size,
             selectedIndex = modes.indexOf(mode),
@@ -278,7 +286,7 @@ internal fun MarkupToolContent(
                 Icon(
                     imageVector = modes[index].icon,
                     contentDescription = if (active) null else stringResource(modes[index].labelRes),
-                    tint = if (active) MaterialTheme.colorScheme.onPrimary
+                    tint = if (active) OnGlass.onPicked
                     else MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.size(20.dp)
                 )
@@ -521,11 +529,13 @@ private fun MarkupSettingRuler(
             onDismiss = { entryOpen = false }
         )
     }
-    EditorRulerSlab(
+    // The rail: its fill follows the finger at once (a setting, not a
+    // recipe value, so there is no interaction to animate around).
+    PhotoRulerSlab(
         label = label,
         value = value,
         display = display,
-        accent = false,
+        accent = value != defaultValue,
         range = range,
         step = 1f,
         summary = "$label $display",
@@ -543,10 +553,11 @@ private fun MarkupSettingRuler(
         onCancelInteraction = {},
         onApplyStep = { onChange(it.coerceIn(range)) },
         onResetValue = { onChange(defaultValue) },
+        resetLabel = stringResource(Res.string.editor_reset_parameter, label),
         hapticAt = null,
         limitStartLabel = formatDecimal(range.start).trimEnd('0').trimEnd('.'),
         limitEndLabel = formatDecimal(range.endInclusive).trimEnd('0').trimEnd('.'),
-        modifier = Modifier.padding(top = 14.dp)
+        rail = true
     )
 }
 
@@ -757,10 +768,13 @@ internal fun MarkupCanvasOverlay(
         (position.x / g.width).coerceIn(0f, 1f),
         (position.y / g.height).coerceIn(0f, 1f)
     )
+    var overlayTop by remember { mutableFloatStateOf(0f) }
+    var pillHeight by remember { mutableIntStateOf(0) }
 
     Box(
         modifier
             .fillMaxSize()
+            .onGloballyPositioned { overlayTop = it.positionInRoot().y }
             .then(
                 if (mode == MarkupMode.Text) {
                     Modifier.pointerInput(mode) {
@@ -916,28 +930,84 @@ internal fun MarkupCanvasOverlay(
                 layout
             )
         }
-        // Large windows put the mode pill in their header instead.
-        if (mode != MarkupMode.Text && !LocalMarkupInkInHeader.current) {
+        // Large windows carry the ink modes in their panel instead.
+        if (mode != MarkupMode.Text && !LocalMarkupInkInPanel.current) {
+            val bar = toolUi.toolBarBounds
             MarkupInkPill(
                 toolUi = toolUi,
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
-                    .padding(top = RETOUCH_HEADER_CLEARANCE, end = 12.dp)
+                    .then(
+                        if (bar != null) {
+                            // Level with Reset, at the bar's free end: the
+                            // bar lost its title and Done, so the row below
+                            // it held nothing but air.
+                            Modifier.offset {
+                                IntOffset(
+                                    0,
+                                    (bar.center.y - pillHeight / 2f - overlayTop).roundToInt()
+                                )
+                            }
+                        } else {
+                            Modifier
+                                .windowInsetsPadding(
+                                    WindowInsets.safeDrawing.only(WindowInsetsSides.Top)
+                                )
+                                .padding(top = RETOUCH_HEADER_CLEARANCE)
+                        }
+                    )
+                    // The header's 8 dp side inset: the pill ends where
+                    // Save does, as Reset starts where Close does.
+                    .padding(end = 8.dp)
+                    .onSizeChanged { pillHeight = it.height }
             )
         }
     }
 }
 
-/** Whether the host shows [MarkupInkPill] in its header, so the canvas omits it. */
-internal val LocalMarkupInkInHeader = staticCompositionLocalOf { false }
+/**
+ * Whether the host shows Markup's ink modes in the tool panel (a large
+ * window's tall side panel), so the canvas omits its [MarkupInkPill].
+ */
+internal val LocalMarkupInkInPanel = staticCompositionLocalOf { false }
+
+/** Markup's Draw · Move · Erase as a labelled group, for a large window's panel. */
+@Composable
+private fun MarkupInkGroup(toolUi: PhotoToolUiState, enabled: Boolean) {
+    val inks = MarkupInkMode.entries
+    val labels = listOf(
+        stringResource(Res.string.editor_retouch_draw),
+        stringResource(Res.string.editor_retouch_move),
+        stringResource(Res.string.editor_retouch_erase)
+    )
+    val icons = listOf(RetouchSymbols.Draw, RetouchSymbols.Pan, RetouchSymbols.Eraser)
+    ConnectedButtonGroup(
+        itemCount = inks.size,
+        selectedIndex = inks.indexOf(toolUi.markupInk),
+        enabled = enabled,
+        scrolling = false,
+        label = { labels[it] },
+        tag = { "editor.markup.ink.${inks[it].name.lowercase()}" },
+        onSelect = { toolUi.markupInk = inks[it] },
+        modifier = Modifier.testTag("editor.markup.ink"),
+        leading = { index, active ->
+            Icon(
+                imageVector = icons[index],
+                contentDescription = null,
+                tint = if (active) OnGlass.onPicked else MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.size(20.dp)
+            )
+        }
+    )
+}
 
 /** Markup's Draw · Move · Erase pill. */
 @Composable
 internal fun MarkupInkPill(toolUi: PhotoToolUiState, modifier: Modifier = Modifier) {
     val ink = toolUi.markupInk
     EditorFloatingPanel(
-        shape = RoundedCornerShape(24.dp),
+        // A capsule at any height, like the header's capsules above it.
+        shape = CircleShape,
         modifier = modifier.testTag("editor.markup.ink")
     ) {
         Row(

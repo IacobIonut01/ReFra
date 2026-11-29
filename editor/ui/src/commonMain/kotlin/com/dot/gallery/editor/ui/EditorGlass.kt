@@ -41,13 +41,21 @@ class EditorGlassColors(
 fun editorGlassColors(): EditorGlassColors {
     val scheme = MaterialTheme.colorScheme
     val dark = scheme.surface.luminance() < 0.5f
+    // The photo editor's glass takes the scheme's raised container. The
+    // near-black tint made to sit over the blurred photo barely parted
+    // from the black workspace (1.07 : 1) wherever no photo lies behind a
+    // panel, and not at all on an LCD. Without blur the panel is that
+    // colour, solid.
+    val photo = LocalPhotoEditorChrome.current
+    val blur = LocalEditorUiPreferences.current.blurEnabled
     return EditorGlassColors(
         backdropScrim = scheme.surface.copy(alpha = if (dark) 0.72f else 0.78f),
         canvasGlass = scheme.surfaceContainerLowest.copy(alpha = 0.85f),
-        panelGlass = if (dark) {
-            Color(0xFF0B0B0B).copy(alpha = 0.88f)
-        } else {
-            scheme.surfaceContainerLow.copy(alpha = 0.88f)
+        panelGlass = when {
+            photo && !blur -> scheme.surfaceContainerHigh
+            photo -> scheme.surfaceContainerHigh.copy(alpha = 0.88f)
+            dark -> Color(0xFF0B0B0B).copy(alpha = 0.88f)
+            else -> scheme.surfaceContainerLow.copy(alpha = 0.88f)
         },
         chromeTint = scheme.surfaceContainerHigh.copy(alpha = 0.60f)
     )

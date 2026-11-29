@@ -3,6 +3,8 @@ package com.dot.gallery.editor.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,7 +25,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -61,9 +65,10 @@ internal data class EditorDockItem(
 /**
  * The editor's labelled dock: a glass pill of icon-over-label
  * destinations. Horizontal it floats along the bottom edge (72 dp tall,
- * full pill ends); [Orientation.Vertical] makes it the left rail of the
- * large Simple workspace (80 dp wide). The selected item carries a
- * secondaryContainer pill behind its icon; every item is a Role.Tab with
+ * full pill ends; in the photo editor with the tool card's
+ * [EditorFrame.Card] corners); [Orientation.Vertical] makes it the left
+ * rail of the large Simple workspace (80 dp wide). The selected item
+ * carries a pill behind its icon; every item is a Role.Tab with
  * `selected` semantics inside a 48 dp touch target.
  */
 @Composable
@@ -78,14 +83,23 @@ internal fun EditorDock(
 ) {
     val glass = editorGlassColors()
     val horizontal = orientation == Orientation.Horizontal
-    val shape = RoundedCornerShape(if (horizontal) 36.dp else 40.dp)
+    // The photo editor's rail hugs its items from the top, like its phone
+    // dock turned on its side: no capsule of empty glass above and below.
+    val hugging = !horizontal && LocalPhotoEditorChrome.current
+    val shape = RoundedCornerShape(
+        when {
+            !horizontal -> 40.dp
+            LocalPhotoEditorChrome.current -> EditorFrame.Card
+            else -> 36.dp
+        }
+    )
     Box(
         modifier = modifier
             .then(
-                if (horizontal) {
-                    Modifier.fillMaxWidth().height(72.dp)
-                } else {
-                    Modifier.width(80.dp).fillMaxHeight()
+                when {
+                    horizontal -> Modifier.fillMaxWidth().height(72.dp)
+                    hugging -> Modifier.width(80.dp)
+                    else -> Modifier.width(80.dp).fillMaxHeight()
                 }
             )
             // The same panelGlass material the large tool card uses —
@@ -94,7 +108,13 @@ internal fun EditorDock(
             .chromeBlur(shape, glass.panelGlass)
             .padding(
                 horizontal = if (horizontal) 8.dp else 4.dp,
-                vertical = if (horizontal) 4.dp else 8.dp
+                // The hugging rail's round ends get a little more room
+                // above its first and below its last item.
+                vertical = when {
+                    horizontal -> 4.dp
+                    hugging -> 16.dp
+                    else -> 8.dp
+                }
             )
     ) {
         if (horizontal) {
@@ -107,6 +127,7 @@ internal fun EditorDock(
                         item = leading,
                         onSelect = onSelect,
                         itemWidth = itemWidth,
+                        horizontal = horizontal,
                         modifier = Modifier.width(itemWidth).height(64.dp)
                     )
                     DockDivider(horizontal = true)
@@ -122,6 +143,7 @@ internal fun EditorDock(
                                 item = item,
                                 onSelect = onSelect,
                                 itemWidth = itemWidth,
+                                horizontal = horizontal,
                                 modifier = Modifier.width(itemWidth).height(64.dp)
                             )
                         }
@@ -143,6 +165,7 @@ internal fun EditorDock(
                         item = item,
                         onSelect = onSelect,
                         itemWidth = itemWidth,
+                        horizontal = horizontal,
                         modifier = Modifier
                             .width(itemWidth)
                             .height(64.dp)
@@ -159,6 +182,7 @@ internal fun EditorDock(
                         item = leading,
                         onSelect = onSelect,
                         itemWidth = itemWidth,
+                        horizontal = horizontal,
                         modifier = Modifier.width(itemWidth).height(64.dp)
                     )
                     DockDivider(horizontal = false)
@@ -174,6 +198,7 @@ internal fun EditorDock(
                                 item = item,
                                 onSelect = onSelect,
                                 itemWidth = itemWidth,
+                                horizontal = horizontal,
                                 modifier = Modifier.width(itemWidth).height(64.dp)
                             )
                         }
@@ -185,12 +210,13 @@ internal fun EditorDock(
                 // A short landscape window cannot fit every destination:
                 // the rail scrolls rather than clipping its tail.
                 modifier = Modifier
-                    .fillMaxSize()
+                    .then(if (hugging) Modifier.fillMaxWidth() else Modifier.fillMaxSize())
                     .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(
-                    2.dp,
-                    Alignment.CenterVertically
-                ),
+                verticalArrangement = if (hugging) {
+                    Arrangement.spacedBy(8.dp)
+                } else {
+                    Arrangement.spacedBy(2.dp, Alignment.CenterVertically)
+                },
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 items.forEach { item ->
@@ -198,6 +224,7 @@ internal fun EditorDock(
                         item = item,
                         onSelect = onSelect,
                         itemWidth = itemWidth,
+                        horizontal = horizontal,
                         modifier = Modifier
                             .width(itemWidth)
                             .height(64.dp)
@@ -220,12 +247,108 @@ private fun DockDivider(horizontal: Boolean) {
 }
 
 /**
- * One dock destination: the 56×32 selection pill behind a 24 dp icon
- * with its labelMedium label below, centred in the item's box. The hit
- * region is the whole cell.
+ * One dock destination (the classic [ClassicDockCell] outside the photo
+ * editor): a selection pill behind a 24 dp icon with its labelMedium
+ * label below, centred in the item's box. In the horizontal photo
+ * dock the pill is 40 dp tall and nearly as wide as the item, so its top
+ * runs 6 dp under the dock's edge and, at the dock's ends, follows the
+ * dock's corner; the rail keeps a 56×32 pill. The hit region is the whole
+ * cell, and the press shows in the pill.
  */
 @Composable
 private fun EditorDockCell(
+    item: EditorDockItem,
+    onSelect: (String) -> Unit,
+    itemWidth: Dp,
+    horizontal: Boolean,
+    modifier: Modifier = Modifier
+) {
+    if (!LocalPhotoEditorChrome.current) {
+        ClassicDockCell(item, onSelect, itemWidth, modifier)
+        return
+    }
+    // The open tool's icon and name wear the accent on their pill.
+    val contentColor = when {
+        !item.enabled -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+        item.selected -> MaterialTheme.colorScheme.primary
+        else -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    val spokenLabel = if (item.edited) {
+        stringResource(Res.string.editor_dock_edited, item.label)
+    } else {
+        item.label
+    }
+    val press = remember { MutableInteractionSource() }
+    val pillShape = RoundedCornerShape(if (horizontal) 20.dp else 16.dp)
+    Column(
+        modifier = modifier
+            .semantics(mergeDescendants = true) {
+                role = Role.Tab
+                selected = item.selected
+                contentDescription = spokenLabel
+            }
+            .clickable(
+                interactionSource = press,
+                indication = null,
+                enabled = item.enabled,
+                onClickLabel = item.label,
+                onClick = { onSelect(item.id) }
+            )
+            .testTag(item.tag),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Box(
+            modifier = Modifier
+                .then(
+                    if (horizontal) {
+                        Modifier.size(width = itemWidth - 4.dp, height = 40.dp)
+                    } else {
+                        Modifier.size(width = 56.dp, height = 32.dp)
+                    }
+                )
+                .clip(pillShape)
+                .background(if (item.selected) OnGlass.raised else Color.Transparent)
+                .indication(press, ripple()),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = item.icon,
+                contentDescription = null,
+                tint = contentColor,
+                modifier = Modifier.size(24.dp)
+            )
+            if (item.edited) {
+                // The dot sits on the icon's top-end corner.
+                Box(
+                    modifier = Modifier
+                        .offset(x = 12.dp, y = (-12).dp)
+                        .size(6.dp)
+                        .background(MaterialTheme.colorScheme.primary, CircleShape)
+                )
+            }
+        }
+        Text(
+            text = item.label,
+            style = MaterialTheme.typography.labelMedium,
+            color = contentColor,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
+            modifier = Modifier
+                .width(itemWidth - 8.dp)
+                .padding(top = 2.dp)
+        )
+    }
+}
+
+/**
+ * The classic dock destination (the video editor's): the 56×32
+ * secondaryContainer pill behind a 24 dp icon with its labelMedium label
+ * below, centred in the item's box. The hit region is the whole cell.
+ */
+@Composable
+private fun ClassicDockCell(
     item: EditorDockItem,
     onSelect: (String) -> Unit,
     itemWidth: Dp,

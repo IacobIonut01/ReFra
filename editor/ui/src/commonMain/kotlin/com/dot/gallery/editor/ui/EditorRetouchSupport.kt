@@ -7,6 +7,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -21,8 +23,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -89,7 +93,7 @@ class EditorHostTools(
 val LocalEditorHostTools = staticCompositionLocalOf { EditorHostTools() }
 
 /** The retouch cards' inner padding, matching the design's 12 dp panel. */
-internal val RetouchCardPadding = PaddingValues(12.dp)
+internal val RetouchCardPadding = PaddingValues(EditorFrame.Inset)
 
 /** How far below the safe area floating tool chrome clears the header and the tool bar. */
 internal val RETOUCH_HEADER_CLEARANCE = 128.dp
@@ -142,10 +146,18 @@ internal fun RetouchColourRow(
                 label = "swatch"
             )
             val shape = RoundedCornerShape(if (active) 12.dp else 13.dp)
+            // The whole cell takes the tap; the press shows on the swatch.
+            val press = remember { MutableInteractionSource() }
             Box(
                 modifier = Modifier
                     .size(width = 44.dp, height = 48.dp)
-                    .clickable(enabled = enabled, role = Role.Button, onClickLabel = name) {
+                    .clickable(
+                        interactionSource = press,
+                        indication = null,
+                        enabled = enabled,
+                        role = Role.Button,
+                        onClickLabel = name
+                    ) {
                         onSelect(colour.argb)
                     }
                     .semantics {
@@ -160,6 +172,7 @@ internal fun RetouchColourRow(
                         .size(size)
                         .clip(shape)
                         .background(Color(colour.argb))
+                        .indication(press, ripple())
                         .border(
                             width = if (active) 2.dp else 1.dp,
                             color = if (active) Color.White else Color.White.copy(alpha = 0.35f),
@@ -185,7 +198,7 @@ internal fun RetouchActionButton(
         modifier = modifier
             .height(52.dp)
             .clip(RoundedCornerShape(16.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .background(OnGlass.rest)
             .clickable(enabled = enabled, role = Role.Button, onClickLabel = label, onClick = onClick)
             .testTag(tag)
             .padding(horizontal = 12.dp),
@@ -304,9 +317,11 @@ internal object RetouchSymbols {
         "PanTool",
         "M23 5.5V20c0 2.2-1.8 4-4 4h-7.3c-1.08 0-2.1-.43-2.85-1.19L1 14.83s1.26-1.23 1.3-1.25c.22-.19.49-.29.79-.29.22 0 .42.06.6.16.04.01 4.31 2.46 4.31 2.46V4c0-.83.67-1.5 1.5-1.5S11 3.17 11 4v7h1V1.5c0-.83.67-1.5 1.5-1.5S15 .67 15 1.5V11h1V2.5c0-.83.67-1.5 1.5-1.5s1.5.67 1.5 1.5V11h1V5.5c0-.83.67-1.5 1.5-1.5s1.5.67 1.5 1.5z"
     )
+    // Filled, like Draw and Pan beside it in Markup's pill: the outlined
+    // glyph's thin stroke and loose foot read as broken among solid ones.
     val Eraser get() = retouchSymbol(
         "Eraser",
-        "M690 720h190v80H610Zm-500 80l-85 -85q-23 -23 -23.5 -57t22.5 -58l440 -456q23 -24 56.5 -24t56.5 23l199 199q23 23 23 57t-23 57L520 800Zm296 -80l314 -322l-198 -198l-442 456l64 64Zm-6 -240",
+        "M690 720h190v80H610Zm-500 80l-85 -85q-23 -23 -23.5 -57t22.5 -58l440 -456q23 -24 56.5 -24t56.5 23l199 199q23 23 23 57t-23 57L520 800Z",
         viewport = 960f
     )
     val Add get() = retouchSymbol("Add", "M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z")

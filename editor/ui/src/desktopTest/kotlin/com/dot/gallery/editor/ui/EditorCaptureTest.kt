@@ -697,14 +697,8 @@ class EditorCaptureTest {
         try {
             openPhotoTool(TAG_CATEGORY_WHITE_BALANCE)
             waitUntil(timeoutMillis = 15_000) { session.state.value.toolEditing }
-            // Figma draws the open tool surface expanded — the handle
-            // drag lands the presets, ruler and settings rows in frame.
-            onNodeWithTag(TAG_V3_SHEET_HANDLE, useUnmergedTree = true)
-                .performTouchInput {
-                    down(center)
-                    moveBy(Offset(0f, -400f))
-                    up()
-                }
+            // The card sizes itself to the tool, so its chips, ruler and
+            // rows are all in frame without a handle drag.
             // A real preset selection — Tungsten lands 3200 K / 0 and the
             // chip paints selected against the live recipe.
             onNodeWithTag("editor.wb.preset.tungsten").performClick()
@@ -729,14 +723,8 @@ class EditorCaptureTest {
         try {
             openPhotoTool(TAG_CATEGORY_VIGNETTE)
             waitUntil(timeoutMillis = 15_000) { session.state.value.toolEditing }
-            // Figma draws the open tool surface expanded — the handle
-            // drag lands the tabs, ruler and settings rows in frame.
-            onNodeWithTag(TAG_V3_SHEET_HANDLE, useUnmergedTree = true)
-                .performTouchInput {
-                    down(center)
-                    moveBy(Offset(0f, -400f))
-                    up()
-                }
+            // The card sizes itself to the tool, so its chips, ruler and
+            // rows are all in frame without a handle drag.
             // Amount -40 through the shared ruler's SetProgress — the
             // tab, value row and settings rows all read the live recipe.
             onNodeWithTag("editor.slider.vignetteAmount")
@@ -763,14 +751,8 @@ class EditorCaptureTest {
         try {
             openPhotoTool(TAG_CATEGORY_GRAIN)
             waitUntil(timeoutMillis = 15_000) { session.state.value.toolEditing }
-            // Figma draws the open tool surface expanded — the handle
-            // drag lands the tabs, ruler and settings rows in frame.
-            onNodeWithTag(TAG_V3_SHEET_HANDLE, useUnmergedTree = true)
-                .performTouchInput {
-                    down(center)
-                    moveBy(Offset(0f, -400f))
-                    up()
-                }
+            // The card sizes itself to the tool, so its chips, ruler and
+            // rows are all in frame without a handle drag.
             val previewBefore = session.state.value.preview
             onNodeWithTag("editor.slider.grainAmount")
                 .performSemanticsAction(SemanticsActions.SetProgress) {
@@ -802,14 +784,8 @@ class EditorCaptureTest {
         try {
             openPhotoTool(TAG_CATEGORY_DETAILS)
             waitUntil(timeoutMillis = 15_000) { session.state.value.toolEditing }
-            // Figma draws the open tool surface expanded — the handle
-            // drag lands the tabs, ruler and settings rows in frame.
-            onNodeWithTag(TAG_V3_SHEET_HANDLE, useUnmergedTree = true)
-                .performTouchInput {
-                    down(center)
-                    moveBy(Offset(0f, -400f))
-                    up()
-                }
+            // The card sizes itself to the tool, so its chips, ruler and
+            // rows are all in frame without a handle drag.
             // Texture +40 through the shared ruler's SetProgress — the
             // tab, value chip and settings row all read the live recipe.
             onNodeWithTag("editor.slider.detailTexture")
@@ -836,15 +812,8 @@ class EditorCaptureTest {
         try {
             openPhotoTool(TAG_CATEGORY_LENS_BLUR)
             waitUntil(timeoutMillis = 15_000) { session.state.value.toolEditing }
-            // Figma draws the open tool surface expanded — the handle
-            // drag lands the mode chips, ruler and settings rows in
-            // frame while the focus rings stay over the canvas.
-            onNodeWithTag(TAG_V3_SHEET_HANDLE, useUnmergedTree = true)
-                .performTouchInput {
-                    down(center)
-                    moveBy(Offset(0f, -400f))
-                    up()
-                }
+            // The card sizes itself to the tool, so its chips, ruler and
+            // rows are all in frame without a handle drag.
             val previewBefore = session.state.value.preview
             // Strength 55 through the shared ruler — the focus rings
             // paint over the canvas while the blur goes non-neutral.

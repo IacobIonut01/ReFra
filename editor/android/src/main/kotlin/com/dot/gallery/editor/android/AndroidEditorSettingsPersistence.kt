@@ -28,6 +28,9 @@ class AndroidEditorSettingsPersistence(context: Context) : EditorSettingsPersist
                 histogramClipping = preferences.getBoolean(KEY_CLIPPING, defaults.histogramClipping),
                 straightenGrid = preferences.getBoolean(KEY_GRID, defaults.straightenGrid),
                 rulerHintSeen = preferences.getBoolean(KEY_RULER_HINT, defaults.rulerHintSeen),
+                photoScrubTipSeen =
+                    preferences.getBoolean(KEY_SCRUB_TIP, defaults.photoScrubTipSeen),
+                compareTipSeen = preferences.getBoolean(KEY_COMPARE_TIP, defaults.compareTipSeen),
                 copyFormat = enumOrNull<PhotoExportFormat>(preferences.getString(KEY_COPY_FORMAT, null)),
                 rawFormat = enumOrNull<PhotoExportFormat>(preferences.getString(KEY_RAW_FORMAT, null)),
                 videoSnap = preferences.getBoolean(KEY_SNAP, defaults.videoSnap),
@@ -47,6 +50,8 @@ class AndroidEditorSettingsPersistence(context: Context) : EditorSettingsPersist
                 .putBoolean(KEY_CLIPPING, settings.histogramClipping)
                 .putBoolean(KEY_GRID, settings.straightenGrid)
                 .putBoolean(KEY_RULER_HINT, settings.rulerHintSeen)
+                .putBoolean(KEY_SCRUB_TIP, settings.photoScrubTipSeen)
+                .putBoolean(KEY_COMPARE_TIP, settings.compareTipSeen)
                 .putString(KEY_COPY_FORMAT, settings.copyFormat?.name)
                 .putString(KEY_RAW_FORMAT, settings.rawFormat?.name)
                 .putBoolean(KEY_SNAP, settings.videoSnap)
@@ -72,6 +77,8 @@ class AndroidEditorSettingsPersistence(context: Context) : EditorSettingsPersist
         const val KEY_CLIPPING = "histogram_clipping"
         const val KEY_GRID = "straighten_grid"
         const val KEY_RULER_HINT = "ruler_hint_seen"
+        const val KEY_SCRUB_TIP = "photo_scrub_tip_seen"
+        const val KEY_COMPARE_TIP = "compare_tip_seen"
         const val KEY_COPY_FORMAT = "copy_format"
         const val KEY_RAW_FORMAT = "raw_format"
         const val KEY_SNAP = "video_snap"

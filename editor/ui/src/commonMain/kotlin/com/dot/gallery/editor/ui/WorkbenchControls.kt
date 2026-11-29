@@ -83,7 +83,8 @@ import com.dot.gallery.editor.ui.icons.KeyboardArrowDown
  * exposes the `selected` semantics state — pass it only for real
  * toggle/selectable controls; plain commands leave it null so they never
  * claim a fake "not selected" state. Press, hover and keyboard focus all
- * paint visible feedback inside the same 32 dp field.
+ * paint visible feedback inside the same 32 dp field (round in the photo
+ * editor).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -102,6 +103,9 @@ internal fun WorkbenchIconButton(
     val pressed by interactionSource.collectIsPressedAsState()
     val focused by interactionSource.collectIsFocusedAsState()
     val isSelected = selected == true
+    // The photo editor's feedback is round, the shape of the circles and
+    // capsules its buttons sit in; elsewhere it stays a rounded square.
+    val fieldShape = if (LocalPhotoEditorChrome.current) CircleShape else RoundedCornerShape(8.dp)
     val contentColor = when {
         !enabled -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
         isSelected -> MaterialTheme.colorScheme.primary
@@ -155,13 +159,13 @@ internal fun WorkbenchIconButton(
                             Modifier.border(
                                 2.dp,
                                 MaterialTheme.colorScheme.primary,
-                                RoundedCornerShape(8.dp)
+                                fieldShape
                             )
                         } else {
                             Modifier
                         }
                     )
-                    .clip(RoundedCornerShape(8.dp))
+                    .clip(fieldShape)
                     .background(
                         when {
                             pressed && enabled -> MaterialTheme.colorScheme

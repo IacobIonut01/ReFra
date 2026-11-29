@@ -20,6 +20,7 @@ import com.dot.gallery.editor.ui.EditorWorkspaceTheme
 import com.dot.gallery.editor.ui.LocalEditorSettingsRenderer
 import com.dot.gallery.editor.ui.LocalEditorUiPreferences
 import com.dot.gallery.ui.theme.GalleryTheme
+import com.dot.gallery.ui.theme.LocalThemePreferences
 
 /**
  * The Gallery-hosted entry point for the standalone photo editor: the same
@@ -37,7 +38,7 @@ open class GalleryEditorActivity : EditorActivity() {
         }
         CompositionLocalProvider(LocalSettingsStore provides settingsStore) {
             AppThemeLocals {
-                GalleryTheme(darkTheme = true) {
+                PhotoEditorDarkTheme {
                     EditorWorkspaceTheme {
                         val allowBlur by rememberPreference(
                             SettingsKeys.allowBlur.withDefault(supportsBlur)
@@ -68,5 +69,19 @@ open class GalleryEditorActivity : EditorActivity() {
 
     private companion object {
         const val TAG = "editor.photo"
+    }
+}
+
+/**
+ * [GalleryTheme] in dark even when the app theme is forced to light: the
+ * photo editor is dark only (its light scheme is not finished). The
+ * user's other theme choices (colour seed, AMOLED, font) still apply.
+ */
+@Composable
+private fun PhotoEditorDarkTheme(content: @Composable () -> Unit) {
+    CompositionLocalProvider(
+        LocalThemePreferences provides LocalThemePreferences.current.copy(forceTheme = false)
+    ) {
+        GalleryTheme(darkTheme = true, content = content)
     }
 }

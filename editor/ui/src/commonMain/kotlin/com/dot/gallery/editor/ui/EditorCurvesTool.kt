@@ -16,6 +16,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -25,6 +28,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -419,18 +423,14 @@ internal fun CurvesToolContent(
 
     val inSheet = LocalPhotoToolSheetExpanded.current != null
     val toolMenu = LocalPhotoToolMenu.current.takeIf { inSheet }
+    val resetClaim = rememberResetClaim(toolMenu)
     toolMenu?.apply {
+        resetSource = resetClaim
         resetParameterLabel = resetAllLabel
         resetParameterTag = "editor.reset.curves.menu"
         resetParameterFooterTag = "editor.reset.curves.foot"
         resetParameterEnabled = canResetAll
         onResetParameter = onResetAll
-    }
-    DisposableEffect(toolMenu) {
-        onDispose {
-            toolMenu?.resetParameterLabel = null
-            toolMenu?.onResetParameter = null
-        }
     }
 
     val density = LocalDensity.current
@@ -449,10 +449,12 @@ internal fun CurvesToolContent(
         // A side panel can be far narrower than a sheet: it stacks the
         // steppers, reduces the channel reset to its icon and drops swatches.
         val narrow = maxWidth < 320.dp
-        // The inspector's ground matches the sheet's chip colour, one step up.
-        val raised = if (inSheet) MaterialTheme.colorScheme.surfaceContainerHigh
+        // On the card's glass the channel group and the graph are
+        // see-through like every other control; the inspector's ground
+        // matches its chip colour, one step up.
+        val raised = if (inSheet) OnGlass.rest
         else MaterialTheme.colorScheme.surfaceContainerHighest
-        val slab = if (inSheet) MaterialTheme.colorScheme.surfaceContainer else raised
+        val slab = raised
 
         @Composable
         fun graphColumn(columnModifier: Modifier) {
@@ -621,7 +623,7 @@ internal fun CurvesToolContent(
 
 @Composable
 private fun CurveChannelSwatch(channel: CurveChannel, active: Boolean) {
-    val ring = if (active) MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.5f)
+    val ring = if (active) OnGlass.onPicked.copy(alpha = 0.5f)
     else Color.Black.copy(alpha = 0.4f)
     val fill = if (channel.key == "rgb") {
         Brush.sweepGradient(
@@ -643,7 +645,7 @@ private fun CurveChannelSwatch(channel: CurveChannel, active: Boolean) {
 private fun CurveEditedDot(edited: Boolean, active: Boolean) {
     val color = when {
         !edited -> Color.Transparent
-        active -> MaterialTheme.colorScheme.onPrimary
+        active -> OnGlass.onPicked
         else -> MaterialTheme.colorScheme.primary
     }
     Box(Modifier.size(5.dp).clip(CircleShape).background(color))
@@ -1268,6 +1270,7 @@ private fun CurveStepper(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun CurvePresetChoices(
     curve: PhotoToneCurve,
@@ -1276,12 +1279,26 @@ private fun CurvePresetChoices(
     onPick: (CurvePreset) -> Unit
 ) {
     if (grid) {
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            CurvePresets.chunked(2).forEach { row ->
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    row.forEach { preset ->
-                        CurvePresetChip(preset, curve, enabled, onPick, Modifier.weight(1f))
-                    }
+        // Two to a row where both names fit in half of it; a longer name
+        // (or a longer translation, or a narrower panel) takes a row of its
+        // own instead of being cut off. The rows break on each chip's whole
+        // width, never less than half the row: a name never wraps, so its
+        // longest word is no measure, and a shared row is split evenly.
+        BoxWithConstraints {
+            val half = (maxWidth - 4.dp) / 2
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+                maxItemsInEachRow = 2
+            ) {
+                CurvePresets.forEach { preset ->
+                    CurvePresetChip(
+                        preset, curve, enabled, onPick,
+                        Modifier
+                            .weight(1f)
+                            .widthIn(min = half)
+                            .width(IntrinsicSize.Max)
+                    )
                 }
             }
         }

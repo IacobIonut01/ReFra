@@ -37,6 +37,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -54,6 +55,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -78,6 +80,7 @@ import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.dot.gallery.editor.core.model.ColorAdjustments
 import com.dot.gallery.editor.core.model.PhotoEdits
@@ -267,14 +270,20 @@ internal fun LightToolContent(
 
     NumericEntryOwnerEffects(owner, state, actions)
 
+    // Read at call time, not captured: the chips' click lambdas are memoised
+    // on the `::selectParam` reference, which compares equal across
+    // recompositions whatever it captured — a captured index stayed at the
+    // first composition's and a tap back on Exposure was ignored.
+    val latestActiveIndex by rememberUpdatedState(activeIndex)
+    val latestParams by rememberUpdatedState(params)
     fun selectParam(index: Int) {
-        if (index == activeIndex) return
+        if (index == latestActiveIndex) return
         // A parameter switch cancels an unfinished interaction — completed
         // local tool edits stay on the tool's history. Unconditional:
         // `interactionActive` is a published snapshot that can lag the
         // open draft, and a stray cancel is a no-op.
         latestActions.cancelEdit()
-        val key = params[index].key
+        val key = latestParams[index].key
         if (toolUi != null) toolUi.lightParamKey = key else localParamKey = key
     }
 
@@ -294,12 +303,12 @@ internal fun LightToolContent(
 
     // The compact tool surface publishes the per-parameter reset into the
     // context header's More menu and the floating row under the header.
-    // The token keeps the full card's disposal from clearing the focus
+    // The claim keeps the full card's disposal from clearing the focus
     // card's publication when the two forms swap.
     val toolMenu = LocalPhotoToolMenu.current
-    val resetToken = remember { Any() }
+    val resetClaim = rememberResetClaim(toolMenu)
     toolMenu?.apply {
-        resetSource = resetToken
+        resetSource = resetClaim
         resetParameterLabel = stringResource(
             Res.string.editor_reset_parameter, activeLabel
         )
@@ -311,16 +320,6 @@ internal fun LightToolContent(
         onResetParameter = {
             editsFor(active, 0f)?.let {
                 latestActions.applyEdits("Reset $activeLabel", it)
-            }
-        }
-    }
-    DisposableEffect(toolMenu, resetToken) {
-        onDispose {
-            if (toolMenu?.resetSource === resetToken) {
-                toolMenu.resetSource = null
-                toolMenu.resetParameterLabel = null
-                toolMenu.resetParameterEnabled = false
-                toolMenu.onResetParameter = null
             }
         }
     }
@@ -338,7 +337,12 @@ internal fun LightToolContent(
                 ) },
                 tag = { idx -> "editor.light.tab." + LightTab.entries[idx].name.lowercase() },
                 onSelect = { idx -> toolUi.lightTab = LightTab.entries[idx] },
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                // The card's frame above and beside the group.
+                modifier = Modifier.padding(
+                    start = EditorFrame.Inset,
+                    end = EditorFrame.Inset,
+                    top = EditorFrame.Inset
+                )
             )
             if (toolUi.lightTab == LightTab.Curves) {
                 CurvesToolContent(state, actions)
@@ -411,21 +415,61 @@ private fun LightBasicsColumn(
     val latestState by rememberUpdatedState(state)
     val latestActions by rememberUpdatedState(actions)
     val adjustments = state.document?.adjustments ?: ColorAdjustments()
+    // The photo itself scrubs the active parameter (see photoScrub): this
+    // column tells it which one, and takes the claim back when it leaves.
+    val scrub = LocalPhotoScrub.current
+    val scrubOwner = remember { Any() }
+    val latestIndex by rememberUpdatedState(activeIndex)
+    val latestSelect by rememberUpdatedState(selectParam)
+    if (scrub != null) {
+        SideEffect {
+            scrub.target = if (!enabled) null else LightScrubTarget(
+                owner = scrubOwner,
+                labels = labels,
+                activeIndex = { latestIndex },
+                select = { latestSelect(it) },
+                range = active.rulerRange,
+                step = active.step,
+                current = {
+                    active.read(latestState.document?.adjustments ?: ColorAdjustments())
+                },
+                valueText = {
+                    active.displayOf(latestState.document?.adjustments ?: ColorAdjustments())
+                },
+                begin = { latestActions.beginEdit("Adjust $activeLabel") },
+                update = { display ->
+                    editsFor(active, display)?.let { latestActions.updateEdits(it) }
+                },
+                commit = { latestActions.commitEdit() },
+                cancel = { latestActions.cancelEdit() }
+            )
+        }
+        DisposableEffect(scrub, scrubOwner) {
+            onDispose { scrub.release(scrubOwner) }
+        }
+    }
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp)
-            // The full card keeps the same 16 dp above its chip strip and
-            // below its scrubber; the focus card has its own top lane.
+            // The card's frame under the scrubber. Above the chip strip the
+            // card's frame is the Basics/Curves group's (the strip sits a
+            // gap under it); the focus card has its own top lane.
+            .padding(bottom = EditorFrame.Inset)
             .then(
-                if (minimal) Modifier.padding(bottom = 16.dp)
-                else Modifier.padding(top = 16.dp, bottom = 16.dp)
+                if (minimal || toolUi != null) Modifier
+                else Modifier.padding(top = EditorFrame.Inset - ChipTouchSlack)
             )
     ) {
         // 1. The chips strip — the shared selector pills: the active
         // parameter fills with a check, a non-zero edit tints its value.
+        // The strip runs to the card's edges and fades out over its inset.
         if (!minimal) EditorChipRow(
-            contentPadding = PaddingValues(horizontal = 8.dp)
+            modifier = if (toolUi != null) {
+                Modifier.padding(top = EditorFrame.Gap - ChipTouchSlack)
+            } else {
+                Modifier
+            },
+            contentPadding = PaddingValues(horizontal = EditorFrame.Inset)
         ) {
             params.forEachIndexed { index, param ->
                 val value = param.read(adjustments)
@@ -465,9 +509,9 @@ private fun LightBasicsColumn(
                 )
             }
         }
-        // 3–4. The shared ruler slab: the readout pill riding above the
-        // needle (a tap opens numeric entry) over the minus step, the
-        // precision ruler and the plus step.
+        // 3–4. The shared ruler slab: the value pill hanging the needle (a
+        // tap opens numeric entry, its reset circle resets) over the tick
+        // ladder; a tap beside the needle steps.
         val summary = stringResource(
             Res.string.editor_param_summary,
             activeLabel,
@@ -478,7 +522,7 @@ private fun LightBasicsColumn(
                 latestActions.applyEdits("Adjust $activeLabel", it)
             }
         }
-        EditorRulerSlab(
+        PhotoRulerSlab(
             label = activeLabel,
             value = active.read(adjustments),
             display = active.displayOf(adjustments),
@@ -532,7 +576,13 @@ private fun LightBasicsColumn(
                 editsFor(active, 0f)?.let {
                     latestActions.applyEdits("Reset $activeLabel", it)
                 }
-            }
+            },
+            resetLabel = stringResource(Res.string.editor_reset_parameter, activeLabel),
+            modifier = Modifier.padding(
+                start = EditorFrame.Inset,
+                end = EditorFrame.Inset,
+                top = if (minimal) 0.dp else EditorFrame.Gap - ChipTouchSlack
+            )
         )
         // No inline histogram here: the pill's panel is the one histogram
         // surface (D17). Duplicating it in the card was the largest block
@@ -630,12 +680,28 @@ internal fun EditorPrecisionRuler(
     compact: Boolean = false,
     // Double-tap resets the ruler to its neutral value as one undo step.
     // A single tap waits out the double-tap window when this is set.
-    onDoubleTapReset: (() -> Unit)? = null
+    onDoubleTapReset: (() -> Unit)? = null,
+    // The track's inset from the ruler's ends — room for a pill riding the
+    // needle and for the tap zones' arrows.
+    trackInset: Dp = 12.dp,
+    // The host owns every press and drag (the tap-zone slab): the ruler
+    // keeps its keys, semantics and painting but takes no pointer input.
+    tapSteps: Boolean = false,
+    // A thin needle in this colour reaching the ruler's top edge, where the
+    // value pill hangs it (no glow, no accent bar), with the tap zones'
+    // arrows at the track's ends when [tapSteps].
+    pinNeedleColor: Color? = null,
+    heightOverride: Dp? = null,
+    // Where the tick ladder starts (close under the hanging pill).
+    tickTopOverride: Dp? = null,
+    // A host that owns the presses focuses the ruler for its keys.
+    focusRequester: FocusRequester? = null
 ) {
     var gestureOpen by remember { mutableStateOf(false) }
     val latestDoubleTapReset by rememberUpdatedState(onDoubleTapReset)
     val interactionSource = remember { MutableInteractionSource() }
-    val focusRequester = remember { FocusRequester() }
+    val ownFocusRequester = remember { FocusRequester() }
+    val focusRequester = focusRequester ?: ownFocusRequester
     val textMeasurer = rememberTextMeasurer()
     // Every path that lands a new quantized step — drag, tap, keys,
     // semantics — ticks the same handle-move haptic.
@@ -693,7 +759,7 @@ internal fun EditorPrecisionRuler(
     // five-value label row (the crop rulers). Without it the labels are
     // clipped by the slab at large text. `rulerSlabHeight` is the one
     // place that knows this rule — the slab uses it for its own height.
-    val rulerHeight =
+    val rulerHeight = heightOverride ?:
         if (compact) {
             44.dp
         } else if (showLabels) {
@@ -707,7 +773,7 @@ internal fun EditorPrecisionRuler(
         } else {
             56.dp
         }
-    val tickTopDp =
+    val tickTopDp = tickTopOverride ?:
         if (compact) {
             // A 16 dp needle centred in the 44 dp rail.
             (44.dp - 16.dp) / 2
@@ -807,8 +873,9 @@ internal fun EditorPrecisionRuler(
                 true
             }
             .focusable(interactionSource = interactionSource)
-            .pointerInput(identity, onDoubleTapReset != null) {
-                val insetPx = 12.dp.toPx()
+            .pointerInput(identity, onDoubleTapReset != null, tapSteps) {
+                if (tapSteps) return@pointerInput
+                val insetPx = trackInset.toPx()
                 detectTapGestures(
                     onPress = { focusRequester.requestFocus() },
                     onDoubleTap = if (onDoubleTapReset == null) {
@@ -831,8 +898,9 @@ internal fun EditorPrecisionRuler(
                     }
                 )
             }
-            .pointerInput(identity) {
-                val insetPx = 12.dp.toPx()
+            .pointerInput(identity, tapSteps) {
+                if (tapSteps) return@pointerInput
+                val insetPx = trackInset.toPx()
                 var emitted = Float.NaN
                 var began = false
                 detectHorizontalDragGestures(
@@ -897,8 +965,8 @@ internal fun EditorPrecisionRuler(
             .drawBehind {
                 val tickTop = tickTopDp.toPx()
                 val labelTop = labelTopDp.toPx()
-                val trackStart = 12.dp.toPx()
-                val trackEnd = size.width.toFloat() - 12.dp.toPx()
+                val trackStart = trackInset.toPx()
+                val trackEnd = size.width.toFloat() - trackInset.toPx()
                 fun xFor(fraction: Float) =
                     trackStart + (trackEnd - trackStart) * fraction
                 if (scale != null) {
@@ -967,6 +1035,30 @@ internal fun EditorPrecisionRuler(
                         (range.endInclusive - range.start)
                     )).coerceIn(0f, 1f)
                 val needleX = xFor(fraction)
+                if (pinNeedleColor != null) {
+                    val pinWidth = 2.dp.toPx()
+                    drawRoundRect(
+                        color = pinNeedleColor.copy(alpha = pinNeedleColor.alpha * contentAlpha),
+                        topLeft = Offset(needleX - pinWidth / 2f, 0f),
+                        size = Size(pinWidth, tickTop + 18.dp.toPx()),
+                        cornerRadius = CornerRadius(pinWidth / 2f)
+                    )
+                    if (tapSteps) {
+                        // ‹ at the start, › at the end: tap that side to step.
+                        val cy = tickTop + 8.dp.toPx()
+                        val hint = tickColor.copy(alpha = tickColor.alpha * 0.7f)
+                        val stroke = 2.dp.toPx()
+                        val hx = trackInset.toPx() / 2f
+                        val ax = 2.5.dp.toPx()
+                        val ay = 5.dp.toPx()
+                        drawLine(hint, Offset(hx + ax, cy - ay), Offset(hx - ax, cy), stroke, StrokeCap.Round)
+                        drawLine(hint, Offset(hx - ax, cy), Offset(hx + ax, cy + ay), stroke, StrokeCap.Round)
+                        val ex = size.width - hx
+                        drawLine(hint, Offset(ex - ax, cy - ay), Offset(ex + ax, cy), stroke, StrokeCap.Round)
+                        drawLine(hint, Offset(ex + ax, cy), Offset(ex - ax, cy + ay), stroke, StrokeCap.Round)
+                    }
+                    return@drawBehind
+                }
                 val needleHeight = if (compact) 16.dp else 22.dp
                 val needleTop = if (compact) 2.dp else 3.dp
                 if (needleGlow && enabled) {

@@ -3,6 +3,7 @@ package com.dot.gallery.editor.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -11,7 +12,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -96,7 +96,11 @@ internal fun FinishingParamControls(
     limitLabels: Boolean = false,
     compact: Boolean = false,
     /** Off when the host card already insets its content. */
-    insetContent: Boolean = true
+    insetContent: Boolean = true,
+    /** The filled rail (Looks' strength) instead of the tap-zone ruler. */
+    rail: Boolean = false,
+    /** Off where the value is trivially dragged back (Looks' strength). */
+    valueReset: Boolean = true
 ) {
     // A missing document reads neutral — the controls are disabled then.
     val edits = state.document?.toEdits() ?: PhotoEdits()
@@ -122,7 +126,11 @@ internal fun FinishingParamControls(
     // showing several parameters at once — keep the visible icon.
     val toolMenu = LocalPhotoToolMenu.current
     val resetViaMenu = toolMenu != null && publishResetToMenu
+    // A control that never published never claimed, so its disposal
+    // leaves its host's reset alone.
+    val resetClaim = rememberResetClaim(toolMenu)
     if (resetViaMenu) toolMenu?.apply {
+        resetSource = resetClaim
         resetParameterLabel = stringResource(
             Res.string.editor_reset_parameter, label
         )
@@ -138,15 +146,6 @@ internal fun FinishingParamControls(
             }
         }
     }
-    // A control that never published must not clear what its host published.
-    DisposableEffect(toolMenu, resetViaMenu) {
-        onDispose {
-            if (resetViaMenu) {
-                toolMenu?.resetParameterLabel = null
-                toolMenu?.onResetParameter = null
-            }
-        }
-    }
 
     fun resetToNeutral() {
         latestState.document?.toEdits()?.let { current ->
@@ -157,7 +156,7 @@ internal fun FinishingParamControls(
     val canReset = enabled && !state.interactionActive && param.read(edits) != param.neutral
     Column(
         modifier = modifier.fillMaxWidth()
-            .padding(horizontal = if (insetContent) 16.dp else 0.dp)
+            .padding(horizontal = if (insetContent) EditorFrame.Inset else 0.dp)
     ) {
         // The meta row: the parameter's name and its live value (dropped
         // rather than clipped at large text) — the window's endpoints
@@ -196,7 +195,7 @@ internal fun FinishingParamControls(
                 )
             }
         }
-        EditorRulerSlab(
+        PhotoRulerSlab(
             label = label,
             value = param.read(edits),
             display = param.displayOf(edits),
@@ -228,6 +227,7 @@ internal fun FinishingParamControls(
             compact = compact,
             trackGradient = param.trackGradient,
             track = param.tonalTrack,
+            rail = rail,
             onOpenEntry = {
                 if (latestState.document != null) {
                     try {
@@ -252,7 +252,11 @@ internal fun FinishingParamControls(
                     ?.let { latestActions.applyEdits("Adjust $label", it) }
             },
             hapticAt = { it == param.neutral },
-            onResetValue = { if (canReset) resetToNeutral() },
+            onResetValue = if (valueReset) {
+                { if (canReset) resetToNeutral() }
+            } else {
+                null
+            },
             resetLabel = resetLabel
         )
     }
@@ -286,7 +290,8 @@ internal fun FinishingParamControls(
 
 /**
  * One finishing parameter chip — the editor's selector pill used for the
- * tab rows of the finishing tools.
+ * tab rows of the finishing tools. With a [value] it reads like Light's
+ * chips: the live value beside the name, tinted (and dotted) once changed.
  */
 @Composable
 internal fun FinishingChip(
@@ -295,7 +300,9 @@ internal fun FinishingChip(
     enabled: Boolean,
     tag: String,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    value: String? = null,
+    valueModified: Boolean = false
 ) {
     EditorChip(
         label = label,
@@ -303,9 +310,54 @@ internal fun FinishingChip(
         onClick = onClick,
         modifier = modifier,
         enabled = enabled,
+        value = value,
+        valueModified = valueModified,
         tag = tag
     )
 }
+
+/**
+ * A finishing tool's parameter chips on the phone card: the strip runs to
+ * the card's edges and fades over its inset, with the card's frame above
+ * it when it leads the card ([first]) or a gap under the control above.
+ * Each chip shows its parameter's live value, so the card needs no
+ * settings rows to show the rest.
+ */
+@Composable
+internal fun FinishingParamChips(
+    params: List<FinishingParam>,
+    labels: List<String>,
+    activeIndex: Int,
+    edits: PhotoEdits,
+    enabled: Boolean,
+    tagPrefix: String,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+    first: Boolean = true
+) {
+    EditorChipRow(
+        modifier = modifier.padding(
+            top = (if (first) EditorFrame.Inset else EditorFrame.Gap) - ChipTouchSlack
+        ),
+        contentPadding = PaddingValues(horizontal = EditorFrame.Inset)
+    ) {
+        params.forEachIndexed { i, param ->
+            FinishingChip(
+                label = labels[i],
+                selected = i == activeIndex,
+                enabled = enabled,
+                tag = "$tagPrefix.${param.key}",
+                value = param.displayOf(edits),
+                valueModified = param.read(edits) != param.neutral,
+                onClick = { onSelect(i) }
+            )
+        }
+    }
+}
+
+/** The ruler under a finishing tool's chips: a gap above, the card's frame below. */
+internal val FinishingRulerPadding =
+    PaddingValues(top = EditorFrame.Gap - ChipTouchSlack, bottom = EditorFrame.Inset)
 
 /**
  * One settings row — the finishing tools list every field of their

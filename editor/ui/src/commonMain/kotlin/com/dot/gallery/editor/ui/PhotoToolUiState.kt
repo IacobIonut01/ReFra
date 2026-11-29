@@ -10,6 +10,7 @@ import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.geometry.Rect
 import com.dot.gallery.editor.core.geometry.CropFitting
 import com.dot.gallery.editor.core.model.PhotoGeometry
 import com.dot.gallery.editor.core.model.PhotoHslBand
@@ -73,6 +74,13 @@ internal class PhotoToolUiState {
     // the text selection. Tool settings only; the recipe keeps the strokes.
     var markupMode by mutableStateOf(MarkupMode.Pen)
     var markupInk by mutableStateOf(MarkupInkMode.Draw)
+
+    /**
+     * The phone tool bar's bounds in root coordinates (Reset's row under
+     * the header), measured where it is placed: Markup's pill rides the
+     * same row. Null until the bar is placed.
+     */
+    var toolBarBounds by mutableStateOf<Rect?>(null)
     var markupSize by mutableStateOf(30f)
     var markupStrength by mutableStateOf(70f)
     var markupColor by mutableStateOf(com.dot.gallery.editor.core.model.PhotoMarkupStroke.DEFAULT_COLOR)

@@ -119,6 +119,16 @@ internal fun ComposeUiTest.awaitToolSheet() {
     }
 }
 
+/**
+ * Leaves the open phone tool keeping its work: there is no Done step, the
+ * header's Close (like Back or another tool) lands the tool's changes as
+ * one history step and returns to the document.
+ */
+@OptIn(ExperimentalTestApi::class)
+internal fun ComposeUiTest.closeToolKeepingWork() {
+    onNodeWithTag(TAG_BACK).performClick()
+}
+
 /** Waits for the compact tool surface to collapse back to the dock. */
 @OptIn(ExperimentalTestApi::class)
 internal fun ComposeUiTest.awaitToolSheetGone() {
@@ -305,6 +315,11 @@ internal fun fixtureState(
 /** Switches the crop card's ruler axis on its Straighten / Vertical / Horizontal row. */
 @OptIn(ExperimentalTestApi::class)
 internal fun ComposeUiTest.selectCropAxis(tag: String) {
+    // On the phone card the axes live in the axis pill's menu.
+    if (onAllNodesWithTag(TAG_CROP_AXIS).fetchSemanticsNodes().isNotEmpty()) {
+        onNodeWithTag(TAG_CROP_AXIS).performClick()
+        waitForIdle()
+    }
     onNodeWithTag(tag).performClick()
     waitForIdle()
 }

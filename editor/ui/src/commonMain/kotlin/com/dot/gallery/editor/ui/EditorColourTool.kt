@@ -1,10 +1,15 @@
 package com.dot.gallery.editor.ui
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -13,6 +18,8 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -25,6 +32,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -32,13 +40,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -81,6 +90,7 @@ import com.dot.gallery.editor.ui.generated.resources.editor_band_yellow
 import com.dot.gallery.editor.ui.generated.resources.editor_colour_basics
 import com.dot.gallery.editor.ui.generated.resources.editor_colour_hsl
 import com.dot.gallery.editor.ui.generated.resources.editor_colour_wheels
+import com.dot.gallery.editor.ui.generated.resources.editor_crop_reset_short
 import com.dot.gallery.editor.ui.generated.resources.editor_highlights
 import com.dot.gallery.editor.ui.generated.resources.editor_hue
 import com.dot.gallery.editor.ui.generated.resources.editor_luminance
@@ -98,6 +108,7 @@ import com.dot.gallery.editor.ui.generated.resources.editor_wheel_more
 import com.dot.gallery.editor.ui.generated.resources.editor_wheel_turn_back
 import com.dot.gallery.editor.ui.generated.resources.editor_wheel_turn_forward
 import com.dot.gallery.editor.ui.icons.AutoAwesome
+import com.dot.gallery.editor.ui.icons.Check
 import com.dot.gallery.editor.ui.icons.ColorLens
 import com.dot.gallery.editor.ui.icons.EditorSymbols
 import com.dot.gallery.editor.ui.icons.LightMode
@@ -318,18 +329,14 @@ internal fun ColourToolContent(
 
     val inSheet = LocalPhotoToolSheetExpanded.current != null
     val toolMenu = LocalPhotoToolMenu.current.takeIf { inSheet }
+    val resetClaim = rememberResetClaim(toolMenu)
     toolMenu?.apply {
+        resetSource = resetClaim
         resetParameterLabel = resetLabel
         resetParameterTag = "editor.reset.colour.${mode.key}"
         resetParameterFooterTag = "editor.reset.colour.${mode.key}.foot"
         resetParameterEnabled = canReset
         onResetParameter = onReset
-    }
-    DisposableEffect(toolMenu) {
-        onDispose {
-            toolMenu?.resetParameterLabel = null
-            toolMenu?.onResetParameter = null
-        }
     }
 
     @Composable
@@ -341,7 +348,9 @@ internal fun ColourToolContent(
         }
         val narrow = maxWidth < 340.dp
         val groupScrolls = maxWidth < 260.dp || LocalDensity.current.fontScale > 1.15f
-        Column(modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+        // The card's frame above the mode group and under the last row;
+        // each mode's rows keep a gap to the row above.
+        Column(modifier.fillMaxWidth().padding(bottom = EditorFrame.Inset)) {
             ConnectedButtonGroup(
                 itemCount = ColourMode.entries.size,
                 selectedIndex = mode.ordinal,
@@ -350,12 +359,20 @@ internal fun ColourToolContent(
                 label = { stringResource(ColourMode.entries[it].labelRes) },
                 tag = { "editor.colour.mode.${ColourMode.entries[it].key}" },
                 onSelect = { toolUi.colourMode = ColourMode.entries[it] },
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+                modifier = Modifier.padding(
+                    start = EditorFrame.Inset,
+                    end = EditorFrame.Inset,
+                    top = EditorFrame.Inset
+                )
             )
             when (mode) {
                 ColourMode.Basics -> BasicsMode(state, actions, edits, enabled, layout, toolUi)
                 ColourMode.WhiteBalance -> {
-                    WhiteBalancePresetStrip(state, actions)
+                    WhiteBalancePresetStrip(
+                        state,
+                        actions,
+                        modifier = Modifier.padding(top = EditorFrame.Gap)
+                    )
                     ColourParams(
                         params = WhiteBalanceParameters,
                         icons = listOf(EditorSymbols.Thermostat, EditorSymbols.ColorLens),
@@ -372,21 +389,13 @@ internal fun ColourToolContent(
                 ColourMode.Wheels -> WheelsMode(state, actions, edits, enabled, layout, narrow, toolUi)
             }
             if (!inSheet) {
-                TextButton(
-                    onClick = onReset,
+                PanelResetButton(
+                    label = resetLabel,
                     enabled = canReset,
-                    modifier = Modifier
-                        .padding(horizontal = 8.dp)
-                        .heightIn(min = 48.dp)
-                        .testTag("editor.reset.colour.${mode.key}")
-                ) {
-                    Icon(
-                        imageVector = EditorSymbols.RestartAlt,
-                        contentDescription = null,
-                        modifier = Modifier.padding(end = 8.dp).size(18.dp)
-                    )
-                    Text(resetLabel, maxLines = 1, softWrap = false)
-                }
+                    onClick = onReset,
+                    tag = "editor.reset.colour.${mode.key}",
+                    modifier = Modifier.padding(horizontal = 8.dp)
+                )
             }
         }
     }
@@ -404,10 +413,13 @@ internal fun ColourToolContent(
 }
 
 /**
- * The connected button group: square-ish inner joins with round outer ends;
- * the selected segment springs to a full pill in `primary` and takes a little
- * more width. Widths follow the labels, since "White balance" needs twice what
- * "HSL" does; narrow or heavily scaled layouts scroll instead of clipping.
+ * The connected button group — the media viewer's joined segments, cut to
+ * the tool card: the group's outer ends are the card's control pills
+ * ([EditorFrame.Inner]), the joints are small ([EditorFrame.Joint]) across
+ * a [EditorFrame.Cut], and the selected segment springs to a whole pill in
+ * the selection fill ([OnGlass.picked]) and takes a little more width.
+ * Widths follow the labels, since "White balance" needs twice what "HSL"
+ * does; narrow or heavily scaled layouts scroll instead of clipping.
  * [leading] and [trailing] decorate a segment beside its label.
  */
 @Composable
@@ -420,7 +432,7 @@ internal fun ConnectedButtonGroup(
     tag: (Int) -> String,
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
-    inactiveColor: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
+    inactiveColor: Color = OnGlass.rest,
     leading: (@Composable (index: Int, active: Boolean) -> Unit)? = null,
     trailing: (@Composable (index: Int, active: Boolean) -> Unit)? = null,
     /** Overrides the label-length widths, for groups whose idle segments are icons. */
@@ -430,16 +442,18 @@ internal fun ConnectedButtonGroup(
         modifier = modifier
             .fillMaxWidth()
             .then(if (scrolling) Modifier.horizontalScroll(rememberScrollState()) else Modifier),
-        horizontalArrangement = Arrangement.spacedBy(2.dp)
+        horizontalArrangement = Arrangement.spacedBy(EditorFrame.Cut)
     ) {
         for (index in 0 until itemCount) {
             val active = index == selectedIndex
             val text = label(index)
             val start by animateDpAsState(
-                if (active || index == 0) 26.dp else 8.dp, SpringOvershoot, label = "modeStart"
+                if (active || index == 0) EditorFrame.Inner else EditorFrame.Joint,
+                SpringOvershoot,
+                label = "modeStart"
             )
             val end by animateDpAsState(
-                if (active || index == itemCount - 1) 26.dp else 8.dp,
+                if (active || index == itemCount - 1) EditorFrame.Inner else EditorFrame.Joint,
                 SpringOvershoot,
                 label = "modeEnd"
             )
@@ -449,14 +463,17 @@ internal fun ConnectedButtonGroup(
                 label = "modeWeight"
             )
             val background by animateColorAsState(
-                if (active) MaterialTheme.colorScheme.primary else inactiveColor,
+                if (active) OnGlass.picked else inactiveColor,
                 label = "modeBackground"
             )
+            // The spring may undershoot a joint; a corner never goes negative.
+            val startCorner = start.coerceAtLeast(0.dp)
+            val endCorner = end.coerceAtLeast(0.dp)
             Row(
                 modifier = Modifier
                     .then(if (scrolling) Modifier else Modifier.weight(weight))
-                    .height(52.dp)
-                    .clip(RoundedCornerShape(start, end, end, start))
+                    .height(EditorFrame.Control)
+                    .clip(RoundedCornerShape(startCorner, endCorner, endCorner, startCorner))
                     .background(background)
                     .clickable(enabled = enabled, role = Role.Tab, onClickLabel = text) {
                         onSelect(index)
@@ -471,7 +488,7 @@ internal fun ConnectedButtonGroup(
                 Text(
                     text = text,
                     style = MaterialTheme.typography.labelLarge,
-                    color = if (active) MaterialTheme.colorScheme.onPrimary
+                    color = if (active) OnGlass.onPicked
                     else MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     softWrap = false
@@ -493,7 +510,9 @@ private fun ColourParams(
     actions: PhotoEditorActions,
     edits: PhotoEdits,
     enabled: Boolean,
-    layout: ColourLayout
+    layout: ColourLayout,
+    /** Chips after the parameters in the phone row (Basics: protect skin tones). */
+    trailingChips: @Composable () -> Unit = {}
 ) {
     @Composable
     fun ruler(param: FinishingParam, showMeta: Boolean, modifier: Modifier = Modifier) {
@@ -519,7 +538,8 @@ private fun ColourParams(
         else -> {
             val active = params.firstOrNull { it.key == activeKey } ?: params.first()
             EditorChipRow(
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
+                modifier = Modifier.padding(top = EditorFrame.Gap - ChipTouchSlack),
+                contentPadding = PaddingValues(horizontal = EditorFrame.Inset)
             ) {
                 params.forEachIndexed { index, param ->
                     ColourParamChip(
@@ -533,8 +553,13 @@ private fun ColourParams(
                         onClick = { onSelect(param.key) }
                     )
                 }
+                trailingChips()
             }
-            ruler(active, showMeta = false, modifier = Modifier.padding(top = 4.dp, bottom = 8.dp))
+            ruler(
+                active,
+                showMeta = false,
+                modifier = Modifier.padding(top = EditorFrame.Gap - ChipTouchSlack)
+            )
         }
     }
 }
@@ -580,6 +605,17 @@ private fun BasicsMode(
     val latestActions by rememberUpdatedState(actions)
     val grade = edits.finishing.grade
     val protectLabel = stringResource(Res.string.editor_protect_skin)
+    // It only damps vibrance, so with no vibrance there is nothing to protect.
+    val canToggle = enabled && !state.interactionActive &&
+        (grade.vibrance != 0f || grade.protectSkin)
+    val onToggle: (Boolean) -> Unit = { checked ->
+        latestState.document?.toEdits()?.let { current ->
+            latestActions.applyEdits(
+                protectLabel,
+                current.withGrade(current.finishing.grade.copy(protectSkin = checked))
+            )
+        }
+    }
     ColourParams(
         params = listOf(SaturationParameter, VibranceParameter),
         icons = listOf(EditorSymbols.WaterDrop, EditorSymbols.AutoAwesome),
@@ -589,12 +625,21 @@ private fun BasicsMode(
         actions = actions,
         edits = edits,
         enabled = enabled,
-        layout = layout
+        layout = layout,
+        // On the phone card a check chip in the same row instead of a whole
+        // switch row, which made the card a row taller.
+        trailingChips = {
+            ProtectSkinChip(
+                label = protectLabel,
+                checked = grade.protectSkin,
+                enabled = canToggle,
+                onToggle = onToggle
+            )
+        }
     )
-    // It only damps vibrance, so with no vibrance there is nothing to protect.
-    val canToggle = enabled && !state.interactionActive &&
-        (grade.vibrance != 0f || grade.protectSkin)
-    Row(
+    // The inspector and the wide sheet lay their rulers out in full: the
+    // switch row stays there.
+    if (layout != ColourLayout.Sheet) Row(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 48.dp)
@@ -610,16 +655,82 @@ private fun BasicsMode(
         Switch(
             checked = grade.protectSkin,
             enabled = canToggle,
-            onCheckedChange = { checked ->
-                latestState.document?.toEdits()?.let { current ->
-                    latestActions.applyEdits(
-                        protectLabel,
-                        current.withGrade(current.finishing.grade.copy(protectSkin = checked))
-                    )
-                }
-            },
+            onCheckedChange = onToggle,
             modifier = Modifier.testTag(TAG_COLOUR_PROTECT_SKIN)
         )
+    }
+}
+
+/**
+ * Protect skin tones as a check chip: the same [EditorFrame.Control] pill
+ * as the parameter chips (in the same 48 dp touch target), with a check
+ * circle in front instead of the selection fill — that fill marks the
+ * parameter the ruler drives.
+ */
+@Composable
+private fun ProtectSkinChip(
+    label: String,
+    checked: Boolean,
+    enabled: Boolean,
+    onToggle: (Boolean) -> Unit
+) {
+    val ink = MaterialTheme.colorScheme.onSurface
+    val press = remember { MutableInteractionSource() }
+    Box(
+        modifier = Modifier
+            .heightIn(min = 48.dp)
+            .toggleable(
+                value = checked,
+                interactionSource = press,
+                indication = null,
+                enabled = enabled,
+                role = Role.Checkbox,
+                onValueChange = onToggle
+            )
+            .testTag(TAG_COLOUR_PROTECT_SKIN),
+        contentAlignment = Alignment.Center
+    ) {
+        Row(
+            modifier = Modifier
+                .heightIn(min = EditorFrame.Control)
+                .clip(CircleShape)
+                .background(OnGlass.rest)
+                .indication(press, ripple())
+                .alpha(if (enabled) 1f else 0.38f)
+                .padding(start = 10.dp, end = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(18.dp)
+                    .clip(CircleShape)
+                    .then(
+                        if (checked) {
+                            Modifier.background(MaterialTheme.colorScheme.primary)
+                        } else {
+                            Modifier.border(1.5.dp, ink.copy(alpha = 0.6f), CircleShape)
+                        }
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                if (checked) {
+                    Icon(
+                        imageVector = EditorSymbols.Check,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onPrimary,
+                        modifier = Modifier.size(13.dp)
+                    )
+                }
+            }
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelLarge,
+                color = ink,
+                maxLines = 1,
+                softWrap = false
+            )
+        }
     }
 }
 
@@ -651,7 +762,15 @@ private fun HslMode(
     val grade = edits.finishing.grade
     val selectedBand = toolUi.colourBand
     val selectedName = bandLabel(selectedBand)
-    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(
+                start = EditorFrame.Inset,
+                end = EditorFrame.Inset,
+                top = EditorFrame.Gap - ChipTouchSlack
+            )
+    ) {
         PhotoHslBand.entries.forEach { band ->
             HueDot(
                 band = band,
@@ -665,7 +784,10 @@ private fun HslMode(
         }
     }
     val resetBandLabel = stringResource(Res.string.editor_reset_band)
-    Row(
+    // The phone card goes straight from the dots to the band's chips: each
+    // value resets in its own pill and the tool bar's Reset clears every
+    // band. The inspector keeps the band's name and its reset.
+    if (layout != ColourLayout.Sheet) Row(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -732,10 +854,18 @@ private fun HueDot(
 ) {
     val size by animateDpAsState(if (selected) 34.dp else 26.dp, SpringOvershoot, label = "dotSize")
     val corner by animateDpAsState(if (selected) 12.dp else 13.dp, SpringOvershoot, label = "dotCorner")
+    // The whole column takes the tap; the press shows on the dot only.
+    val press = remember { MutableInteractionSource() }
     Box(
         modifier = modifier
             .height(48.dp)
-            .clickable(enabled = enabled, role = Role.Tab, onClickLabel = label) { onClick() }
+            .clickable(
+                interactionSource = press,
+                indication = null,
+                enabled = enabled,
+                role = Role.Tab,
+                onClickLabel = label
+            ) { onClick() }
             .semantics {
                 this.selected = selected
                 contentDescription = label
@@ -746,8 +876,9 @@ private fun HueDot(
         Box(
             Modifier
                 .size(size)
-                .clip(RoundedCornerShape(corner))
+                .clip(RoundedCornerShape(corner.coerceAtLeast(0.dp)))
                 .background(bandColor(band.centerHue))
+                .indication(press, ripple())
         )
         if (selected) {
             Box(
@@ -795,11 +926,15 @@ private fun WheelsMode(
         )
     }
 
+    val latestState by rememberUpdatedState(state)
+    val latestActions by rememberUpdatedState(actions)
+
     @Composable
     fun caption(region: ColourRegion, modifier: Modifier = Modifier) {
         val w = grade.wheel(region)
+        val regionLabel = stringResource(region.labelRes)
         Text(
-            text = stringResource(region.labelRes),
+            text = regionLabel,
             style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.onSurface,
             maxLines = 1,
@@ -813,6 +948,53 @@ private fun WheelsMode(
             maxLines = 1,
             softWrap = false
         )
+        // Each wheel resets on its own; the reset shows once the wheel moved.
+        val resetLabel = stringResource(Res.string.editor_reset_parameter, regionLabel)
+        AnimatedVisibility(
+            visible = w != PhotoColourWheel(),
+            enter = fadeIn() + expandVertically(),
+            exit = fadeOut() + shrinkVertically()
+        ) {
+            Row(
+                modifier = Modifier
+                    .padding(top = 4.dp)
+                    .heightIn(min = 28.dp)
+                    .clip(CircleShape)
+                    .background(OnGlass.raised)
+                    .clickable(
+                        enabled = enabled && !state.interactionActive,
+                        role = Role.Button,
+                        onClickLabel = resetLabel
+                    ) {
+                        latestState.document?.toEdits()?.let { current ->
+                            latestActions.applyEdits(
+                                resetLabel,
+                                current.withGrade(
+                                    current.finishing.grade.withWheel(region, PhotoColourWheel())
+                                )
+                            )
+                        }
+                    }
+                    .semantics { contentDescription = resetLabel }
+                    .testTag("editor.colour.wheel.${region.key}.reset")
+                    .padding(horizontal = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Icon(
+                    imageVector = EditorSymbols.RestartAlt,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.size(14.dp)
+                )
+                Text(
+                    text = stringResource(Res.string.editor_crop_reset_short),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1
+                )
+            }
+        }
     }
 
     @Composable
@@ -836,7 +1018,9 @@ private fun WheelsMode(
     when {
         layout != ColourLayout.Inspector -> {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = EditorFrame.Inset, end = EditorFrame.Inset, top = EditorFrame.Gap),
                 horizontalArrangement = Arrangement.SpaceEvenly
             ) {
                 ColourRegion.entries.forEach { region ->
@@ -850,7 +1034,7 @@ private fun WheelsMode(
                     }
                 }
             }
-            ruler(selected, Modifier.padding(bottom = 8.dp))
+            ruler(selected, Modifier.padding(top = EditorFrame.Gap))
         }
         narrow -> ColourRegion.entries.forEach { region ->
             Column(

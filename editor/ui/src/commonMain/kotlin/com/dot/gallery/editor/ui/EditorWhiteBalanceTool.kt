@@ -1,9 +1,6 @@
 package com.dot.gallery.editor.ui
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -148,7 +145,8 @@ internal val WhiteBalanceParameters = listOf(
 @Composable
 internal fun WhiteBalancePresetStrip(
     state: PhotoEditorState,
-    actions: PhotoEditorActions
+    actions: PhotoEditorActions,
+    modifier: Modifier = Modifier
 ) {
     val presetLabels = WhiteBalancePresets.map { stringResource(it.labelRes) }
     val edits = state.document?.toEdits() ?: PhotoEdits()
@@ -165,11 +163,13 @@ internal fun WhiteBalancePresetStrip(
     }
 
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
+            // The strip runs to the card's edges and fades over its inset.
+            .softHorizontalEdges(width = EditorFrame.Inset)
             .horizontalScroll(rememberScrollState())
-            .padding(horizontal = 12.dp, vertical = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+            .padding(horizontal = EditorFrame.Inset),
+        horizontalArrangement = Arrangement.spacedBy(EditorFrame.Gap),
         verticalAlignment = Alignment.CenterVertically
     ) {
         WhiteBalanceTile(
@@ -194,9 +194,9 @@ internal fun WhiteBalancePresetStrip(
                 selected = whiteBalance.temperatureKelvin ==
                     preset.temperatureKelvin &&
                     whiteBalance.tint == preset.tint,
-                selectedColor = MaterialTheme.colorScheme.primaryContainer,
-                selectedContent = MaterialTheme.colorScheme.onPrimaryContainer,
-                restingColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                selectedColor = OnGlass.picked,
+                selectedContent = OnGlass.onPicked,
+                restingColor = OnGlass.rest,
                 restingContent = MaterialTheme.colorScheme.onSurface,
                 enabled = enabled && !state.interactionActive,
                 tag = "editor.wb.preset.${preset.key}",
@@ -223,7 +223,8 @@ internal fun WhiteBalancePresetStrip(
 
 /**
  * A preset tile, the middle level of the Colour hierarchy: an icon over its
- * label in a squircle that springs to fully round when selected.
+ * label in a tile with the card's control corners; the selection is its
+ * fill, so the tile keeps its shape.
  */
 @Composable
 private fun WhiteBalanceTile(
@@ -238,11 +239,7 @@ private fun WhiteBalanceTile(
     tag: String,
     onClick: () -> Unit
 ) {
-    val corner by animateDpAsState(
-        if (selected) 34.dp else 16.dp,
-        spring(Spring.DampingRatioLowBouncy, Spring.StiffnessMediumLow),
-        label = "wbTileCorner"
-    )
+    val corner = EditorFrame.Inner
     val background by animateColorAsState(
         if (selected) selectedColor else restingColor,
         label = "wbTileBackground"
@@ -283,9 +280,10 @@ private fun WhiteBalanceTile(
 }
 
 /**
- * The White balance tool per the approved `p-white-balance-inline`
- * frame: the preset strip above the Temperature and Tint precision rulers
- * with their exact-entry value rows.
+ * The White balance tool: the preset strip above the Temperature and Tint
+ * rulers. Each ruler's pill shows its value, opens exact entry and carries
+ * its own reset, so the card needs no name rows; it is exactly as tall as
+ * its controls.
  */
 @Composable
 internal fun WhiteBalanceToolContent(
@@ -296,8 +294,12 @@ internal fun WhiteBalanceToolContent(
     val paramLabels = WhiteBalanceParameters.map { stringResource(it.labelRes) }
     val enabled = state.document != null && !state.opening
 
-    Column(modifier = modifier.fillMaxWidth()) {
-        WhiteBalancePresetStrip(state, actions)
+    Column(modifier = modifier.fillMaxWidth().padding(bottom = EditorFrame.Inset)) {
+        WhiteBalancePresetStrip(
+            state,
+            actions,
+            modifier = Modifier.padding(top = EditorFrame.Inset)
+        )
         WhiteBalanceParameters.forEachIndexed { i, param ->
             FinishingParamControls(
                 state = state,
@@ -306,9 +308,12 @@ internal fun WhiteBalanceToolContent(
                 label = paramLabels[i],
                 enabled = enabled,
                 identity = state.info?.reference to param.key,
-                // Two live parameters share one More menu — visible reset
-                // icons serve both instead.
-                publishResetToMenu = false
+                // Two live parameters share one More menu — the resets ride
+                // in each ruler's pill instead.
+                publishResetToMenu = false,
+                showMetaRow = false,
+                limitLabels = true,
+                modifier = Modifier.padding(top = EditorFrame.Gap)
             )
         }
     }

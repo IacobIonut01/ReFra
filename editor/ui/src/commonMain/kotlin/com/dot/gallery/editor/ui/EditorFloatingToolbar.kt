@@ -23,6 +23,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -99,13 +100,16 @@ internal fun EditorFloatingToolbar(
         val fitCount = (
             (maxWidth - 16.dp) / itemWidth
             ).toInt() - 2
+        val slots = fitCount.coerceAtLeast(0)
+        // All tools marks what the dock shows, so it needs the same count.
+        SideEffect { workspace.dockSlots = slots }
         val items = photoDockItems(
             workspace = workspace,
             state = state,
             entries = entries,
             auto = auto,
             enabled = enabled,
-            maxPins = fitCount.coerceAtLeast(0)
+            maxPins = slots
         )
         EditorDock(
             items = items,
@@ -176,13 +180,11 @@ internal fun photoDockItems(
     val moreLabel = stringResource(Res.string.editor_dock_more)
     val layersLabel = stringResource(Res.string.editor_layers)
     val rawSource = state.info?.isRaw == true
-    val pinned = if (rawSource) RAW_DOCK else workspace.pinnedPhotoDestinations
-    // Colour is a fixed member of the Simple dock too — it follows the
-    // second pin, tagged like any other destination.
-    val destinations = (
-        if (rawSource) pinned
-        else pinned.take(2) + EditorToolIds.PhotoColour.value + pinned.drop(2)
-        ).take(maxPins.coerceAtLeast(0))
+    val destinations = photoDockDestinations(
+        pins = workspace.pinnedPhotoDestinations,
+        rawSource = rawSource,
+        slots = maxPins
+    )
     val items = mutableListOf<EditorDockItem>()
     items += EditorDockItem(
         id = DOCK_ID_AUTO,
@@ -198,9 +200,11 @@ internal fun photoDockItems(
                 id = destination,
                 label = layersLabel,
                 icon = EditorSymbols.Layers,
+                // While All tools is open only More is marked.
                 selected = workspace.panel ==
                     EditorWorkspacePanel.Layers &&
-                    workspace.toolPanelExpanded,
+                    workspace.toolPanelExpanded &&
+                    !workspace.catalogueOpen,
                 enabled = enabled,
                 tag = photoPinTag(destination)
             )
@@ -216,7 +220,8 @@ internal fun photoDockItems(
                         EditorWorkspacePanel.Edit &&
                         workspace.activeTool ==
                         entry.descriptor.id &&
-                        workspace.toolPanelExpanded,
+                        workspace.toolPanelExpanded &&
+                        !workspace.catalogueOpen,
                     // The slot mirrors the catalogue gate — an
                     // unavailable contextual tool shows but refuses
                     // the tap.
@@ -243,6 +248,56 @@ internal fun photoDockItems(
         tag = TAG_CATALOGUE
     )
     return items
+}
+
+/**
+ * The destinations the Simple dock shows between Auto and More, in order:
+ * the pins with Colour, a fixed member, following the second pin (tagged
+ * like any other destination; a RAW source shows its own Crop/Develop/Looks
+ * set instead), cut to [slots] so narrow windows shed the tail into More.
+ */
+internal fun photoDockDestinations(
+    pins: List<String>,
+    rawSource: Boolean,
+    slots: Int = Int.MAX_VALUE
+): List<String> = (
+    if (rawSource) RAW_DOCK
+    else pins.take(2) + EditorToolIds.PhotoColour.value + pins.drop(2)
+    ).take(slots.coerceAtLeast(0))
+
+/**
+ * All tools' pin marks and long press, matched to what the dock shows in
+ * its [slots]: a mark means "in the dock". The dock's fixed slots (Colour,
+ * or a RAW source's own set) are marked but take no pin gesture, and a pin
+ * the dock has no room for is not marked. A long press unpins a marked pin,
+ * pins an unmarked tool while the dock has room, and otherwise opens the
+ * pin manager, so a new pin always lands where it can be seen.
+ */
+internal class PhotoCataloguePins(
+    private val workspace: EditorWorkspaceState,
+    rawSource: Boolean,
+    slots: Int
+) {
+    private val shown =
+        photoDockDestinations(workspace.pinnedPhotoDestinations, rawSource, slots)
+    private val fixed: Set<String> = shown.toSet() -
+        (if (rawSource) emptySet() else workspace.pinnedPhotoDestinations.toSet())
+    private val room = !rawSource && shown.size < slots
+
+    /** The tools the dock shows (its Layers slot is not a catalogue tool). */
+    val docked: Set<EditorToolId> =
+        shown.filter { it != PHOTO_PIN_LAYERS }.map { EditorToolId(it) }.toSet()
+
+    fun isPinnable(id: EditorToolId): Boolean =
+        id.value in PHOTO_PINNABLE_DESTINATIONS && id.value !in fixed
+
+    fun longPress(id: EditorToolId) {
+        when {
+            id in docked -> workspace.togglePhotoPin(id.value)
+            room -> workspace.pinFromCatalogue(id.value)
+            else -> workspace.pinEditorOpen = true
+        }
+    }
 }
 
 /** Routes a Simple dock selection: Auto applies/undoes, More opens the

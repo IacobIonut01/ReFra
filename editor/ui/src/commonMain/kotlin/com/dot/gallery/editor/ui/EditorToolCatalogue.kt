@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.Icon
@@ -101,6 +102,7 @@ import org.jetbrains.compose.resources.stringResource
 
 internal const val TAG_CATALOGUE_SEARCH = "editor.catalogue.search"
 internal const val TAG_CATALOGUE_GRID = "editor.catalogue.grid"
+internal const val TAG_CATALOGUE_PIN_MARK = "editor.catalogue.pinMark"
 internal const val TAG_CATALOGUE_HANDLE = "editor.catalogue.handle"
 internal const val TAG_CATALOGUE_LAYERS = "editor.catalogue.layers"
 internal const val TAG_CATALOGUE_CHIPS = "editor.catalogue.chips"
@@ -463,8 +465,10 @@ internal fun <S, A> EditorToolCatalogueSheet(
                 .fillMaxWidth()
                 .padding(top = 8.dp)
                 .height(48.dp)
-                .clip(RoundedCornerShape(22.dp))
-                .editorSheetItemSurface(RoundedCornerShape(22.dp))
+                // In the photo editor a pill, like the chips under it.
+                .editorSheetItemSurface(
+                    if (LocalPhotoEditorChrome.current) CircleShape else RoundedCornerShape(22.dp)
+                )
                 .testTag(TAG_CATALOGUE_SEARCH),
             decorationBox = { inner ->
                 Row(
@@ -572,10 +576,10 @@ private fun CatalogueRow(
             .heightIn(min = 72.dp)
             .clip(RoundedCornerShape(14.dp))
             .background(
-                if (row.selected) {
-                    MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f)
-                } else {
-                    Color.Transparent
+                when {
+                    !row.selected -> Color.Transparent
+                    LocalPhotoEditorChrome.current -> OnGlass.picked
+                    else -> MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f)
                 }
             )
             .combinedClickable(
@@ -622,7 +626,9 @@ private fun CatalogueRow(
                 imageVector = EditorSymbols.PushPin,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(18.dp)
+                modifier = Modifier
+                    .size(18.dp)
+                    .testTag(TAG_CATALOGUE_PIN_MARK)
             )
         }
     }

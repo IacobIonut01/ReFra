@@ -23,6 +23,7 @@ import androidx.compose.ui.test.assertTouchHeightIsEqualTo
 import androidx.compose.ui.test.assertTouchWidthIsEqualTo
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
@@ -33,6 +34,7 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.dot.gallery.editor.core.model.PhotoCurves
@@ -47,6 +49,7 @@ import com.dot.gallery.editor.render.photo.PhotoEditorSession
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlinx.collections.immutable.persistentListOf
 
@@ -99,19 +102,50 @@ class EditorFinishingToolsUiTest {
     private fun finishing(s: PhotoEditorSession) =
         s.state.value.document?.finishing
 
-    /** Drags the adjustment sheet from its 220 dp peek to Expanded —
-     * below-fold settings rows are only on-screen once it is open. */
-    private fun ComposeUiTest.expandToolSheet() {
-        onNodeWithTag(TAG_V3_SHEET_HANDLE, useUnmergedTree = true)
-            .performTouchInput {
-                down(center)
-                moveBy(Offset(0f, -400f))
-                up()
-            }
+    // ── Curves ────────────────────────────────────────────────────────
+
+    /** Opens Curves and fails on any preset whose name is cut off. */
+    private fun ComposeUiTest.assertCurvesPresetNamesFit(widthDp: Float, heightDp: Float) {
+        val s = liveSession(widthDp = widthDp, heightDp = heightDp)
+        openPhotoTool(TAG_CATEGORY_CURVES)
+        waitUntil(timeoutMillis = 15_000) { s.state.value.toolEditing }
+        mainClock.advanceTimeBy(1_000)
         waitForIdle()
+        for (key in listOf("auto", "linear", "soft", "strong", "fade", "brighten")) {
+            val chip = "editor.curves.preset.$key"
+            // The large inspector scrolls; a tablet's card does not.
+            runCatching { onNodeWithTag(chip).performScrollTo() }
+            val label = onAllNodes(
+                hasAnyAncestor(hasTestTag(chip)) and
+                    SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult),
+                useUnmergedTree = true
+            ).fetchSemanticsNodes().first()
+            val layouts = mutableListOf<TextLayoutResult>()
+            label.config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
+            // The label never wraps, so a name wider than its room is cut.
+            val text = layouts.single()
+            val needs = text.multiParagraph.intrinsics.maxIntrinsicWidth
+            val room = text.layoutInput.constraints.maxWidth
+            assertFalse(
+                needs > room + 0.5f,
+                "${widthDp.toInt()}x${heightDp.toInt()}: the $key preset's name " +
+                    "'${text.layoutInput.text}' needs $needs px but has $room px"
+            )
+        }
     }
 
-    // ── Curves ────────────────────────────────────────────────────────
+    @Test
+    fun curvesPresetNamesFitOnATabletCard() =
+        runDesktopComposeUiTest(width = 800, height = 1280) {
+        // A portrait tablet's card sets the graph beside steppers and presets.
+        assertCurvesPresetNamesFit(800f, 1280f)
+    }
+
+    @Test
+    fun curvesPresetNamesFitInTheLargeInspector() =
+        runDesktopComposeUiTest(width = 1280, height = 800) {
+        assertCurvesPresetNamesFit(1280f, 800f)
+    }
 
     @Test
     fun curvesToolOpensOnTheIdentityWithAccessibleEndPoints() =
@@ -154,7 +188,7 @@ class EditorFinishingToolsUiTest {
             reset.bottom <= editorBounds.top,
             "reset must sit above the curve field: $reset vs $editorBounds"
         )
-        onNodeWithTag(TAG_TOOL_APPLY).assertIsDisplayed()
+        onNodeWithTag(TAG_TOOL_APPLY).assertDoesNotExist()
     }
 
     @Test
@@ -446,24 +480,23 @@ class EditorFinishingToolsUiTest {
         waitUntil(timeoutMillis = 15_000) {
             finishing(s)?.whiteBalance?.tint == -30f
         }
-        // Both visible per-parameter resets stay honest.
-        onNodeWithTag("editor.reset.temperature").assertIsDisplayed()
-        onNodeWithTag("editor.reset.tint").assertIsDisplayed()
+        // Both changed values carry their own reset in the value pill.
+        onNodeWithTag("editor.value.temperature.reset").assertIsDisplayed()
+        onNodeWithTag("editor.value.tint.reset").assertIsDisplayed()
     }
 
     // ── Vignette ──────────────────────────────────────────────────────
 
     @Test
-    fun vignetteTabsDriveTheSharedRulerAndRowsReflectEveryField() =
+    fun vignetteChipsDriveTheSharedRulerAndCarryEveryValue() =
         runDesktopComposeUiTest(width = 412, height = 832) {
         val s = liveSession()
         openPhotoTool(TAG_CATEGORY_VIGNETTE)
         waitUntil(timeoutMillis = 15_000) { s.state.value.toolEditing }
-        expandToolSheet()
 
-        // Five tabs, Amount selected by default; five settings rows
-        // mirror the whole recipe — the sheet peeks, so rows past the
-        // fold scroll into view first.
+        // Five parameter chips, Amount selected by default. Each chip
+        // carries its live value, so the card shows no settings rows
+        // (those are the large inspector's).
         for (key in listOf(
             "vignetteAmount", "vignetteMidpoint", "vignetteFeather",
             "vignetteRoundness", "vignetteHighlights"
@@ -471,20 +504,16 @@ class EditorFinishingToolsUiTest {
             onNodeWithTag("editor.vignette.tab.$key")
                 .performScrollTo()
                 .assertIsDisplayed()
-            onNodeWithTag("editor.vignette.row.$key")
-                .performScrollTo()
-                .assertIsDisplayed()
         }
+        onNodeWithTag("editor.vignette.row.vignetteAmount").assertDoesNotExist()
         onNodeWithTag("editor.vignette.tab.vignetteAmount")
             .assertIsSelected()
-        onNodeWithTag("editor.vignette.row.vignetteAmount")
-            .assertIsSelected()
-        // The shared ruler spans the active tab's -100..100.
+        // The shared ruler spans the active chip's -100..100.
         val rulerInfo = onNodeWithTag("editor.slider.vignetteAmount")
             .fetchSemanticsNode()
             .config[SemanticsProperties.ProgressBarRangeInfo]
         assertEquals(-100f..100f, rulerInfo.range)
-        onNodeWithTag("editor.vignette.row.vignetteMidpoint")
+        onNodeWithTag("editor.vignette.tab.vignetteMidpoint")
             .assertTextHas("50")
 
         // -40 on the Amount ruler lands amount -.4.
@@ -495,11 +524,11 @@ class EditorFinishingToolsUiTest {
         waitUntil(timeoutMillis = 15_000) {
             finishing(s)?.vignette?.amount == -0.4f
         }
-        onNodeWithTag("editor.vignette.row.vignetteAmount")
+        onNodeWithTag("editor.vignette.tab.vignetteAmount")
             .assertTextHas("-40")
 
-        // A row tap selects the tab and re-points the shared ruler.
-        onNodeWithTag("editor.vignette.row.vignetteRoundness")
+        // A chip tap re-points the shared ruler.
+        onNodeWithTag("editor.vignette.tab.vignetteRoundness")
             .performScrollTo()
             .performClick()
         onNodeWithTag("editor.vignette.tab.vignetteRoundness")
@@ -511,23 +540,22 @@ class EditorFinishingToolsUiTest {
     // ── Grain ─────────────────────────────────────────────────────────
 
     @Test
-    fun grainTabsDriveTheSharedRulerAndRowsReflectEveryField() =
+    fun grainChipsDriveTheSharedRulerAndCarryEveryValue() =
         runDesktopComposeUiTest(width = 412, height = 832) {
         val s = liveSession()
         openPhotoTool(TAG_CATEGORY_GRAIN)
         waitUntil(timeoutMillis = 15_000) { s.state.value.toolEditing }
-        expandToolSheet()
 
+        // Each parameter chip carries its live value; the card shows no
+        // settings rows.
         for (key in listOf("grainAmount", "grainSize", "grainRoughness")) {
             onNodeWithTag("editor.grain.tab.$key").assertIsDisplayed()
-            onNodeWithTag("editor.grain.row.$key")
-                .performScrollTo()
-                .assertIsDisplayed()
         }
+        onNodeWithTag("editor.grain.row.grainAmount").assertDoesNotExist()
         onNodeWithTag("editor.grain.tab.grainAmount").assertIsSelected()
-        // Size and Roughness rows report their display-domain defaults.
-        onNodeWithTag("editor.grain.row.grainSize").assertTextHas("24")
-        onNodeWithTag("editor.grain.row.grainRoughness")
+        // Size and Roughness report their display-domain defaults.
+        onNodeWithTag("editor.grain.tab.grainSize").assertTextHas("24")
+        onNodeWithTag("editor.grain.tab.grainRoughness")
             .assertTextHas("35")
 
         onNodeWithTag("editor.grain.tab.grainRoughness").performClick()
@@ -538,7 +566,7 @@ class EditorFinishingToolsUiTest {
         waitUntil(timeoutMillis = 15_000) {
             finishing(s)?.grain?.roughness == 0.8f
         }
-        onNodeWithTag("editor.grain.row.grainRoughness")
+        onNodeWithTag("editor.grain.tab.grainRoughness")
             .assertTextHas("80")
     }
 
@@ -622,19 +650,12 @@ class EditorFinishingToolsUiTest {
         openPhotoTool(TAG_CATEGORY_VIGNETTE)
         waitUntil(timeoutMillis = 15_000) { s.state.value.toolEditing }
 
-        // Each control stays reachable by scrolling the sheet; enlarged
-        // text need not fit both ends of the inspector simultaneously.
-        onNodeWithTag(TAG_V3_SHEET_HANDLE, useUnmergedTree = true)
-            .performTouchInput {
-                down(center)
-                moveBy(Offset(0f, -400f))
-                up()
-            }
-        onNodeWithTag("editor.vignette.row.vignetteHighlights")
+        // The card grows with the text; the last chip scrolls into view
+        // and the shared ruler stays on screen.
+        onNodeWithTag("editor.vignette.tab.vignetteHighlights")
             .performScrollTo()
             .assertIsDisplayed()
         onNodeWithTag("editor.slider.vignetteAmount")
-            .performScrollTo()
             .assertIsDisplayed()
     }
 }

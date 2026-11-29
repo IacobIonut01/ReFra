@@ -167,7 +167,7 @@ class PhotoToolSheetUiTest {
                 waitUntil(timeoutMillis = 15_000) {
                     session.state.value.document?.adjustments?.saturation == 0.7f
                 }
-                onNodeWithTag(TAG_TOOL_APPLY).performClick()
+                closeToolKeepingWork()
                 onNodeWithTag(TAG_UNDO).performClick()
                 waitUntil(timeoutMillis = 15_000) {
                     session.state.value.document?.adjustments?.saturation == 1f
@@ -181,16 +181,15 @@ class PhotoToolSheetUiTest {
         val name = tool.value
         onNodeWithTag(TAG_V3_ADJUSTMENT_SHEET).assertIsDisplayed()
         onNodeWithTag(TAG_V3_INLINE_INSPECTOR).assertDoesNotExist()
-        // The floating card is always painted. It runs under the dock to
-        // the bottom edge; its Done action rests above the dock.
+        // The floating card is always painted and rests above the dock;
+        // there is no Done step.
         onNodeWithTag(TAG_PHOTO_SHEET_MATERIAL).assertIsDisplayed()
-        onNodeWithTag(TAG_TOOL_APPLY).assertIsDisplayed()
+        onNodeWithTag(TAG_TOOL_APPLY).assertDoesNotExist()
         val card = onNodeWithTag(TAG_V3_SHEET_BODY).getUnclippedBoundsInRoot()
         val dock = onNodeWithTag(TAG_EDITOR_PINS).getUnclippedBoundsInRoot()
-        val apply = onNodeWithTag(TAG_TOOL_APPLY).getUnclippedBoundsInRoot()
         assertTrue(
-            apply.bottom <= dock.top,
-            "$name Done ${apply.bottom} overlaps the dock at ${dock.top}"
+            card.bottom <= dock.top,
+            "$name card foot ${card.bottom} overlaps the dock at ${dock.top}"
         )
         val lastControl = when (name) {
             // The catalogue chips are the bottom-most row now.

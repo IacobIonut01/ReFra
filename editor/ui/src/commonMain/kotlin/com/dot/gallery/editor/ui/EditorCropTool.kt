@@ -7,10 +7,10 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.ui.platform.LocalDensity
+import com.dot.gallery.editor.ui.generated.resources.editor_reset_parameter
+import com.dot.gallery.editor.ui.generated.resources.editor_step_decrease
+import com.dot.gallery.editor.ui.generated.resources.editor_step_increase
 import com.dot.gallery.editor.ui.icons.Crop
 import com.dot.gallery.editor.ui.icons.KeyboardArrowDown
 import androidx.compose.foundation.layout.Arrangement
@@ -208,18 +208,14 @@ internal fun CropToolContent(
     // The header's More menu carries the whole-geometry reset.
     val toolMenu = LocalPhotoToolMenu.current
     val resetCropLabel = stringResource(Res.string.editor_reset_crop)
+    val resetClaim = rememberResetClaim(toolMenu)
     toolMenu?.apply {
+        resetSource = resetClaim
         resetParameterLabel = resetCropLabel
         resetParameterTag = "$TAG_RESET_CROP.menu"
         resetParameterFooterTag = TAG_RESET_CROP_FOOTER
         resetParameterEnabled = canEdit && ops.canReset
         onResetParameter = { ops.reset() }
-    }
-    DisposableEffect(toolMenu) {
-        onDispose {
-            toolMenu?.resetParameterLabel = null
-            toolMenu?.onResetParameter = null
-        }
     }
 
     val tab = uiState.cropTab
@@ -254,33 +250,22 @@ internal fun CropToolContent(
         controls = {
             Column(Modifier.fillMaxWidth()) {
                 // The two choices (aspect and axis) are dropdown pills on
-                // one row, leaving the row below to the scrubber.
+                // one row, leaving the row below to the scrubber. The wide
+                // inspector names the axes as tabs instead (see `tabs`).
                 CropPillsRow(
                     ops = ops,
                     enabled = canEdit,
-                    canEdit = canEdit
-                )
-                ConnectedButtonGroup(
-                    itemCount = CropTab.entries.size,
-                    selectedIndex = CropTab.entries.indexOf(tab),
-                    enabled = enabled,
-                    scrolling = false,
-                    label = { tabLabels.getValue(CropTab.entries[it]) },
-                    tag = {
-                        when (CropTab.entries[it]) {
-                            CropTab.Straighten -> TAG_CROP_TAB_STRAIGHTEN
-                            CropTab.Vertical -> TAG_CROP_TAB_VERTICAL
-                            CropTab.Horizontal -> TAG_CROP_TAB_HORIZONTAL
+                    canEdit = canEdit,
+                    axis = if (LocalPhotoToolSheetExpanded.current != null) {
+                        CropAxisChoice(tab = tab, labels = tabLabels, enabled = enabled) { next ->
+                            if (next != uiState.cropTab) {
+                                if (latestState.interactionActive) latestActions.cancelEdit()
+                                uiState.cropTab = next
+                            }
                         }
-                    },
-                    onSelect = { index ->
-                        val next = CropTab.entries[index]
-                        if (next != uiState.cropTab) {
-                            if (latestState.interactionActive) latestActions.cancelEdit()
-                            uiState.cropTab = next
-                        }
-                    },
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+                    } else {
+                        null
+                    }
                 )
                 CropControlRow(
                     ops = ops,
@@ -335,8 +320,10 @@ internal fun CropToolContent(
         },
         details = {
             Column(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = EditorFrame.Inset, vertical = EditorFrame.Gap),
+                verticalArrangement = Arrangement.spacedBy(EditorFrame.Gap)
             ) {
                 CropAction(
                     EditorSymbols.Flip, stringResource(Res.string.editor_flip_vertical),
@@ -439,8 +426,9 @@ private fun CropWheelScrub(
 }
 
 /**
- * The aspect choice as a split dropdown pill: the current ratio opens the
- * preset menu, and the orientation swap is the pill's attached trailing
+ * The aspect choice as a split pill: the current ratio opens the preset
+ * menu, which rises out of the pill in its width (ratios, then the shaped
+ * crops), and the orientation swap is the pill's attached trailing
  * segment. The presets no longer own a whole card row, so the scrubber
  * below keeps the card's full width.
  */
@@ -486,76 +474,82 @@ private fun CropAspectPill(ops: CropToolOps, enabled: Boolean) {
         else Res.string.editor_crop_swap_to_portrait
     )
     var open by remember { mutableStateOf(false) }
-    Box {
-        Row(
-            modifier = Modifier
-                .height(40.dp)
-                .clip(RoundedCornerShape(20.dp))
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
+    PillMenuHost(
+        expanded = open,
+        onDismiss = { open = false },
+        corner = EditorFrame.Inner,
+        pill = { pillShape ->
             Row(
                 modifier = Modifier
-                    .height(40.dp)
-                    .testTag(TAG_CROP_ASPECT)
-                    .semantics { contentDescription = currentDesc }
-                    .clickable(
-                        enabled = enabled,
-                        role = Role.Button,
-                        onClickLabel = current
-                    ) { open = true }
-                    .padding(start = 12.dp, end = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    .height(EditorFrame.Control)
+                    .clip(pillShape)
+                    .background(if (open) OnGlass.raised else OnGlass.rest),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = current,
-                    style = MaterialTheme.typography.labelLarge,
-                    color = if (enabled) MaterialTheme.colorScheme.onSurface
-                    else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
-                    maxLines = 1,
-                    softWrap = false
+                Row(
+                    modifier = Modifier
+                        .height(40.dp)
+                        .testTag(TAG_CROP_ASPECT)
+                        .semantics { contentDescription = currentDesc }
+                        .clickable(
+                            enabled = enabled,
+                            role = Role.Button,
+                            onClickLabel = current
+                        ) { open = true }
+                        .padding(start = 12.dp, end = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        text = current,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = if (enabled) MaterialTheme.colorScheme.onSurface
+                        else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                    Icon(
+                        imageVector = EditorSymbols.KeyboardArrowDown,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
+                // The attached orientation segment, divided like the media
+                // viewer's paired header actions.
+                Box(
+                    Modifier
+                        .width(1.dp)
+                        .height(20.dp)
+                        .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.2f))
                 )
-                Icon(
-                    imageVector = EditorSymbols.KeyboardArrowDown,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(16.dp)
-                )
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clickable(
+                            enabled = enabled && !ui.cropPreset.isSquare,
+                            role = Role.Button,
+                            onClickLabel = swapLabel
+                        ) { ops.swapOrientation() }
+                        .testTag(TAG_CROP_ORIENTATION),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = EditorSymbols.AspectSwap,
+                        contentDescription = swapLabel,
+                        tint = if (enabled) MaterialTheme.colorScheme.onSurface
+                        else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
             }
-            // The attached orientation segment, divided like the media
-            // viewer's paired header actions.
-            Box(
-                Modifier
-                    .width(1.dp)
-                    .height(20.dp)
-                    .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.2f))
-            )
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .clickable(
-                        enabled = enabled && !ui.cropPreset.isSquare,
-                        role = Role.Button,
-                        onClickLabel = swapLabel
-                    ) { ops.swapOrientation() }
-                    .testTag(TAG_CROP_ORIENTATION),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = EditorSymbols.AspectSwap,
-                    contentDescription = swapLabel,
-                    tint = if (enabled) MaterialTheme.colorScheme.onSurface
-                    else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
-                    modifier = Modifier.size(18.dp)
-                )
-            }
-        }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+        },
+        items = {
             val item: @Composable (CropAspectPreset, String) -> Unit = { preset, tag ->
-                DropdownMenuItem(
-                    text = { Text(labelOf(preset)) },
-                    leadingIcon = if (preset.shape.isShaped) {
+                PillMenuItem(
+                    text = labelOf(preset),
+                    selected = ui.cropPreset == preset,
+                    leading = if (preset.shape.isShaped) {
                         { CropShapeGlyph(preset) }
                     } else {
                         null
@@ -569,10 +563,10 @@ private fun CropAspectPill(ops: CropToolOps, enabled: Boolean) {
                 )
             }
             presets.forEach { (preset, tag) -> item(preset, tag) }
-            HorizontalDivider(Modifier.padding(vertical = 4.dp))
+            PillMenuDivider()
             shapes.forEach { (preset, tag) -> item(preset, tag) }
         }
-    }
+    )
 }
 
 /** A small outline of a shaped preset for its menu row. */
@@ -586,12 +580,21 @@ private fun CropShapeGlyph(preset: CropAspectPreset) {
     )
 }
 
+/** The axis pill's state: the active ruler, its names and the switch. */
+private class CropAxisChoice(
+    val tab: CropTab,
+    val labels: Map<CropTab, String>,
+    val enabled: Boolean,
+    val onSelect: (CropTab) -> Unit
+)
+
 /** The aspect pill and the axis pill share the card's first row. */
 @Composable
 private fun CropPillsRow(
     ops: CropToolOps,
     enabled: Boolean,
-    canEdit: Boolean
+    canEdit: Boolean,
+    axis: CropAxisChoice? = null
 ) {
     // At large text the two pills would clip in one row with the circles,
     // so they take a second row instead of squeezing.
@@ -614,18 +617,19 @@ private fun CropPillsRow(
     }
     val pills: @Composable () -> Unit = {
         CropAspectPill(ops = ops, enabled = enabled)
+        if (axis != null) CropAxisPill(axis)
     }
     if (stacked) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 12.dp, end = 8.dp, top = 4.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
+                .padding(horizontal = EditorFrame.Inset),
+            verticalArrangement = Arrangement.spacedBy(EditorFrame.Gap)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                horizontalArrangement = Arrangement.spacedBy(EditorFrame.Gap)
             ) {
                 circles()
             }
@@ -641,15 +645,81 @@ private fun CropPillsRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 12.dp, end = 8.dp, top = 4.dp),
+                .padding(horizontal = EditorFrame.Inset),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+            horizontalArrangement = Arrangement.spacedBy(EditorFrame.Gap)
         ) {
             circles()
             Spacer(Modifier.weight(1f))
             pills()
         }
     }
+}
+
+/**
+ * The axis pill: the active ruler (Straighten, Vertical or Horizontal) with
+ * a dropdown arrow; its list grows out of the pill, like the aspect pill's.
+ */
+@Composable
+private fun CropAxisPill(axis: CropAxisChoice) {
+    var open by remember { mutableStateOf(false) }
+    val current = axis.labels.getValue(axis.tab)
+    PillMenuHost(
+        expanded = open,
+        onDismiss = { open = false },
+        corner = EditorFrame.Inner,
+        pill = { pillShape ->
+            Row(
+                modifier = Modifier
+                    .height(EditorFrame.Control)
+                    .clip(pillShape)
+                    .background(if (open) OnGlass.raised else OnGlass.rest)
+                    .testTag(TAG_CROP_AXIS)
+                    .clickable(
+                        enabled = axis.enabled,
+                        role = Role.Button,
+                        onClickLabel = current
+                    ) { open = true }
+                    .padding(start = 12.dp, end = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Text(
+                    text = current,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = if (axis.enabled) MaterialTheme.colorScheme.onSurface
+                    else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+                    maxLines = 1,
+                    softWrap = false
+                )
+                Icon(
+                    imageVector = EditorSymbols.KeyboardArrowDown,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(16.dp)
+                )
+            }
+        },
+        items = {
+            CropTab.entries.forEach { t ->
+                PillMenuItem(
+                    text = axis.labels.getValue(t),
+                    selected = t == axis.tab,
+                    onClick = {
+                        open = false
+                        axis.onSelect(t)
+                    },
+                    modifier = Modifier.testTag(
+                        when (t) {
+                            CropTab.Straighten -> TAG_CROP_TAB_STRAIGHTEN
+                            CropTab.Vertical -> TAG_CROP_TAB_VERTICAL
+                            CropTab.Horizontal -> TAG_CROP_TAB_HORIZONTAL
+                        }
+                    )
+                )
+            }
+        }
+    )
 }
 
 /**
@@ -717,14 +787,13 @@ private fun CropControlRow(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 12.dp, end = 8.dp)
-            .heightIn(min = 58.dp)
+            .padding(start = EditorFrame.Inset, end = EditorFrame.Inset, top = EditorFrame.Gap)
     ) {
         ruler(Modifier.fillMaxWidth())
     }
 }
 
-/** One 44 dp tonal circle — the reference row's rotate/flip controls. */
+/** One see-through circle at the chips' height — the row's rotate/flip controls. */
 @Composable
 private fun CropCircleButton(
     icon: ImageVector,
@@ -735,9 +804,9 @@ private fun CropCircleButton(
 ) {
     Box(
         modifier = Modifier
-            .size(44.dp)
+            .size(EditorFrame.Control)
             .clip(CircleShape)
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .background(OnGlass.rest)
             .clickableAction(enabled, label, onClick = onClick)
             .testTag(tag),
         contentAlignment = Alignment.Center
@@ -753,10 +822,10 @@ private fun CropCircleButton(
 }
 
 /**
- * The crop ruler slab: the shared [EditorRulerSlab] anatomy — the −/+
- * step pair, the tick ladder with the angle pill riding the needle and
- * the limit labels under the ticks. Straighten and keystone have no
- * cheap rendered band, so the slab takes no track.
+ * The crop ruler: the band ([EditorBandRuler]) — the needle stays in the
+ * middle and the scale slides underneath it, so an angle can be set as
+ * finely as the finger likes; the value pill on the needle carries the
+ * step arrows, opens exact entry and resets.
  */
 @Composable
 private fun CropAngleRuler(
@@ -780,14 +849,13 @@ private fun CropAngleRuler(
 ) {
     val scale = if (tab == CropTab.Straighten) StraightenScale else KeystoneScale
     val straighten = tab == CropTab.Straighten
-    EditorRulerSlab(
+    EditorBandRuler(
         label = label,
         value = value,
         display = display,
-        accent = value != 0f || interactionActive,
         range = range,
         step = step,
-        summary = "$label $display",
+        scale = scale,
         description = stringResource(Res.string.editor_precision_ruler, label, display),
         enabled = enabled,
         interactionActive = interactionActive,
@@ -796,19 +864,17 @@ private fun CropAngleRuler(
         else "editor.crop.ruler.${tab.name.lowercase()}",
         valueTag = if (straighten) TAG_STRAIGHTEN_VALUE
         else "editor.crop.value.${tab.name.lowercase()}",
-        stepKey = tab.name.lowercase(),
-        scale = scale,
-        hapticAt = scale::isDetent,
-        limitStartLabel = formatCropValue(tab, range.start),
-        limitEndLabel = formatCropValue(tab, range.endInclusive),
+        decreaseLabel = stringResource(Res.string.editor_step_decrease, label),
+        increaseLabel = stringResource(Res.string.editor_step_increase, label),
         onOpenEntry = onOpenEntry,
         onBeginInteraction = onBegin,
         onUpdateInteraction = onUpdate,
         onCommitInteraction = onCommit,
         onCancelInteraction = onCancel,
         onApplyStep = onStep,
+        modifier = modifier,
         onResetValue = onReset,
-        modifier = modifier
+        resetLabel = stringResource(Res.string.editor_reset_parameter, label)
     )
 }
 
@@ -828,8 +894,8 @@ private fun CropAction(
     Column(
         modifier = modifier
             .sizeIn(minHeight = 64.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .clip(RoundedCornerShape(EditorFrame.Inner))
+            .background(OnGlass.rest)
             .clickableAction(enabled, label, onClick = onClick)
             .padding(horizontal = 4.dp, vertical = 8.dp)
             .testTag(tag),
@@ -864,8 +930,8 @@ private fun GuidedUprightRow(ops: CropToolOps, enabled: Boolean) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .clip(RoundedCornerShape(EditorFrame.Inner))
+            .background(OnGlass.rest)
     ) {
         Row(
             modifier = Modifier

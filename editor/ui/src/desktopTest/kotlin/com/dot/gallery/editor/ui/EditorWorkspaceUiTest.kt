@@ -47,6 +47,7 @@ import androidx.compose.ui.test.assertTouchHeightIsEqualTo
 import androidx.compose.ui.test.assertTouchWidthIsEqualTo
 import androidx.compose.ui.test.assertWidthIsEqualTo
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
@@ -63,7 +64,6 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
-
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
@@ -94,6 +94,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 
 /**
  * The B0 workspace: registry contents, saveable workspace state, the
@@ -578,11 +580,11 @@ class EditorWorkspaceUiTest {
         openPhotoTool(TAG_CATEGORY_LIGHT)
         awaitToolSheet()
         onNodeWithTag(TAG_SLIDER_EXPOSURE).assertIsDisplayed()
-        // The tool bar under the header carries Done (TAG_TOOL_APPLY);
-        // there is no Cancel, and Back keeps the changes like Done.
+        // The tool bar under the header carries no Done and no Cancel:
+        // Back and Close keep the changes.
         onNodeWithTag(TAG_PANEL_DONE).assertDoesNotExist()
         onNodeWithTag(TAG_TOOL_CANCEL).assertDoesNotExist()
-        onNodeWithTag(TAG_TOOL_APPLY).assertIsDisplayed()
+        onNodeWithTag(TAG_TOOL_APPLY).assertDoesNotExist()
         onNodeWithTag(TAG_BACK).assertIsDisplayed()
 
         onNodeWithTag(TAG_BACK).performClick()
@@ -604,7 +606,7 @@ class EditorWorkspaceUiTest {
         onNodeWithTag(TAG_LAYER_BASE).assertIsDisplayed()
         onNodeWithTag(TAG_LAYER_ADD).assertIsDisplayed()
         onNodeWithTag(TAG_LAYER_GROUP).assertIsNotEnabled()
-        onNodeWithTag(TAG_TOOL_APPLY).assertIsDisplayed()
+        onNodeWithTag(TAG_TOOL_APPLY).assertDoesNotExist()
         onNodeWithTag(TAG_BACK).performClick()
         onNodeWithTag(TAG_LAYER_BASE).assertDoesNotExist()
         onNodeWithTag(TAG_CATALOGUE).assertIsDisplayed()
@@ -772,7 +774,7 @@ class EditorWorkspaceUiTest {
             up()
         }
         waitUntil(timeoutMillis = 15_000) { !s.state.value.interactionActive }
-        onNodeWithTag(TAG_TOOL_APPLY).performClick()
+        closeToolKeepingWork()
         awaitToolSheetGone()
         waitUntil(timeoutMillis = 15_000) { s.state.value.isDirty }
 
@@ -894,6 +896,114 @@ class EditorWorkspaceUiTest {
         onAllNodesWithTag(TAG_MODAL_DRAG_HANDLE, useUnmergedTree = true)
             .assertCountEquals(1)
         onNodeWithTag(TAG_CATALOGUE_HANDLE).assertDoesNotExist()
+    }
+
+    @Test
+    fun swipingAllToolsAwayAfterThePhotoLoadsLetsTheDockGo() =
+        runDesktopComposeUiTest(width = 412, height = 832) {
+        // As in the app, the home composes while the photo still loads, and
+        // the workspace (one per source) is replaced when it lands.
+        val pixels = samplePixels()
+        lateinit var s: PhotoEditorSession
+        runOnUiThread {
+            s = PhotoEditorSession(
+                scope = CoroutineScope(Dispatchers.Main),
+                media = FixturePhotoMediaAccess { pixels },
+                onError = {}
+            )
+        }
+        session = s
+        setContent {
+            TestEditorRoot {
+                Box(Modifier.size(412.dp, 832.dp)) {
+                    PhotoEditorScreen(
+                        session = s,
+                        onClose = {},
+                        onRetryOpen = {},
+                        onRequestAddImage = {}
+                    )
+                }
+            }
+        }
+        waitForIdle()
+        runOnUiThread { s.open("fixture://editor_sample.jpg") }
+        awaitImage(s)
+
+        // Pulled down by its handle, or on its list at the top, the sheet
+        // leaves and All tools closes with it: More lets go each time.
+        for (pull in listOf(TAG_MODAL_DRAG_HANDLE, TAG_CATALOGUE_GRID)) {
+            onNodeWithTag(TAG_CATALOGUE).performClick()
+            mainClock.advanceTimeBy(1_000)
+            waitForIdle()
+            onNodeWithTag(TAG_CATALOGUE).assertIsSelected()
+            onNodeWithTag(pull, useUnmergedTree = true).performTouchInput {
+                down(Offset(centerX, if (pull == TAG_MODAL_DRAG_HANDLE) centerY else top + 40f))
+                repeat(12) { moveBy(Offset(0f, 50f)) }
+                up()
+            }
+            mainClock.advanceTimeBy(1_000)
+            waitForIdle()
+            onNodeWithTag(TAG_CATALOGUE).assertIsNotSelected()
+        }
+        // And the dock answers again.
+        onNodeWithTag(photoPinTag(EditorToolIds.PhotoLight.value))
+            .assertIsEnabled()
+            .performClick()
+        awaitToolSheet()
+    }
+
+    @Test
+    fun allToolsOverAToolRestsLevelWithTheResetButton() =
+        runDesktopComposeUiTest(width = 412, height = 832) {
+        liveSession(widthDp = 412f, heightDp = 832f)
+        openPhotoTool(TAG_CATEGORY_LIGHT)
+        awaitToolSheet()
+        onNodeWithTag(TAG_CATALOGUE).performClick()
+        mainClock.advanceTimeBy(1_000)
+        waitForIdle()
+
+        // At rest the glass sheet's top edge is the Reset button's: the row
+        // under the header, not a share of the window.
+        val reset = onNodeWithTag(TAG_RESET_TOOL).getUnclippedBoundsInRoot()
+        val sheetTop = onNodeWithTag(TAG_MODAL_DRAG_HANDLE, useUnmergedTree = true)
+            .assertIsDisplayed()
+            .getUnclippedBoundsInRoot()
+            .top
+        assertEquals(reset.top.value, sheetTop.value, 0.5f)
+    }
+
+    @Test
+    fun allToolsMarksExactlyTheToolsTheDockShows() =
+        runDesktopComposeUiTest(width = 412, height = 832) {
+        liveSession(widthDp = 412f, heightDp = 832f)
+        // Four fit between Auto and More on this phone: Crop and Light,
+        // Colour's fixed slot, then Markup. Looks, the fourth default pin,
+        // has no room.
+        onNodeWithTag(photoPinTag(EditorToolIds.PhotoColour.value)).assertIsDisplayed()
+        onNodeWithTag(photoPinTag(EditorToolIds.PhotoLooks.value)).assertDoesNotExist()
+        onNodeWithTag(TAG_CATALOGUE).performClick()
+        mainClock.advanceTimeBy(1_000)
+        waitForIdle()
+
+        fun marked(row: String): Boolean {
+            onNodeWithTag(TAG_CATALOGUE_GRID).performScrollToNode(hasTestTag(row))
+            return onAllNodes(
+                hasTestTag(TAG_CATALOGUE_PIN_MARK) and hasAnyAncestor(hasTestTag(row)),
+                useUnmergedTree = true
+            ).fetchSemanticsNodes().isNotEmpty()
+        }
+        for (row in listOf(
+            TAG_CATEGORY_CROP, TAG_CATEGORY_LIGHT, TAG_CATEGORY_COLOUR, TAG_CATEGORY_MARKUP
+        )) {
+            assertTrue(marked(row), "$row is in the dock, so it is marked")
+        }
+        assertFalse(marked(TAG_CATEGORY_LOOKS), "Looks has no room in the dock")
+
+        // With the dock full, a long press on Looks opens the pin manager
+        // instead of quietly unpinning the pin that has no room.
+        onNodeWithTag(TAG_CATEGORY_LOOKS).performTouchInput { longClick() }
+        waitForIdle()
+        onNodeWithTag(TAG_PIN_MANAGER).assertIsDisplayed()
     }
 
     @Test
@@ -1132,8 +1242,8 @@ class EditorWorkspaceUiTest {
         onNodeWithTag(TAG_BACK).assertIsDisplayed()
         onNodeWithTag(TAG_UNDO).assertIsDisplayed()
         onNodeWithTag(TAG_BEFORE_CHIP).assertIsDisplayed()
-        // The header keeps Save while a tool is open; the tool bar carries Done.
-        onNodeWithTag(TAG_TOOL_APPLY).assertIsDisplayed()
+        // The header keeps Save while a tool is open; there is no Done.
+        onNodeWithTag(TAG_TOOL_APPLY).assertDoesNotExist()
         onNodeWithTag(TAG_SAVE).assertIsDisplayed()
         onNodeWithTag(TAG_TOOL_CANCEL).assertDoesNotExist()
         onNodeWithTag(TAG_PHOTO_UTILITY).assertDoesNotExist()
@@ -1151,16 +1261,15 @@ class EditorWorkspaceUiTest {
         openPhotoTool(TAG_CATEGORY_LIGHT)
         awaitToolSheet()
 
-        // Content-measured chips start at x36 — the card's 12 dp float
-        // inset, then the inspector's 16 and the strip's 8: label plus
-        // the live value, no fixed cell widths. The selected chip pops to
-        // 1.04×, which expands its painted bounds by ~2.6 dp per side, so
-        // allow for the pop while still guarding the layout.
+        // Content-measured chips start at x24 — the card's 12 dp float
+        // inset, then the strip's own 12 dp frame (the strip itself runs to
+        // the card's edges and fades over it): label plus the live value,
+        // no fixed cell widths.
         val exposureLeft = onNodeWithTag(TAG_PARAM_EXPOSURE)
             .getUnclippedBoundsInRoot().left
         assertTrue(
-            abs(exposureLeft.value - 36f) <= 4f,
-            "exposure chip left $exposureLeft is not ~36 dp"
+            abs(exposureLeft.value - 24f) <= 4f,
+            "exposure chip left $exposureLeft is not ~24 dp"
         )
         onNodeWithTag(TAG_PARAM_EXPOSURE).assertIsDisplayed()
         onNodeWithTag(TAG_PARAM_CONTRAST).assertIsDisplayed()
@@ -1176,12 +1285,18 @@ class EditorWorkspaceUiTest {
             )
         )
         onAllNodesWithText("+0.1 EV").assertCountEquals(0)
-        onNodeWithTag("editor.step.plus.exposure").performClick()
+        // A tap right of the needle steps up by one.
+        onNodeWithTag(TAG_SLIDER_EXPOSURE).performTouchInput {
+            click(Offset(width * 0.85f, height / 2f))
+        }
         waitUntil(timeoutMillis = 15_000) {
             s.state.value.document?.adjustments?.exposureStops == 0.1f
         }
         onAllNodesWithText("+0.1 EV").assertCountEquals(2)
-        onNodeWithTag("editor.step.minus.exposure").performClick()
+        // And left of it, one step down.
+        onNodeWithTag(TAG_SLIDER_EXPOSURE).performTouchInput {
+            click(Offset(width * 0.15f, height / 2f))
+        }
         waitUntil(timeoutMillis = 15_000) {
             s.state.value.document?.adjustments?.exposureStops == 0f
         }
@@ -1200,6 +1315,28 @@ class EditorWorkspaceUiTest {
                     it.document?.adjustments?.exposureStops == 10f
             }
         }
+    }
+
+    @Test
+    fun aParameterChipCanBePickedAgainAfterAnother() =
+        runDesktopComposeUiTest(width = 412, height = 832) {
+        liveSession(widthDp = 412f, heightDp = 832f)
+        openPhotoTool(TAG_CATEGORY_LIGHT)
+        awaitToolSheet()
+
+        // Exposure (the first chip) must answer a tap after another
+        // parameter took over — the chip's click once kept a stale index.
+        onNodeWithTag(TAG_PARAM_EXPOSURE).assertIsSelected()
+        onNodeWithTag(TAG_PARAM_CONTRAST).performClick()
+        waitForIdle()
+        onNodeWithTag(TAG_PARAM_CONTRAST).assertIsSelected()
+        onNodeWithTag(TAG_PARAM_EXPOSURE).performClick()
+        waitForIdle()
+        onNodeWithTag(TAG_PARAM_EXPOSURE).assertIsSelected()
+        onNodeWithTag(TAG_SLIDER_EXPOSURE).assertIsDisplayed()
+        onNodeWithTag(TAG_PARAM_CONTRAST).performClick()
+        waitForIdle()
+        onNodeWithTag(TAG_PARAM_CONTRAST).assertIsSelected()
     }
 
     @Test
@@ -1280,7 +1417,7 @@ class EditorWorkspaceUiTest {
         onNodeWithTag(TAG_V3_SHEET_HANDLE, useUnmergedTree = true).assertIsDisplayed()
         // The approved floating card is painted at rest.
         onNodeWithTag(TAG_PHOTO_SHEET_MATERIAL).assertIsDisplayed()
-        onNodeWithTag(TAG_TOOL_APPLY).assertIsDisplayed()
+        onNodeWithTag(TAG_TOOL_APPLY).assertDoesNotExist()
 
         // A plain geometry tool writes no breadcrumb — the card's own
         // aspect readout names the crop, and the header names nothing.
@@ -1290,11 +1427,14 @@ class EditorWorkspaceUiTest {
         // ruler tabs and the aspect strip with its orientation swap.
         onNodeWithTag(TAG_STRAIGHTEN).assertIsDisplayed()
         onNodeWithTag(TAG_STRAIGHTEN_VALUE).assertIsDisplayed()
-        // The three real rulers sit on a visible Straighten / Vertical /
-        // Horizontal row.
+        // The three real rulers are a dropdown pill on the first row: the
+        // active one names the pill, its list grows out of it.
+        onNodeWithTag(TAG_CROP_AXIS).assertIsDisplayed().assertTextHas("Straighten")
+        onNodeWithTag(TAG_CROP_AXIS).performClick()
+        waitForIdle()
         onNodeWithTag(TAG_CROP_TAB_STRAIGHTEN).assertIsDisplayed()
-        onNodeWithTag(TAG_CROP_TAB_VERTICAL).assertExists()
-        onNodeWithTag(TAG_CROP_TAB_HORIZONTAL).assertExists()
+        onNodeWithTag(TAG_CROP_TAB_VERTICAL).assertIsDisplayed()
+        onNodeWithTag(TAG_CROP_TAB_HORIZONTAL).assertIsDisplayed()
         onNodeWithTag(TAG_CROP_TAB_STRAIGHTEN).performClick()
         waitForIdle()
         // The aspect choice is a split dropdown pill: the current ratio
@@ -1374,7 +1514,7 @@ class EditorWorkspaceUiTest {
             )
         }
         onNodeWithTag(TAG_TOOL_CANCEL).assertDoesNotExist()
-        onNodeWithTag(TAG_TOOL_APPLY).assertIsDisplayed()
+        onNodeWithTag(TAG_TOOL_APPLY).assertDoesNotExist()
     }
 
     @Test
@@ -1401,7 +1541,7 @@ class EditorWorkspaceUiTest {
         onNodeWithTag(TAG_RESET_CROP).assertIsDisplayed()
         onNodeWithTag(TAG_RESET_CROP_FOOTER).assertDoesNotExist()
         onNodeWithTag(TAG_TOOL_CANCEL).assertDoesNotExist()
-        onNodeWithTag(TAG_TOOL_APPLY).assertIsDisplayed()
+        onNodeWithTag(TAG_TOOL_APPLY).assertDoesNotExist()
     }
 
     @Test
@@ -1481,9 +1621,235 @@ class EditorWorkspaceUiTest {
         onNodeWithTag(TAG_PHOTO_CANVAS).assertIsDisplayed()
         onNodeWithTag(TAG_PHOTO_HISTOGRAM).assertDoesNotExist()
 
-        // The header owns the commit while the tool is open.
-        onNodeWithTag(TAG_TOOL_APPLY).assertIsDisplayed()
+        // There is no Done: Close and Back keep the tool's work.
+        onNodeWithTag(TAG_TOOL_APPLY).assertDoesNotExist()
         onNodeWithTag(TAG_PHOTO_HISTOGRAM_PILL_OPEN).assertIsDisplayed()
+    }
+
+    @Test
+    fun switchingToolsInTheDockKeepsTheArrivingToolsReset() =
+        runDesktopComposeUiTest(width = 412, height = 832) {
+        liveSession(widthDp = 412f, heightDp = 832f)
+        openPhotoTool(TAG_CATEGORY_LIGHT)
+        awaitToolSheet()
+        onNodeWithTag(TAG_RESET_TOOL).assertIsDisplayed()
+
+        // Straight from one tool to the next: the arriving tool publishes
+        // its Reset while the departing one is still composed, and the
+        // departure must not take the new Reset with it.
+        var from = "Light"
+        for (destination in listOf(
+            EditorToolIds.PhotoColour, EditorToolIds.PhotoLight,
+            EditorToolIds.PhotoMarkup, EditorToolIds.PhotoColour,
+            EditorToolIds.PhotoCrop, EditorToolIds.PhotoLight
+        )) {
+            onNodeWithTag(photoPinTag(destination.value)).performClick()
+            mainClock.advanceTimeBy(1_000)
+            waitForIdle()
+            val reset = if (destination == EditorToolIds.PhotoCrop) {
+                TAG_RESET_CROP
+            } else {
+                TAG_RESET_TOOL
+            }
+            assertTrue(
+                onAllNodesWithTag(reset).fetchSemanticsNodes().isNotEmpty(),
+                "$from -> ${destination.value}: the Reset button is gone"
+            )
+            from = destination.value
+        }
+    }
+
+    // ── Tablet round: an Android 11 tablet, 800x1280 dp ─────────────────
+
+    /** Window bounds: a large window's pill menus are popups of their own. */
+    private fun androidx.compose.ui.test.ComposeUiTest.windowBounds(tag: String) =
+        onNodeWithTag(tag).fetchSemanticsNode().boundsInWindow
+
+    @Test
+    fun aPillMenuDropsWhenItHasNoRoomToRise() =
+        runDesktopComposeUiTest(width = 1280, height = 800) {
+        liveSession(widthDp = 1280f, heightDp = 800f)
+        openPhotoTool(TAG_CATEGORY_CROP)
+        mainClock.advanceTimeBy(1_000)
+        waitForIdle()
+        // The large panel puts the aspect pill near the window's top: the
+        // menu cannot rise out of it, so it drops below it.
+        val pill = windowBounds(TAG_CROP_ASPECT)
+        onNodeWithTag(TAG_CROP_ASPECT).performClick()
+        mainClock.advanceTimeBy(1_000)
+        waitForIdle()
+        val free = windowBounds(TAG_CROP_FREE)
+        assertTrue(free.top >= pill.bottom, "the menu drops: pill $pill, Free row $free")
+        assertTrue(windowBounds(TAG_CROP_4_5).bottom <= 800f * density.density)
+    }
+
+    @Test
+    fun aPillMenuStillRisesOutOfThePhoneCard() =
+        runDesktopComposeUiTest(width = 412, height = 832) {
+        liveSession(widthDp = 412f, heightDp = 832f)
+        openPhotoTool(TAG_CATEGORY_CROP)
+        awaitToolSheet()
+        mainClock.advanceTimeBy(1_000)
+        waitForIdle()
+        val pill = windowBounds(TAG_CROP_ASPECT)
+        onNodeWithTag(TAG_CROP_ASPECT).performClick()
+        mainClock.advanceTimeBy(1_000)
+        waitForIdle()
+        val free = windowBounds(TAG_CROP_FREE)
+        assertTrue(free.bottom <= pill.top, "the menu rises: pill $pill, Free row $free")
+    }
+
+    @Test
+    fun markupInkPillSitsLevelWithReset() =
+        runDesktopComposeUiTest(width = 800, height = 1280) {
+        liveSession(widthDp = 800f, heightDp = 1280f)
+        openPhotoTool(TAG_CATEGORY_MARKUP)
+        awaitToolSheet()
+        mainClock.advanceTimeBy(1_000)
+        waitForIdle()
+        // The bar under the header holds only Reset now; the pill takes its
+        // free end instead of a row of its own below it.
+        val reset = onNodeWithTag(TAG_RESET_TOOL).getUnclippedBoundsInRoot()
+        val pill = onNodeWithTag("editor.markup.ink").getUnclippedBoundsInRoot()
+        val resetMid = (reset.top + reset.bottom).value / 2f
+        val pillMid = (pill.top + pill.bottom).value / 2f
+        assertTrue(abs(resetMid - pillMid) < 1f, "Reset $reset, ink pill $pill")
+        assertTrue(pill.left > reset.right, "the pill sits at the row's other end")
+        // Its end lines up with Save's above it, as Reset's start does with Close.
+        val save = onNodeWithTag(TAG_SAVE).getUnclippedBoundsInRoot()
+        assertTrue(abs((pill.right - save.right).value) < 0.5f, "Save $save, ink pill $pill")
+    }
+
+    @Test
+    fun allToolsMarksOnlyMoreInALargeWindow() =
+        runDesktopComposeUiTest(width = 1280, height = 800) {
+        liveSession(widthDp = 1280f, heightDp = 800f)
+        onNodeWithTag(photoPinTag(EditorToolIds.PhotoLight.value)).performClick()
+        mainClock.advanceTimeBy(1_000)
+        waitForIdle()
+        onNodeWithTag(photoPinTag(EditorToolIds.PhotoLight.value)).assertIsSelected()
+        onNodeWithTag(TAG_CATALOGUE).performClick()
+        mainClock.advanceTimeBy(1_000)
+        waitForIdle()
+        onNodeWithTag(TAG_CATALOGUE).assertIsSelected()
+        onNodeWithTag(photoPinTag(EditorToolIds.PhotoLight.value)).assertIsNotSelected()
+    }
+
+    @Test
+    fun allToolsHasOneHeadingInALargeWindow() =
+        runDesktopComposeUiTest(width = 1280, height = 800) {
+        liveSession(widthDp = 1280f, heightDp = 800f)
+        onNodeWithTag(TAG_CATALOGUE).performClick()
+        mainClock.advanceTimeBy(1_000)
+        waitForIdle()
+        assertEquals(1, onAllNodesWithText("All tools").fetchSemanticsNodes().size)
+        // The pin manager rides the card's own title row.
+        val pins = onNodeWithTag(TAG_EDITOR_PINS_EDIT).getUnclippedBoundsInRoot()
+        val card = onNodeWithTag(TAG_SIMPLE_CARD).getUnclippedBoundsInRoot()
+        assertTrue((pins.bottom - card.top).value <= 56f, "pins $pins in card $card")
+    }
+
+    @Test
+    fun largeMarkupCarriesItsInkModesInThePanel() =
+        runDesktopComposeUiTest(width = 1280, height = 800) {
+        liveSession(widthDp = 1280f, heightDp = 800f)
+        openPhotoTool(TAG_CATEGORY_MARKUP)
+        mainClock.advanceTimeBy(1_000)
+        waitForIdle()
+        onNode(hasTestTag("editor.markup.ink") and hasAnyAncestor(hasTestTag(TAG_SIMPLE_CARD)))
+            .assertIsDisplayed()
+        assertTrue(
+            onAllNodes(
+                hasTestTag("editor.markup.ink") and hasAnyAncestor(hasTestTag(TAG_SIMPLE_HEADER))
+            ).fetchSemanticsNodes().isEmpty(),
+            "no ink pill among the header's controls"
+        )
+        onNodeWithTag("editor.markup.ink.erase").performClick()
+        waitForIdle()
+        onNodeWithTag("editor.markup.ink.erase").assertIsSelected()
+    }
+
+    @Test
+    fun phoneDockIsAsWideAsTheCardOnATablet() =
+        runDesktopComposeUiTest(width = 800, height = 1280) {
+        liveSession(widthDp = 800f, heightDp = 1280f)
+        val dock = onNodeWithTag(TAG_EDITOR_PINS).getUnclippedBoundsInRoot()
+        // The card caps at the sheet's 640 dp; the dock follows it instead
+        // of stretching across the whole portrait window.
+        assertTrue((dock.right - dock.left).value <= 640f - 20f + 0.5f, "dock $dock")
+        assertTrue(abs((dock.left + dock.right).value / 2f - 400f) < 0.5f, "centred: $dock")
+    }
+
+    @Test
+    fun largeToolsResetInThePanel() =
+        runDesktopComposeUiTest(width = 1280, height = 800) {
+        liveSession(widthDp = 1280f, heightDp = 800f)
+        fun headerHasNoReset() = assertTrue(
+            onAllNodes(hasText("Reset", substring = true) and
+                hasAnyAncestor(hasTestTag(TAG_SIMPLE_HEADER))
+            ).fetchSemanticsNodes().isEmpty(),
+            "no Reset among the header's controls"
+        )
+        openPhotoTool(TAG_CATEGORY_LIGHT)
+        mainClock.advanceTimeBy(1_000)
+        waitForIdle()
+        onNode(hasTestTag("editor.reset.exposure.foot") and
+            hasAnyAncestor(hasTestTag(TAG_SIMPLE_CARD))
+        ).assertExists()
+        headerHasNoReset()
+        onNodeWithTag(photoPinTag(EditorToolIds.PhotoCrop.value)).performClick()
+        mainClock.advanceTimeBy(1_000)
+        waitForIdle()
+        onNode(hasTestTag(TAG_RESET_CROP_FOOTER) and
+            hasAnyAncestor(hasTestTag(TAG_SIMPLE_CARD))
+        ).performScrollTo().assertIsDisplayed()
+        headerHasNoReset()
+        // Every other tool too: Markup's Clear markup sits in its panel.
+        onNodeWithTag(photoPinTag(EditorToolIds.PhotoMarkup.value)).performClick()
+        mainClock.advanceTimeBy(1_000)
+        waitForIdle()
+        onNode(hasText("Clear markup") and hasAnyAncestor(hasTestTag(TAG_SIMPLE_CARD)))
+            .performScrollTo().assertIsDisplayed()
+        headerHasNoReset()
+    }
+
+    @Test
+    fun largeRailHugsItsItemsFromTheTop() =
+        runDesktopComposeUiTest(width = 1280, height = 800) {
+        liveSession(widthDp = 1280f, heightDp = 800f)
+        openPhotoTool(TAG_CATEGORY_LIGHT)
+        mainClock.advanceTimeBy(1_000)
+        waitForIdle()
+        val rail = onNodeWithTag(TAG_SIMPLE_RAIL).getUnclippedBoundsInRoot()
+        val card = onNodeWithTag(TAG_SIMPLE_CARD).getUnclippedBoundsInRoot()
+        assertTrue(abs((rail.top - card.top).value) < 0.5f, "rail $rail, card $card")
+        assertTrue(
+            rail.bottom - rail.top < card.bottom - card.top - 48.dp,
+            "the rail ends under its last item: rail $rail, card $card"
+        )
+    }
+
+    @Test
+    fun overviewTapOnItsMiddleKeepsAMiddleZoomInPlace() =
+        runDesktopComposeUiTest(width = 1280, height = 800) {
+        liveSession(widthDp = 1280f, heightDp = 800f)
+        // The pinch zooms about the photo's middle, so the visible part is
+        // the photo's middle and the overview frames the middle of its map:
+        // a tap there must leave the view where it is.
+        pinchToZoomIn()
+        mainClock.advanceTimeBy(1_000)
+        waitForIdle()
+        val before = onNodeWithTag(TAG_IMAGE).getUnclippedBoundsInRoot()
+        onNode(hasContentDescription("Overview map: tap or drag to move the view"))
+            .performTouchInput { click(center) }
+        mainClock.advanceTimeBy(1_000)
+        waitForIdle()
+        val after = onNodeWithTag(TAG_IMAGE).getUnclippedBoundsInRoot()
+        assertTrue(
+            abs((after.left - before.left).value) < 2f &&
+                abs((after.top - before.top).value) < 2f,
+            "a tap on the overview's middle moved the view: $before -> $after"
+        )
     }
 
     // ── Layers workspace (P3b1) ─────────────────────────────────────────
@@ -1496,17 +1862,13 @@ class EditorWorkspaceUiTest {
         waitForIdle()
 
         // Layers wears the tool chrome: the document header (Save kept),
-        // the tool bar with Done, the canvas, the floating layer card and
-        // the dock. There is no Cancel.
+        // the canvas, the floating layer card and the dock. With nothing
+        // to reset it has no tool bar, and there is no Done or Cancel.
         onNodeWithTag(TAG_PHOTO_HEADER).assertIsDisplayed()
         onNodeWithTag(TAG_SAVE).assertIsDisplayed()
         onNodeWithTag(TAG_BACK).assertIsDisplayed()
-        val header = onNodeWithTag(TAG_PHOTO_HEADER).getUnclippedBoundsInRoot()
-        val bar = onNodeWithTag(TAG_TOOL_ACTIONS).getUnclippedBoundsInRoot()
-        assertTrue(bar.top >= header.bottom - 0.5.dp, "tool bar $bar is not under the header $header")
-        onNode(hasTestTag(TAG_TOOL_ACTIONS) and hasAnyDescendant(hasText("Layers")))
-            .assertIsDisplayed()
-        onNodeWithTag(TAG_TOOL_APPLY).assertIsDisplayed()
+        onNodeWithTag(TAG_TOOL_ACTIONS).assertDoesNotExist()
+        onNodeWithTag(TAG_TOOL_APPLY).assertDoesNotExist()
         onNodeWithTag(TAG_TOOL_CANCEL).assertDoesNotExist()
         onNodeWithTag(TAG_V3_INLINE_INSPECTOR).assertIsDisplayed()
         onNodeWithTag(TAG_PHOTO_TOOLBAR_REGION).assertIsDisplayed()
@@ -1596,7 +1958,7 @@ class EditorWorkspaceUiTest {
             .performScrollTo()
             .assertIsDisplayed()
         onNodeWithTag(TAG_TOOL_CANCEL).assertDoesNotExist()
-        onNodeWithTag(TAG_TOOL_APPLY).assertIsDisplayed()
+        onNodeWithTag(TAG_TOOL_APPLY).assertDoesNotExist()
     }
 
     // ── Desktop four-pane composition (P3b2b) ───────────────────────────
@@ -1775,8 +2137,8 @@ class EditorWorkspaceUiTest {
         // interaction).
         onNodeWithTag(TAG_BACK).assertIsDisplayed()
         onNodeWithTag(TAG_UNDO).assertIsDisplayed()
-        // The tool bar keeps Done; the header keeps Save.
-        onNodeWithTag(TAG_TOOL_APPLY).assertIsDisplayed()
+        // The tool bar has no Done; the header keeps Save.
+        onNodeWithTag(TAG_TOOL_APPLY).assertDoesNotExist()
         onNodeWithTag(TAG_SAVE).assertIsDisplayed()
         onNodeWithTag(TAG_EDITOR_PINS).assertIsDisplayed()
         onNodeWithTag(TAG_FOCUS_PARAM_LABEL).assertIsDisplayed()

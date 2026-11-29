@@ -466,12 +466,11 @@ class EditorContentUiTest {
                 }
             }
         }
-        // While a tool owns the draft the pill is gone; the context
-        // header's Back/filled-Check pair is the compact layout's
-        // cancel/commit and must stay reachable at 2× text.
+        // While a tool owns the draft there is no Done step: the header's
+        // Close keeps the tool's work and must stay reachable at 2× text.
         openPhotoTool(TAG_CATEGORY_LIGHT)
-        onNodeWithTag(TAG_BACK).assertIsDisplayed().assertHasClickAction()
-        onNodeWithTag(TAG_TOOL_APPLY).assertIsDisplayed().performClick()
+        onNodeWithTag(TAG_TOOL_APPLY).assertDoesNotExist()
+        onNodeWithTag(TAG_BACK).assertIsDisplayed().assertHasClickAction().performClick()
         assertEquals(listOf("beginTool:Light", "applyTool"), rec.events)
     }
 

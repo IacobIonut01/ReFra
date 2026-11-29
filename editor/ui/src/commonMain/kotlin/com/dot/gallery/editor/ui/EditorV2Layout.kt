@@ -15,6 +15,16 @@ internal object EditorV2Layout {
     val Header = 64.dp
     val PhoneWorkspaceCanvas = 624.dp
     val PhoneUtility = 48.dp
+    /**
+     * Where the row under the header starts, below the window's top inset:
+     * the 12 dp window inset, the 56 dp header and the tool bar's 4 dp
+     * padding. An open tool's Reset button sits here (the home's histogram
+     * pill floats at the same height). The All tools sheet over a tool rests
+     * level with the measured button, since the layout rounds each of those
+     * steps to whole pixels on its own; it uses this sum until the bar is
+     * placed.
+     */
+    val PhoneUtilityTop = 72.dp
     val PhoneToolbarRegion = 70.dp
     // Tool canvases retain a small inset; V4 uses generous field corners.
     val PhoneFieldMargin = 4.dp
@@ -38,6 +48,41 @@ internal object EditorV2Layout {
     val PhoneVideoTimeline = 408.dp
     val PhoneVideoToolbar = 64.dp
     val PhoneVideoTrackGutter = 76.dp
+}
+
+/**
+ * The tool card's frame: the shape system every phone surface derives from
+ * one radius. The tool card and the dock are [Card]-rounded; content keeps
+ * [Inset] from the card's edges and [Gap] from its neighbours. Chips, mode
+ * groups, rails and wells on a card are [Control] tall with [Inner] ends,
+ * so they read as pills; a fill or a menu row 4 dp inside one of them takes
+ * [Fill]. Joined parts (a pill and the menu it opens, the segments of a mode
+ * group) meet at a [Cut] with small [Joint] corners, like the media
+ * viewer's action groups.
+ */
+internal object EditorFrame {
+    /** The tool card and the dock. */
+    val Card = 28.dp
+    /** The card's frame: content keeps this distance from every edge. */
+    val Inset = 12.dp
+    /** Between neighbouring parts on a card. */
+    val Gap = 8.dp
+    /** The visible height of a chip, a mode group or a rail. */
+    val Control = 40.dp
+    /**
+     * Controls on a card are whole pills. Strictly concentric with the card
+     * would be Card - Inset = 16; at 20 the gap at a corner is about 1.5 dp
+     * wider than along the sides, which keeps the chips round.
+     */
+    val Inner = Control / 2
+    /** A fill or a menu row 4 dp inside an [Inner] surface. */
+    val Fill = Inner - 4.dp
+    /** The small corner where joined parts meet. */
+    val Joint = 4.dp
+    /** The gap between joined parts. */
+    val Cut = 2.dp
+    /** Between the open tool card's foot and the dock under it. */
+    val DockGap = 4.dp
 }
 
 /** Stable region tags for the Figma V3 phone composition. */

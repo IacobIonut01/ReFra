@@ -135,9 +135,9 @@ class EditorFocusModeUiTest {
         // Focus is not a separate surface on a phone: the document header
         // and the six-slot dock stay, and only the card shrinks.
         onNodeWithTag(TAG_BACK).assertIsDisplayed()
-        // The header still commits the open transaction; the card itself
-        // carries no Apply row.
-        onNodeWithTag(TAG_TOOL_APPLY).assertIsDisplayed()
+        // There is no Done step and the card carries no Apply row: Close
+        // and Back keep the open transaction.
+        onNodeWithTag(TAG_TOOL_APPLY).assertDoesNotExist()
         onNodeWithTag(TAG_EDITOR_PINS).assertIsDisplayed()
         onNodeWithTag(TAG_FOCUS_PARAM_LABEL).assertTextEquals("Contrast")
         onNodeWithTag(TAG_PARAM_EXPOSURE).assertDoesNotExist()
@@ -180,13 +180,18 @@ class EditorFocusModeUiTest {
     }
 
     @Test
-    fun applyingAFocusedToolLandsOnTheDocumentHome() = runComposeUiTest {
-        // Apply after a focused tool must return to the document home —
-        // not the retired full-screen focus chrome (filename/Fit/Done).
+    fun closingAFocusedToolLandsOnTheDocumentHome() = runComposeUiTest {
+        // Close in focus first returns to the full card (focus is a view of
+        // the same tool); a second Close keeps the tool's work and returns
+        // to the document home — never the retired full-screen focus chrome.
         val s = phoneLightTool()
         openLight(s)
         enterFocus()
-        onNodeWithTag(TAG_TOOL_APPLY).performClick()
+        onNodeWithTag(TAG_BACK).performClick()
+        waitForIdle()
+        onNodeWithTag(TAG_FOCUS_PARAM_LABEL).assertDoesNotExist()
+        assertTrue(s.state.value.toolEditing)
+        closeToolKeepingWork()
         waitUntil(timeoutMillis = 15_000) {
             !s.state.value.toolEditing && !s.state.value.isDrafting
         }

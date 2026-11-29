@@ -157,18 +157,14 @@ internal fun PublishLayerToolReset(
     onReset: () -> Unit
 ) {
     val toolMenu = LocalPhotoToolMenu.current
+    val resetClaim = rememberResetClaim(toolMenu)
     toolMenu?.apply {
         resetParameterLabel = label
+        resetSource = resetClaim
         resetParameterTag = tag
         resetParameterFooterTag = "$tag.foot"
         resetParameterEnabled = enabled
         onResetParameter = onReset
-    }
-    DisposableEffect(toolMenu) {
-        onDispose {
-            toolMenu?.resetParameterLabel = null
-            toolMenu?.onResetParameter = null
-        }
     }
 }
 

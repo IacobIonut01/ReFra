@@ -190,7 +190,7 @@ internal fun rememberEditorSheetState(
     }
 
 /** The sheet's maximum width — the same cap Material3's scaffold applies. */
-private val EditorSheetMaxWidth = 640.dp
+internal val EditorSheetMaxWidth = 640.dp
 
 /**
  * The drag distance past which a fling-less release settles to the next

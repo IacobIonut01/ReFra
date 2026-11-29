@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.runtime.snapshotFlow
 import com.dot.gallery.editor.core.model.PhotoMapping
 import com.dot.gallery.editor.ui.generated.resources.editor_crop_circle
 import com.dot.gallery.editor.ui.generated.resources.editor_crop_rounded_square
@@ -173,6 +174,8 @@ internal fun EditorCropWindow(
     actions: PhotoEditorActions,
     upright: PixelSize?,
     modifier: Modifier = Modifier,
+    /** The canvas's shared view, held on the whole photo while the crop is up. */
+    viewport: EditorViewportState? = null,
     onCommit: () -> Unit = {}
 ) {
     val ui = LocalPhotoToolUiState.current ?: remember { PhotoToolUiState() }
@@ -194,6 +197,22 @@ internal fun EditorCropWindow(
             ui.cropView.reset()
             ui.cropAdjusting = false
         }
+    }
+    // The crop zooms with its own camera. The canvas's shared zoom (from
+    // the home, another tool or the zoom menu) would stack under it and the
+    // frame would no longer match the photo, so while the crop is up the
+    // shared view stays on the whole photo. Held, not set once: a fresh
+    // canvas can still restore the old zoom after the first reset.
+    LaunchedEffect(viewport) {
+        val view = viewport ?: return@LaunchedEffect
+        snapshotFlow { Triple(view.zoom, view.panX, view.panY) }
+            .collect { (zoom, panX, panY) ->
+                if (abs(zoom - 1f) > 0.001f || abs(panX) > 0.5f || abs(panY) > 0.5f) {
+                    view.zoom = 1f
+                    view.panX = 0f
+                    view.panY = 0f
+                }
+            }
     }
 
     val geometry = state.document?.geometry ?: PhotoGeometry()

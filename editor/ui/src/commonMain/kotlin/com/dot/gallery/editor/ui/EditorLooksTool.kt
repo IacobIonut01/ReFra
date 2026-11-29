@@ -1,16 +1,12 @@
 package com.dot.gallery.editor.ui
 
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -36,11 +32,11 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -51,9 +47,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -102,10 +96,8 @@ import com.dot.gallery.editor.ui.generated.resources.editor_look_preset_options
 import com.dot.gallery.editor.ui.generated.resources.editor_look_preset_rename
 import com.dot.gallery.editor.ui.generated.resources.editor_look_preset_rename_title
 import com.dot.gallery.editor.ui.generated.resources.editor_look_preset_save_title
-import com.dot.gallery.editor.ui.generated.resources.editor_look_preset_summary
 import com.dot.gallery.editor.ui.generated.resources.editor_look_preset_update
 import com.dot.gallery.editor.ui.generated.resources.editor_look_preset_update_confirm
-import com.dot.gallery.editor.ui.generated.resources.editor_look_preset_update_summary
 import com.dot.gallery.editor.ui.generated.resources.editor_look_preset_update_title
 import com.dot.gallery.editor.ui.generated.resources.editor_look_rose
 import com.dot.gallery.editor.ui.generated.resources.editor_look_sepia
@@ -403,7 +395,7 @@ internal fun LooksToolContent(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(bottom = 16.dp)
+            .padding(bottom = EditorFrame.Inset)
     ) {
         // 1. The intensity: a bare scrubber whose track paints its own
         // 0 % / 100 % endpoints, above the filters (no title).
@@ -416,9 +408,12 @@ internal fun LooksToolContent(
             identity = state.info?.reference to "lookStrength",
             showMetaRow = false,
             limitLabels = true,
-            compact = true,
-            // The same 16 dp below the rail as at its sides.
-            modifier = Modifier.padding(top = 4.dp, bottom = 16.dp)
+            // The rail: the strength is a fill, trivially dragged back to
+            // 100 %, so its value carries no reset.
+            rail = true,
+            valueReset = false,
+            // The card's frame above and beside the rail, a gap to the tiles.
+            modifier = Modifier.padding(top = EditorFrame.Inset, bottom = EditorFrame.Gap)
         )
         // 2. The filter strip — small borderless tiles.
         Row(
@@ -428,9 +423,9 @@ internal fun LooksToolContent(
                 // Pinned to the viewport, not the content, so the tiles
                 // fade at the edges while a cut tile is softened; the
                 // width is the strip's inset so a resting tile is not.
-                .softHorizontalEdges(looksCardColor(), width = 16.dp)
+                .softHorizontalEdges(width = EditorFrame.Inset)
                 .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp),
+                .padding(horizontal = EditorFrame.Inset),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.Top
         ) {
@@ -538,19 +533,19 @@ internal fun LooksToolContent(
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier
-                    .padding(start = 16.dp, end = 16.dp, top = 6.dp)
+                    .padding(start = EditorFrame.Inset, end = EditorFrame.Inset, top = 6.dp)
                     .testTag(TAG_LOOK_PRESET_EMPTY_HINT)
             )
         }
-        // 4. The catalogue chips along the card's bottom edge.
+        // 4. The catalogue chips along the card's bottom edge (the row
+        // fades its own ends over its inset).
         EditorChipRow(
-            modifier = Modifier
-                .heightIn(min = 40.dp)
-                // Pinned to the viewport, not the content, so the chips
-                // fade at the edges while a cut chip is softened; the
-                // width is the strip's inset so a resting chip is not.
-                .softHorizontalEdges(looksCardColor(), width = 16.dp),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp)
+            modifier = Modifier.heightIn(min = 40.dp),
+            contentPadding = PaddingValues(
+                start = EditorFrame.Inset,
+                end = EditorFrame.Inset,
+                top = EditorFrame.Gap
+            )
         ) {
             LooksCategory.entries.forEach { entry ->
                 EditorChip(
@@ -671,15 +666,6 @@ private data class PresetDialog(
     val nextNumber: Int
 )
 
-/** The Looks card's base: near-black in dark mode, the light-mode 0xFF141416 otherwise. */
-@Composable
-private fun looksCardColor(): Color =
-    if (MaterialTheme.colorScheme.surface.luminance() < .5f) {
-        Color(0xFF0B0B0B)
-    } else {
-        Color(0xFF141416)
-    }
-
 @Composable
 private fun LookTile(
     key: String,
@@ -689,10 +675,14 @@ private fun LookTile(
     enabled: Boolean,
     onClick: () -> Unit
 ) {
+    // The whole tile takes the tap; the press shows on the picture only.
+    val press = remember { MutableInteractionSource() }
     Column(
         modifier = Modifier
             .width(LookTileWidth)
             .clickable(
+                interactionSource = press,
+                indication = null,
                 enabled = enabled,
                 role = Role.Tab,
                 onClickLabel = label,
@@ -705,6 +695,7 @@ private fun LookTile(
         TileThumbnail(
             thumbnail = thumbnail,
             selected = selected,
+            press = press,
             thumbTag = "editor.look.thumb.$key",
             checkTag = "editor.look.check.$key"
         )
@@ -740,10 +731,13 @@ private fun UserPresetTile(
 ) {
     var menuOpen by remember { mutableStateOf(false) }
     val optionsLabel = stringResource(Res.string.editor_look_preset_options, preset.name)
+    val press = remember { MutableInteractionSource() }
     Column(
         modifier = Modifier
             .width(LookTileWidth)
             .clickable(
+                interactionSource = press,
+                indication = null,
                 enabled = enabled,
                 role = Role.Tab,
                 onClickLabel = preset.name,
@@ -757,13 +751,15 @@ private fun UserPresetTile(
             TileThumbnail(
                 thumbnail = thumbnail,
                 selected = selected,
+                press = press,
                 thumbTag = "editor.look.preset.thumb.${preset.id}",
                 checkTag = "editor.look.preset.check.${preset.id}"
             )
             Box(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .padding(3.dp)
+                    // Centred on the tile corner's own centre, like the check.
+                    .padding(top = EditorFrame.Inner - 11.dp, end = EditorFrame.Inner - 11.dp)
                     .size(22.dp)
                     .clip(CircleShape)
                     .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.45f))
@@ -836,10 +832,13 @@ private fun UserPresetTile(
 @Composable
 private fun NewPresetTile(enabled: Boolean, onClick: () -> Unit) {
     val label = stringResource(Res.string.editor_look_new_preset)
+    val press = remember { MutableInteractionSource() }
     Column(
         modifier = Modifier
             .width(LookTileWidth)
             .clickable(
+                interactionSource = press,
+                indication = null,
                 enabled = enabled,
                 role = Role.Button,
                 onClickLabel = label,
@@ -852,7 +851,8 @@ private fun NewPresetTile(enabled: Boolean, onClick: () -> Unit) {
             modifier = Modifier
                 .fillMaxWidth()
                 .height(LookThumbHeight)
-                .clip(RoundedCornerShape(8.dp))
+                .clip(RoundedCornerShape(EditorFrame.Inner))
+                .indication(press, ripple())
                 .border(
                     1.dp,
                     if (enabled) {
@@ -861,7 +861,7 @@ private fun NewPresetTile(enabled: Boolean, onClick: () -> Unit) {
                         MaterialTheme.colorScheme.outlineVariant
                             .copy(alpha = 0.4f)
                     },
-                    RoundedCornerShape(8.dp)
+                    RoundedCornerShape(EditorFrame.Inner)
                 ),
             contentAlignment = Alignment.Center
         ) {
@@ -898,21 +898,21 @@ private fun TileThumbnail(
     thumbnail: ImageBitmap?,
     selected: Boolean,
     thumbTag: String,
-    checkTag: String
+    checkTag: String,
+    /** The tile's tap: its press shows in the picture's shape. */
+    press: MutableInteractionSource? = null
 ) {
-    // The selected tile rounds up: a visibly softer card while it is
-    // the active look, back to crisp when it is not.
-    val corner by animateDpAsState(
-        targetValue = if (selected) 14.dp else 8.dp,
-        animationSpec = tween(160),
-        label = "lookTileCorner"
-    )
+    // One corner for every tile (the card's control corner): the border,
+    // the label colour and the check mark the pick, so the check sits
+    // concentric in the corner.
+    val corner = EditorFrame.Inner
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .height(LookThumbHeight)
             .clip(RoundedCornerShape(corner))
             .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+            .then(if (press != null) Modifier.indication(press, ripple()) else Modifier)
             .then(
                 if (selected) {
                     Modifier.border(
@@ -940,7 +940,9 @@ private fun TileThumbnail(
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
-                    .padding(3.dp)
+                    // Centred on the corner's own centre point, so the badge
+                    // follows the tile's curve instead of being cut by it.
+                    .padding(end = corner - 9.dp, bottom = corner - 9.dp)
                     .size(18.dp)
                     .clip(CircleShape)
                     .background(MaterialTheme.colorScheme.primary)
@@ -1007,7 +1009,10 @@ private fun PresetSheet(
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
             Surface(
                 shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-                color = looksCardColor(),
+                // The glass's own tint, opaque: a dialog window cannot blur
+                // the editor behind it. (The light theme used the dark card
+                // tone here, under dark text.)
+                color = editorGlassColors().panelGlass.copy(alpha = 1f),
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag(TAG_LOOK_PRESET_SHEET)
