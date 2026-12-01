@@ -22,7 +22,6 @@ import com.dot.gallery.data.entity.CloudMediaEntity
 import com.dot.gallery.data.entity.DetectedFaceEntity
 import com.dot.gallery.core.ml.FaceHelper
 import com.dot.gallery.core.ml.FaceModel
-import com.dot.gallery.core.ml.ModelGroup
 import com.dot.gallery.core.workers.enqueueMetadataLocationRepair
 import com.dot.gallery.data.InternalDatabase
 import com.dot.gallery.data.entity.MediaFeature
@@ -1078,8 +1077,8 @@ class CategoryClassificationPhaseProcessor @Inject constructor(
 }
 
 /**
- * Revision of the face index phase. The tier suffix is empty for [FaceModel.STANDARD], so rows
- * written before tiers existed stay current; any other tier re-detects every photo.
+ * Revision of the face index phase: the tier's model checksums plus its tag, so switching tiers
+ * or models re-detects every photo.
  */
 internal fun faceIndexRevision(model: FaceModel, detectorRevision: String, embedderRevision: String): String =
     "face-v3:$detectorRevision:$embedderRevision${model.revisionSuffix}"
@@ -1146,18 +1145,22 @@ class FaceIndexPhaseProcessor @Inject constructor(
 ) : MediaPhaseProcessor(repository, database) {
     override val phase = SmartScanPhase.FACE_INDEX
     override val revision: String
-        get() = faceIndexRevision(
-            modelManager.activeFaceModel,
-            modelManager.processorRevision(ModelGroup.FACE_DETECT),
-            modelManager.processorRevision(ModelGroup.FACE_RECOGNITION),
-        )
+        get() = revisionFor(modelManager.activeFaceModel)
+
+    private fun revisionFor(model: FaceModel) = faceIndexRevision(
+        model,
+        modelManager.processorRevision(model.detectorGroup),
+        modelManager.processorRevision(model.embedderGroup),
+    )
 
     override suspend fun process(context: SmartScanPhaseContext): SmartScanPhaseResult {
         if (!BuildConfig.ENABLE_INDEXING) return SmartScanPhaseResult.Blocked("indexing_disabled")
-        if (!modelManager.isReady(modelManager.activeFaceModel)) {
+        val model = modelManager.activeFaceModel
+        if (!modelManager.isReady(model)) {
             return SmartScanPhaseResult.Blocked("face_model_unavailable")
         }
-        val embeddingDimension = modelManager.activeFaceModel.embeddingDimension
+        val revision = revisionFor(model)
+        val embeddingDimension = model.embeddingDimension
         val scanDao = database.getSmartScanDao()
         faceDao.deleteOrphans()
         faceDao.deleteOrphanExclusions()
@@ -1238,7 +1241,7 @@ class FaceIndexPhaseProcessor @Inject constructor(
         var skipped = 0
         var failed = 0
         progress(context, candidates.size, 0, 0, 0, 0)
-        val helper = FaceHelper(modelManager)
+        val helper = FaceHelper(modelManager, model)
         try {
             candidates.forEachIndexed { index, item ->
                 currentCoroutineContext().ensureActive()
@@ -1258,14 +1261,14 @@ class FaceIndexPhaseProcessor @Inject constructor(
                     return@forEachIndexed
                 }
                 val result = runCatching {
-                    val bitmap = thumbnailLoader.load(item, 640) ?: error("decode_failed")
+                    val bitmap = thumbnailLoader.load(item, model.detectionSize) ?: error("decode_failed")
                     try {
                         val faces = helper.detect(bitmap)
                         val detected = if (faces.isEmpty()) {
                             listOf(DetectedFaceEntity(mediaId = item.id, timestamp = item.timestamp, resultRevision = revision))
                         } else {
-                            faces.map { face ->
-                                val embedding = requireNotNull(helper.embed(bitmap, face.rectF))
+                            faces.zip(helper.embed(bitmap, faces)) { face, faceEmbedding ->
+                                val embedding = requireNotNull(faceEmbedding)
                                 check(isValidEmbeddingVector(embedding, embeddingDimension))
                                 DetectedFaceEntity(
                                     mediaId = item.id,

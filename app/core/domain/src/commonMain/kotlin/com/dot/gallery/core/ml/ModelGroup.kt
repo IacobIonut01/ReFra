@@ -5,7 +5,12 @@
 
 package com.dot.gallery.core.ml
 
-enum class ModelGroup(val subDir: String, val files: List<String>) {
+enum class ModelGroup(
+    val subDir: String,
+    val files: List<String>,
+    /** Whether WithML builds ship this group in the APK assets; other groups are download-only. */
+    val bundled: Boolean = true,
+) {
     /**
      * CLIP ViT-B/32 (INT8): separate text (`textual_quant`) + image (`visual_quant`)
      * encoders producing 512-d embeddings, with the BPE vocab/merges tokenizer files.
@@ -38,16 +43,26 @@ enum class ModelGroup(val subDir: String, val files: List<String>) {
         files = listOf("mobile_sam_image_encoder.onnx", "sam_mask_decoder_single.onnx")
     ),
 
-    /** UltraFace RFB-320 lightweight face detector — powers auto face-blur in the editor. */
+    /**
+     * YuNet face detector (OpenCV Zoo, int8, 5 landmarks), with symbolic input dims so it runs at
+     * every tier's detection size. Shared by all face tiers and the editor's auto face-blur.
+     */
     FACE_DETECT(
         subDir = "face_detect",
-        files = listOf("version-RFB-320.onnx")
+        files = listOf("face_detection_yunet_2023mar_int8_dynamic.onnx")
     ),
 
-    /** ArcFace/MobileFaceNet face-embedding model — powers on-device Person grouping. */
+    /** SFace int8 face-embedding model (128-d) — the Balanced tier's Person grouping. */
     FACE_RECOGNITION(
         subDir = "face_recog",
-        files = listOf("arcface.onnx")
+        files = listOf("face_recognition_sface_2021dec_int8.onnx")
+    ),
+
+    /** Full-precision SFace face-embedding model (128-d) — the Accurate tier, download-only. */
+    FACE_RECOGNITION_ACCURATE(
+        subDir = "face_recog_accurate",
+        files = listOf("face_recognition_sface_2021dec.onnx"),
+        bundled = false
     );
 
     companion object {

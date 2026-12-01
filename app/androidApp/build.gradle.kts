@@ -154,7 +154,7 @@ tasks.configureEach {
         name.contains("Lint", ignoreCase = true)
     if (mergesAssets || readsMlAssets) {
         dependsOn(copySegmentModelsTask)
-        // Reassemble any split large models (e.g. arcface.onnx) into the ml-models
+        // Reassemble any split large models (e.g. model_q4.onnx_data) into the ml-models
         // asset dir before the APK asset merge reads it.
         dependsOn(":app:ml-models-pack:assembleModels")
     }

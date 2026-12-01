@@ -103,19 +103,20 @@ class SmartScanPlanTest {
     }
 
     @Test
-    fun standardFaceTierKeepsTheRevisionsWrittenBeforeTiers() {
-        assertEquals("face-v3:d:e", faceIndexRevision(FaceModel.STANDARD, "d", "e"))
-        assertEquals("cluster-v2:d:e", faceClusterRevision(FaceModel.STANDARD, "d", "e"))
-        assertEquals("face-v3:d:e:fast-v1", faceIndexRevision(FaceModel.FAST, "d", "e"))
+    fun everyFaceTierScopesItsRevisions() {
+        assertEquals("face-v3:d:e:balanced-v1", faceIndexRevision(FaceModel.BALANCED, "d", "e"))
+        assertEquals("cluster-v2:d:e:balanced-v1", faceClusterRevision(FaceModel.BALANCED, "d", "e"))
+        assertEquals("face-v3:d:e:accurate-v1", faceIndexRevision(FaceModel.ACCURATE, "d", "e"))
         assertEquals("cluster-v2:d:e:accurate-v1", faceClusterRevision(FaceModel.ACCURATE, "d", "e"))
     }
 
     @Test
-    fun unpublishedFaceTiersResolveToTheDefault() {
-        assertEquals(FaceModel.STANDARD, FaceModel.resolve(null))
-        assertEquals(FaceModel.STANDARD, FaceModel.resolve("FAST"))
-        assertEquals(FaceModel.STANDARD, FaceModel.resolve("unknown"))
-        assertEquals(FaceModel.STANDARD, FaceModel.resolve("STANDARD"))
+    fun retiredAndUnknownFaceTiersResolveToBalanced() {
+        assertEquals(FaceModel.BALANCED, FaceModel.resolve(null))
+        assertEquals(FaceModel.BALANCED, FaceModel.resolve("STANDARD"))
+        assertEquals(FaceModel.BALANCED, FaceModel.resolve("FAST"))
+        assertEquals(FaceModel.BALANCED, FaceModel.resolve("unknown"))
+        assertEquals(FaceModel.ACCURATE, FaceModel.resolve("ACCURATE"))
     }
 
     @Test
@@ -632,10 +633,10 @@ class SmartScanPlanTest {
 
     @Test
     fun validExistingFaceResultsCanBeAdopted() {
-        val faceEmbedding = FloatArray(512) { 1f / sqrt(512f) }
-        val faceBytes = ByteBuffer.allocate(faceEmbedding.size * Float.SIZE_BYTES).apply {
-            faceEmbedding.forEach(::putFloat)
+        fun embeddingBytes(dimension: Int) = ByteBuffer.allocate(dimension * Float.SIZE_BYTES).apply {
+            repeat(dimension) { putFloat(1f / sqrt(dimension.toFloat())) }
         }.array()
+        val faceBytes = embeddingBytes(FaceModel.DEFAULT.embeddingDimension)
         val face = DetectedFaceEntity(
             mediaId = 7L,
             embedding = faceBytes,
@@ -652,6 +653,10 @@ class SmartScanPlanTest {
         assertEquals(false, canAdoptExistingFaceResults(listOf(ambiguousNoFaceMarker), 100L, "face-v2"))
         assertEquals(false, canAdoptExistingFaceResults(listOf(face), 101L, "face-v2"))
         assertEquals(false, canAdoptExistingFaceResults(emptyList(), 100L, "face-v2"))
+        assertEquals(
+            false,
+            canAdoptExistingFaceResults(listOf(face.copy(embedding = embeddingBytes(512))), 100L, "face-v2")
+        )
         assertEquals(
             false,
             canAdoptExistingFaceResults(

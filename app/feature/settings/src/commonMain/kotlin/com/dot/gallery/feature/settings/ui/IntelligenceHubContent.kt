@@ -324,7 +324,7 @@ internal fun featureStatusLine(feature: IntelligenceFeature, state: AiModelsMana
         FeatureStatus.DOWNLOADING ->
             stringResource(Res.string.feature_status_downloading, (summary.progress * 100).toInt())
         FeatureStatus.PREPARING -> stringResource(Res.string.feature_status_preparing)
-        FeatureStatus.NOT_INSTALLED -> if (state.isBundled) {
+        FeatureStatus.NOT_INSTALLED -> if (state.isBundled(summary.missingGroups)) {
             stringResource(Res.string.feature_status_bundled)
         } else {
             stringResource(Res.string.feature_status_not_installed, formatBytes(summary.missingBytes))

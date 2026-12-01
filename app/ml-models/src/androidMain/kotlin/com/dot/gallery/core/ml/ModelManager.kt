@@ -65,6 +65,17 @@ fun installBundledModel(
 }
 
 /**
+ * Deletes the regular files in [dir] that are not in [keep], leaving in-flight `.tmp` downloads
+ * alone. Model groups whose file set changed (e.g. a retired model) would otherwise keep the old
+ * files on disk forever. Returns the deleted file names.
+ */
+fun pruneStaleModelFiles(dir: File, keep: Collection<String>): List<String> =
+    dir.listFiles().orEmpty()
+        .filter { it.isFile && it.name !in keep && !it.name.endsWith(".tmp") }
+        .filter { it.delete() }
+        .map { it.name }
+
+/**
  * Whether this APK packages the complete model set as assets. The WithML flavour adds the model
  * pack to its asset dirs, so this reads the installed APK rather than trusting the
  * `ML_MODELS_BUNDLED` build flag; a partial pack reports false and keeps the download path open.
@@ -146,6 +157,10 @@ class ModelManager @Inject constructor(
      */
     val canInstallModels: Boolean
         get() = hasInternetPermission || AppIdentity.mlModelsBundled
+
+    /** Whether [group] can be installed: downloaded, or restored from this APK's bundled assets. */
+    fun canInstall(group: ModelGroup): Boolean =
+        hasInternetPermission || (AppIdentity.mlModelsBundled && group.bundled)
 
     val modelsDir: File get() = File(context.filesDir, MODELS_DIR)
 
@@ -236,7 +251,7 @@ class ModelManager @Inject constructor(
                 FaceModel.DEFAULT
             }
             if (AppIdentity.mlModelsBundled) {
-                ModelGroup.entries.forEach { group ->
+                ModelGroup.entries.filter { it.bundled }.forEach { group ->
                     if (group !in removedGroups && !checkModelsPresent(group)) {
                         flows(group).status.value = ModelStatus.COPYING
                     }
@@ -264,12 +279,16 @@ class ModelManager @Inject constructor(
             printInfo("ModelManager: ${group.name} models were removed by the user, staying uninstalled")
             return
         }
+        val pruned = pruneStaleModelFiles(File(modelsDir, group.subDir), group.files)
+        if (pruned.isNotEmpty()) {
+            printInfo("ModelManager: ${group.name} removed files no longer used: ${pruned.joinToString()}")
+        }
         if (checkModelsPresent(group)) {
             flows(group).status.value = ModelStatus.READY
             printInfo("ModelManager: ${group.name} models already present in filesDir")
             return
         }
-        if (AppIdentity.mlModelsBundled) {
+        if (AppIdentity.mlModelsBundled && group.bundled) {
             copyBundledModels(group)
             if (checkModelsPresent(group)) {
                 flows(group).status.value = ModelStatus.READY
@@ -279,7 +298,7 @@ class ModelManager @Inject constructor(
             }
         } else {
             flows(group).status.value = ModelStatus.NOT_INSTALLED
-            printInfo("ModelManager: ${group.name} models not installed (noML build)")
+            printInfo("ModelManager: ${group.name} models not installed (${if (group.bundled) "noML build" else "download-only"})")
         }
     }
 
@@ -331,8 +350,8 @@ class ModelManager @Inject constructor(
         return group.files.sumOf { getDestinationFile(it).length() }
     }
 
-    /** Cache of computed per-file SHA-256 infos, so the (potentially expensive, e.g. ~130 MB
-     * ArcFace) hashing runs only once per install rather than on every recomposition. */
+    /** Cache of computed per-file SHA-256 infos, so the (potentially expensive, e.g. ~170 MB
+     * EmbeddingGemma weights) hashing runs only once per install rather than on every recomposition. */
     private val fileInfoCache = ConcurrentHashMap<ModelGroup, List<ModelFileInfo>>()
     private val modelValidationCache = ConcurrentHashMap<ModelGroup, Pair<String, Boolean>>()
 
@@ -397,7 +416,7 @@ class ModelManager @Inject constructor(
      * No network access is needed.
      */
     suspend fun installBundledModels(group: ModelGroup) {
-        if (!AppIdentity.mlModelsBundled) return
+        if (!AppIdentity.mlModelsBundled || !group.bundled) return
         mutex.withLock {
             withContext(Dispatchers.IO) {
                 Settings.SmartFeatures.setModelGroupRemoved(context, group, false)
@@ -505,8 +524,8 @@ class ModelManager @Inject constructor(
     companion object {
         const val MODELS_DIR = "models"
 
-        /** Flattened list of every model file across all groups. */
-        val REQUIRED_FILES: List<String> get() = ModelGroup.entries.flatMap { it.files }
+        /** Flattened list of every model file across the groups WithML builds bundle. */
+        val REQUIRED_FILES: List<String> get() = ModelGroup.entries.filter { it.bundled }.flatMap { it.files }
 
         const val BASE_DOWNLOAD_URL =
             "https://raw.githubusercontent.com/IacobIonut01/ReFra/refs/heads/main/ml-models/src/main/assets/"
@@ -526,8 +545,11 @@ class ModelManager @Inject constructor(
             "tokenizer_config.json" to "17bd5d6e9364ca49a534e1502076593317c298d4a663623091ed45388f004874",
             "mobile_sam_image_encoder.onnx" to "580f5fb648ea1062c0aabc26217aed56921985f03f0cbbd852bba81d760cc749",
             "sam_mask_decoder_single.onnx" to "93915fc7c993ab9d59ab8c9ccd3bce37f7509c81ab4150a74abd4d2abbd8570d",
-            "version-RFB-320.onnx" to "34cd7e60aeff28744c657de7a3dc64e872d506741de66987f3426f2b79f88017",
-            "arcface.onnx" to "ffe014a45c9488506719d37fd578ece6661bb385535b36e8039975fa5d4683db"
+            // YuNet int8 (OpenCV Zoo) with symbolic input dims — hosted in-repo under ml-models-pack
+            "face_detection_yunet_2023mar_int8_dynamic.onnx" to "311c12ed8500c89b3950f68864cf0415b0a62ec1ec9e649c8a2b0347f359ac5e",
+            // SFace (OpenCV Zoo) — byte-identical to opencv/face_recognition_sface
+            "face_recognition_sface_2021dec_int8.onnx" to "2b0e941e6f16cc048c20aee0c8e31f569118f65d702914540f7bfdc14048d78a",
+            "face_recognition_sface_2021dec.onnx" to "0ba9fbfa01b5270c96627c4ef784da859931e02f04419c829e83484087c34e79"
         )
     }
 }

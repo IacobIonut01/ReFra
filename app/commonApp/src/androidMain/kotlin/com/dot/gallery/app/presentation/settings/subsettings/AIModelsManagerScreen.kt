@@ -101,6 +101,7 @@ internal fun rememberAiModelsManagerState(viewModel: SmartFeaturesViewModel): Ai
     return AiModelsManagerState(
         isBundled = BuildConfig.ML_MODELS_BUNDLED,
         canInstallModels = viewModel.canInstallModels,
+        canDownloadModels = viewModel.canDownloadModels,
         activeSearchModel = activeSearchModel,
         activeFaceModel = activeFaceModel,
         groups = groups,

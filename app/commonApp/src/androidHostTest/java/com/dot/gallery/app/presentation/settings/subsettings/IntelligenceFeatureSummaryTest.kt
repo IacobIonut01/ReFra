@@ -10,6 +10,7 @@ import com.dot.gallery.core.ml.ModelGroup
 import com.dot.gallery.core.ml.ModelStatus
 import com.dot.gallery.core.ml.SearchModel
 import com.dot.gallery.feature.settings.ui.AiModelGroupUi
+import com.dot.gallery.feature.settings.ui.AiModelsManagerState
 import com.dot.gallery.feature.settings.ui.FeatureStatus
 import com.dot.gallery.feature.settings.ui.IntelligenceFeature
 import com.dot.gallery.feature.settings.ui.approxBytesOf
@@ -18,7 +19,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class IntelligenceFeatureSummaryTest {
-    private val faceGroups = IntelligenceFeature.FACE_GROUPING.groups(SearchModel.CLIP, FaceModel.STANDARD)
+    private val faceGroups = IntelligenceFeature.FACE_GROUPING.groups(SearchModel.CLIP, FaceModel.BALANCED)
 
     @Test
     fun faceGroupingIsReadyOnlyWhenBothModelsAre() {
@@ -51,16 +52,34 @@ class IntelligenceFeatureSummaryTest {
     }
 
     @Test
-    fun unpublishedFaceTiersHaveNoGroupsAndAreUnavailable() {
-        val groups = IntelligenceFeature.FACE_GROUPING.groups(SearchModel.CLIP, FaceModel.ACCURATE)
-        assertEquals(FeatureStatus.UNAVAILABLE, summarizeFeature(groups, emptyList(), true).status)
+    fun offlineBundledBuildsCanInstallOnlyTheBundledFaceTier() {
+        val offline = AiModelsManagerState(isBundled = true, canDownloadModels = false)
+        val accurate = FaceModel.ACCURATE.groups
+        assertEquals(true, offline.canInstall(FaceModel.BALANCED.groups))
+        assertEquals(false, offline.canInstall(accurate))
+        assertEquals(
+            FeatureStatus.UNAVAILABLE,
+            summarizeFeature(accurate, offline.groups, offline.canInstall(accurate)).status
+        )
+        assertEquals(
+            FeatureStatus.NOT_INSTALLED,
+            offline.copy(activeFaceModel = FaceModel.BALANCED).summaryOf(IntelligenceFeature.FACE_GROUPING).status
+        )
+    }
+
+    @Test
+    fun onlineBundledBuildsDownloadTheAccurateEmbedder() {
+        val online = AiModelsManagerState(isBundled = true, canDownloadModels = true)
+        assertEquals(true, online.canInstall(FaceModel.ACCURATE.groups))
+        assertEquals(false, online.isBundled(FaceModel.ACCURATE.groups))
+        assertEquals(true, online.isBundled(FaceModel.BALANCED.groups))
     }
 
     @Test
     fun smartSearchFollowsTheActiveEngine() {
         assertEquals(
             listOf(ModelGroup.SEARCH_EG2),
-            IntelligenceFeature.SMART_SEARCH.groups(SearchModel.EMBEDDING_GEMMA_2, FaceModel.STANDARD)
+            IntelligenceFeature.SMART_SEARCH.groups(SearchModel.EMBEDDING_GEMMA_2, FaceModel.BALANCED)
         )
     }
 }

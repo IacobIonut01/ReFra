@@ -38,7 +38,6 @@ import androidx.compose.material.icons.outlined.HighQuality
 import androidx.compose.material.icons.outlined.ImageSearch
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.PersonSearch
-import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material.icons.outlined.Wifi
 import androidx.compose.material3.Button
@@ -102,11 +101,9 @@ import com.dot.gallery.feature.settings.generated.resources.cta_search
 import com.dot.gallery.feature.settings.generated.resources.face_tier_accurate_desc
 import com.dot.gallery.feature.settings.generated.resources.face_tier_accurate_title
 import com.dot.gallery.feature.settings.generated.resources.face_tier_download
-import com.dot.gallery.feature.settings.generated.resources.face_tier_fast_desc
-import com.dot.gallery.feature.settings.generated.resources.face_tier_fast_title
 import com.dot.gallery.feature.settings.generated.resources.face_tier_selected_download
-import com.dot.gallery.feature.settings.generated.resources.face_tier_standard_desc
-import com.dot.gallery.feature.settings.generated.resources.face_tier_standard_title
+import com.dot.gallery.feature.settings.generated.resources.face_tier_balanced_desc
+import com.dot.gallery.feature.settings.generated.resources.face_tier_balanced_title
 import com.dot.gallery.feature.settings.generated.resources.feature_cutout_body
 import com.dot.gallery.feature.settings.generated.resources.feature_cutout_headline
 import com.dot.gallery.feature.settings.generated.resources.feature_faces_body
@@ -115,6 +112,8 @@ import com.dot.gallery.feature.settings.generated.resources.feature_search_body
 import com.dot.gallery.feature.settings.generated.resources.feature_search_headline
 import com.dot.gallery.feature.settings.generated.resources.feature_status_coming_soon
 import com.dot.gallery.feature.settings.generated.resources.feature_status_downloading
+import com.dot.gallery.feature.settings.generated.resources.feature_status_ready
+import com.dot.gallery.feature.settings.generated.resources.feature_status_unavailable
 import com.dot.gallery.feature.settings.generated.resources.option_charging_summary
 import com.dot.gallery.feature.settings.generated.resources.option_charging_title
 import com.dot.gallery.feature.settings.generated.resources.option_hidden_summary
@@ -225,8 +224,8 @@ fun IntelligenceFeatureContent(
                                 labels = modelLabels(model.group),
                                 isActive = model == state.activeSearchModel,
                                 isEngine = true,
-                                isBundled = state.isBundled,
-                                canInstallModels = state.canInstallModels,
+                                isBundled = state.isBundled(listOf(model.group)),
+                                canInstallModels = state.canInstall(listOf(model.group)),
                                 position = positionOf(index, rows),
                                 actions = actions,
                                 onOpenDetails = { openDetails(model.group) },
@@ -275,7 +274,7 @@ fun IntelligenceFeatureContent(
                         )
                     )
                 }
-                val showNote = summary.status == FeatureStatus.NOT_INSTALLED && !state.isBundled
+                val showNote = summary.status == FeatureStatus.NOT_INSTALLED && !state.isBundled(summary.missingGroups)
                 val rows = groups.size + if (showNote) 1 else 0
                 groups.forEachIndexed { index, group ->
                     item(key = "component_${group.name}") {
@@ -284,8 +283,8 @@ fun IntelligenceFeatureContent(
                             labels = modelLabels(group),
                             isActive = false,
                             isEngine = false,
-                            isBundled = state.isBundled,
-                            canInstallModels = state.canInstallModels,
+                            isBundled = state.isBundled(listOf(group)),
+                            canInstallModels = state.canInstall(listOf(group)),
                             position = positionOf(index, rows),
                             actions = actions,
                             onOpenDetails = { openDetails(group) },
@@ -347,8 +346,8 @@ fun IntelligenceFeatureContent(
             ui = uiOf(group),
             labels = modelLabels(group),
             isActive = searchModelOf(group) == state.activeSearchModel,
-            isBundled = state.isBundled,
-            canInstallModels = state.canInstallModels,
+            isBundled = state.isBundled(listOf(group)),
+            canInstallModels = state.canInstall(listOf(group)),
             actions = actions,
             onUseForSearch = { model ->
                 actions.onSelectSearchModel(model)
@@ -378,7 +377,7 @@ fun IntelligenceFeatureContent(
                 when {
                     pendingDelete.any { searchModelOf(it) == state.activeSearchModel } ->
                         Res.string.ai_models_delete_confirm_active
-                    state.isBundled -> Res.string.ai_models_delete_confirm_bundled
+                    state.isBundled(pendingDelete) -> Res.string.ai_models_delete_confirm_bundled
                     else -> Res.string.ai_models_delete_confirm
                 }
             ),
@@ -524,11 +523,8 @@ internal fun HubFeatureIntro(headline: String, body: String) {
 private class FaceTierLabels(val icon: ImageVector, val title: StringResource, val description: StringResource)
 
 private fun FaceModel.labels(): FaceTierLabels = when (this) {
-    FaceModel.STANDARD -> FaceTierLabels(
-        Icons.Outlined.Balance, Res.string.face_tier_standard_title, Res.string.face_tier_standard_desc
-    )
-    FaceModel.FAST -> FaceTierLabels(
-        Icons.Outlined.Speed, Res.string.face_tier_fast_title, Res.string.face_tier_fast_desc
+    FaceModel.BALANCED -> FaceTierLabels(
+        Icons.Outlined.Balance, Res.string.face_tier_balanced_title, Res.string.face_tier_balanced_desc
     )
     FaceModel.ACCURATE -> FaceTierLabels(
         Icons.Outlined.HighQuality, Res.string.face_tier_accurate_title, Res.string.face_tier_accurate_desc
@@ -544,15 +540,19 @@ private fun FaceTierRow(
 ) {
     val labels = model.labels()
     val selected = model == state.activeFaceModel
-    val tierSummary = summarizeFeature(model.groups, state.groups, state.canInstallModels)
+    val tierSummary = summarizeFeature(model.groups, state.groups, state.canInstall(model.groups))
+    val enabled = model.isAvailable && tierSummary.status != FeatureStatus.UNAVAILABLE
     val status = when {
         !model.isAvailable -> stringResource(Res.string.feature_status_coming_soon)
+        tierSummary.status == FeatureStatus.UNAVAILABLE -> stringResource(Res.string.feature_status_unavailable)
         tierSummary.status == FeatureStatus.READY && selected ->
             stringResource(Res.string.ai_models_status_in_use, formatBytes(tierSummary.installedBytes))
+        tierSummary.status == FeatureStatus.READY ->
+            stringResource(Res.string.feature_status_ready, formatBytes(tierSummary.installedBytes))
         tierSummary.status == FeatureStatus.DOWNLOADING ->
             stringResource(Res.string.feature_status_downloading, (tierSummary.progress * 100).toInt())
         selected -> stringResource(Res.string.face_tier_selected_download, formatBytes(tierSummary.missingBytes))
-        else -> stringResource(Res.string.face_tier_download, formatBytes(model.approxSizeBytes))
+        else -> stringResource(Res.string.face_tier_download, formatBytes(tierSummary.missingBytes))
     }
     val summary = buildAnnotatedString {
         append(stringResource(labels.description))
@@ -566,17 +566,17 @@ private fun FaceTierRow(
             title = stringResource(labels.title),
             summary = summary.text,
             summaryAnnotated = summary,
-            enabled = model.isAvailable,
+            enabled = enabled,
             screenPosition = position,
-            onClick = if (model.isAvailable) onSelect else null,
+            onClick = if (enabled) onSelect else null,
         ),
         backgroundColor = if (selected) MaterialTheme.colorScheme.secondaryContainer
             else MaterialTheme.colorScheme.surfaceContainer,
         customTrailingContent = {
             RadioButton(
                 selected = selected,
-                enabled = model.isAvailable,
-                onClick = if (model.isAvailable) onSelect else null,
+                enabled = enabled,
+                onClick = if (enabled) onSelect else null,
             )
         },
     )
@@ -645,7 +645,7 @@ private fun FeatureActions(
                 Icon(Icons.Outlined.Download, contentDescription = null, modifier = Modifier.size(18.dp))
                 Text(
                     modifier = Modifier.padding(start = 8.dp),
-                    text = if (state.isBundled) stringResource(Res.string.cta_install) else stringResource(
+                    text = if (state.isBundled(summary.missingGroups)) stringResource(Res.string.cta_install) else stringResource(
                         when (feature) {
                             IntelligenceFeature.FACE_GROUPING -> Res.string.cta_faces
                             IntelligenceFeature.SMART_SEARCH -> Res.string.cta_search
@@ -696,7 +696,7 @@ private fun FeatureActions(
                         )
                     }
                 }
-                if (state.canInstallModels) {
+                if (state.canInstall(state.groupsOf(feature))) {
                     Button(
                         modifier = wide,
                         colors = ButtonDefaults.buttonColors(

@@ -13,6 +13,8 @@ data class AiModelsManagerState(
     /** `BuildConfig.ML_MODELS_BUNDLED` — controls install/download wording. */
     val isBundled: Boolean = false,
     val canInstallModels: Boolean = true,
+    /** The app may download models (INTERNET permission); bundled builds can still install theirs. */
+    val canDownloadModels: Boolean = true,
     /** The engine currently powering Smart Search & Categories. */
     val activeSearchModel: SearchModel = SearchModel.DEFAULT,
     /** The face grouping quality tier. */
@@ -32,5 +34,11 @@ data class AiModelsManagerState(
         feature.groups(activeSearchModel, activeFaceModel)
 
     fun summaryOf(feature: IntelligenceFeature): FeatureSummary =
-        summarizeFeature(groupsOf(feature), groups, canInstallModels)
+        summarizeFeature(groupsOf(feature), groups, canInstall(groupsOf(feature)))
+
+    /** Whether every one of [groups] ships in this APK, so installing them is a local copy. */
+    fun isBundled(groups: List<ModelGroup>): Boolean = isBundled && groups.all { it.bundled }
+
+    /** Whether [groups] can be installed: downloaded, or copied from the APK when all are bundled. */
+    fun canInstall(groups: List<ModelGroup>): Boolean = canDownloadModels || isBundled(groups)
 }

@@ -117,6 +117,7 @@ class SmartFeaturesViewModel @Inject constructor(
 
     /** Whether models can be (re)installed — via network download or bundled APK assets. */
     val canInstallModels: Boolean get() = modelManager.canInstallModels
+    val canDownloadModels: Boolean get() = modelManager.hasInternetPermission
 
     val includeIgnoredAlbums: StateFlow<Boolean> = Settings.SmartFeatures.includeIgnoredAlbums(context).stateIn(
         scope = viewModelScope,
@@ -192,7 +193,7 @@ class SmartFeaturesViewModel @Inject constructor(
     fun downloadModels(group: ModelGroup) {
         if (modelManagementAction(group) != ModelManagementAction.DOWNLOAD) return
         viewModelScope.launch {
-            if (AppIdentity.mlModelsBundled) {
+            if (AppIdentity.mlModelsBundled && group.bundled) {
                 // Bundled models are restored from the APK assets — instant and offline-capable.
                 modelManager.installBundledModels(group)
                 if (modelManager.isReady(group) || !modelManager.hasInternetPermission) return@launch
@@ -235,7 +236,7 @@ class SmartFeaturesViewModel @Inject constructor(
     }
 
     private fun modelManagementAction(group: ModelGroup): ModelManagementAction =
-        resolveModelManagementAction(modelManager.status(group).value, modelManager.canInstallModels)
+        resolveModelManagementAction(modelManager.status(group).value, modelManager.canInstall(group))
 
     fun setIncludeIgnoredAlbums(include: Boolean) {
         viewModelScope.launch {

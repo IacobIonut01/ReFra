@@ -24,8 +24,15 @@ fun SmartScanPreferenceDetailScreen(
     viewModel: SmartFeaturesViewModel = injectViewModel { smartFeaturesViewModel }
 ) {
     val searchStatus by viewModel.activeSearchModelStatus().collectAsStateWithLifecycle()
-    val faceDetectStatus by viewModel.modelStatus(ModelGroup.FACE_DETECT).collectAsStateWithLifecycle()
-    val faceRecognitionStatus by viewModel.modelStatus(ModelGroup.FACE_RECOGNITION).collectAsStateWithLifecycle()
+    val activeFaceModel by viewModel.activeFaceModel.collectAsStateWithLifecycle()
+    val faceStatuses = listOf(
+        ModelGroup.FACE_DETECT,
+        ModelGroup.FACE_RECOGNITION,
+        ModelGroup.FACE_RECOGNITION_ACCURATE,
+    ).associateWith { group ->
+        val status by viewModel.modelStatus(group).collectAsStateWithLifecycle()
+        status
+    }
     val activeScan by viewModel.activeSmartScan.collectAsStateWithLifecycle()
     val activePhases by viewModel.activeSmartScanPhases.collectAsStateWithLifecycle()
     val latestScan by viewModel.latestSmartScan.collectAsStateWithLifecycle()
@@ -40,8 +47,7 @@ fun SmartScanPreferenceDetailScreen(
             activePhases = activePhases,
             latestScan = latestScan,
             searchReady = searchStatus == ModelStatus.READY || handoverReady,
-            personsReady = faceDetectStatus == ModelStatus.READY &&
-                faceRecognitionStatus == ModelStatus.READY,
+            personsReady = activeFaceModel.groups.all { faceStatuses[it] == ModelStatus.READY },
         ),
         actions = SmartScanDetailActions(
             onMetadata = viewModel::refreshMetadata,

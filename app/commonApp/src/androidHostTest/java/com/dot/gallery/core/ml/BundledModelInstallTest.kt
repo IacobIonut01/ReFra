@@ -1,6 +1,7 @@
 package com.dot.gallery.core.ml
 
 import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Rule
@@ -42,6 +43,21 @@ class BundledModelInstallTest {
 
         assertArrayEquals(existing, destination.readBytes())
         assertFalse(temporaryFolder.root.resolve("model.onnx.bundled.tmp").exists())
+    }
+
+    @Test
+    fun pruningRemovesRetiredModelsButKeepsCurrentAndInFlightFiles() {
+        val dir = temporaryFolder.newFolder("face_recog")
+        listOf("current.onnx", "arcface.onnx", "current.onnx.tmp", "current.onnx.bundled.tmp")
+            .forEach { dir.resolve(it).writeText(it) }
+
+        assertEquals(listOf("arcface.onnx"), pruneStaleModelFiles(dir, listOf("current.onnx")))
+
+        assertEquals(
+            setOf("current.onnx", "current.onnx.tmp", "current.onnx.bundled.tmp"),
+            dir.list()!!.toSet()
+        )
+        assertEquals(emptyList<String>(), pruneStaleModelFiles(dir.resolve("missing"), listOf("current.onnx")))
     }
 
     private fun ByteArray.sha256(): String = MessageDigest.getInstance("SHA-256")

@@ -9,33 +9,33 @@ import ai.onnxruntime.OnnxTensor
 import ai.onnxruntime.OrtEnvironment
 import ai.onnxruntime.OrtSession
 import android.graphics.Bitmap
-import android.graphics.RectF
 import androidx.core.graphics.scale
 import java.nio.FloatBuffer
 import java.util.Collections
-import com.dot.gallery.core.logging.printWarning
+import com.dot.gallery.core.logging.printWarn
 
 /**
- * On-device face detection ([ModelGroup.FACE_DETECT], UltraFace RFB-320) and face embedding
- * ([ModelGroup.FACE_RECOGNITION], ArcFace 112x112 -> 512-d). Powers the editor's auto face-blur
- * and the Person-grouping indexer. Detection and recognition are independent so auto-blur works
- * with only the detector installed.
+ * On-device face detection ([FaceModel.detectorGroup], YuNet with five landmarks) and face
+ * embedding ([FaceModel.embedderGroup], SFace on a landmark-aligned 112x112 crop -> 128-d). Powers
+ * the editor's auto face-blur and the Person-grouping indexer. Detection and recognition are
+ * independent so auto-blur works with only the detector installed.
  *
  * Not thread-safe; create one instance per worker/session and [close] it when done.
  */
-class FaceHelper(private val modelManager: ModelManager) {
+class FaceHelper(
+    private val modelManager: ModelManager,
+    private val model: FaceModel = FaceModel.DEFAULT,
+) {
 
     private val ortEnv: OrtEnvironment = OrtEnvironment.getEnvironment()
 
     private var detectSession: OrtSession? = null
     private var recogSession: OrtSession? = null
-    private val detectPixels = IntArray(INPUT_W * INPUT_H)
-    private val detectBuffer = FloatBuffer.allocate(3 * INPUT_H * INPUT_W)
-    private val recognitionPixels = IntArray(RECOG_SIZE * RECOG_SIZE)
-    private val recognitionBuffer = FloatBuffer.allocate(RECOG_SIZE * RECOG_SIZE * 3)
+    private val detectInput = FloatArray(3 * model.detectionSize * model.detectionSize)
+    private val recognitionInput = FloatArray(3 * RECOG_SIZE * RECOG_SIZE)
 
-    val isDetectionAvailable: Boolean get() = modelManager.isReady(ModelGroup.FACE_DETECT)
-    val isRecognitionAvailable: Boolean get() = modelManager.isReady(ModelGroup.FACE_RECOGNITION)
+    val isDetectionAvailable: Boolean get() = modelManager.isReady(model.detectorGroup)
+    val isRecognitionAvailable: Boolean get() = modelManager.isReady(model.embedderGroup)
 
     private fun options() = OrtSession.SessionOptions().apply {
         setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT)
@@ -45,134 +45,81 @@ class FaceHelper(private val modelManager: ModelManager) {
     private fun detector(): OrtSession {
         detectSession?.let { return it }
         if (!isDetectionAvailable) throw ModelsNotAvailableException()
-        val file = modelManager.getModelFile("version-RFB-320.onnx")
+        val file = modelManager.getModelFile(model.detectorGroup.files.first())
         return ortEnv.createSession(file.absolutePath, options()).also { detectSession = it }
     }
 
     private fun recognizer(): OrtSession {
         recogSession?.let { return it }
         if (!isRecognitionAvailable) throw ModelsNotAvailableException()
-        val file = modelManager.getModelFile("arcface.onnx")
+        val file = modelManager.getModelFile(model.embedderGroup.files.first())
         return ortEnv.createSession(file.absolutePath, options()).also { recogSession = it }
     }
 
     /**
-     * Detect faces in [bitmap]. Returns boxes in normalized [0,1] coordinates, filtered by
-     * [scoreThreshold] and de-duplicated with non-max suppression.
+     * Detect faces in [bitmap]. Returns boxes and landmarks in normalized [0,1] coordinates of
+     * [bitmap], filtered by [scoreThreshold] and de-duplicated with non-max suppression.
      */
     fun detect(bitmap: Bitmap, scoreThreshold: Float = 0.7f): List<DetectedFaceBox> {
         val session = detector()
-        val resized = bitmap.scale(INPUT_W, INPUT_H)
+        val size = model.detectionSize
+        val fit = YuNetDecoder.fit(bitmap.width, bitmap.height, size)
+        val resized = if (fit.width == bitmap.width && fit.height == bitmap.height) bitmap
+            else bitmap.scale(fit.width, fit.height)
+        val pixels = IntArray(fit.width * fit.height)
+        resized.getPixels(pixels, 0, fit.width, 0, 0, fit.width, fit.height)
+        if (resized !== bitmap) resized.recycle()
+        YuNetDecoder.fillInput(pixels, fit.width, fit.height, size, detectInput)
 
-        resized.getPixels(detectPixels, 0, INPUT_W, 0, 0, INPUT_W, INPUT_H)
-        detectBuffer.clear()
-        // NCHW, RGB, (px - 127) / 128
-        for (c in 0 until 3) {
-            detectPixels.forEach { px ->
-                val v = when (c) {
-                    0 -> (px shr 16) and 0xFF // R
-                    1 -> (px shr 8) and 0xFF  // G
-                    else -> px and 0xFF       // B
-                }
-                detectBuffer.put((v - 127f) / 128f)
-            }
-        }
-        detectBuffer.rewind()
-        if (resized != bitmap) resized.recycle()
-
-        val inputName = session.inputNames.iterator().next()
         val tensor = OnnxTensor.createTensor(
-            ortEnv, detectBuffer, longArrayOf(1, 3, INPUT_H.toLong(), INPUT_W.toLong())
+            ortEnv, FloatBuffer.wrap(detectInput), longArrayOf(1, 3, size.toLong(), size.toLong())
         )
-        val results = tensor.use {
-            session.run(Collections.singletonMap(inputName, tensor))
-        }
-
-        results.use {
-            // Identify outputs by trailing dimension: scores => 2, boxes => 4.
-            var scores: Array<FloatArray>? = null
-            var boxes: Array<FloatArray>? = null
-            for (i in 0 until results.size()) {
-                @Suppress("UNCHECKED_CAST")
-                val arr = (results[i].value as Array<Array<FloatArray>>)[0]
-                val lastDim = arr.firstOrNull()?.size ?: 0
-                if (lastDim == 2) scores = arr else if (lastDim == 4) boxes = arr
-            }
-            val s = scores ?: return emptyList()
-            val b = boxes ?: return emptyList()
-
-            val candidates = ArrayList<DetectedFaceBox>()
-            for (i in s.indices) {
-                val faceProb = s[i][1]
-                if (faceProb >= scoreThreshold) {
-                    val box = b[i]
-                    candidates.add(
-                        DetectedFaceBox(
-                            left = box[0].coerceIn(0f, 1f),
-                            top = box[1].coerceIn(0f, 1f),
-                            right = box[2].coerceIn(0f, 1f),
-                            bottom = box[3].coerceIn(0f, 1f),
-                            confidence = faceProb
-                        )
-                    )
+        val outputs = tensor.use {
+            session.run(Collections.singletonMap(session.inputNames.first(), tensor)).use { results ->
+                results.associate { (name, value) ->
+                    val buffer = (value as OnnxTensor).floatBuffer
+                    name to FloatArray(buffer.remaining()).also { buffer.get(it) }
                 }
             }
-            return nonMaxSuppression(candidates, 0.3f)
         }
+        val candidates = YuNetDecoder.decode(outputs, size, fit.scale, bitmap.width, bitmap.height, scoreThreshold)
+        return YuNetDecoder.nonMaxSuppression(candidates, NMS_THRESHOLD)
     }
 
     /**
-     * Compute an L2-normalized embedding for a face region [rect] (normalized coords) of [bitmap].
-     * Returns null when the recognition model is unavailable or the crop is degenerate.
+     * L2-normalized embeddings for [faces] detected in [bitmap], each aligned onto the ArcFace
+     * template from its landmarks. An entry is null when the recognition model is unavailable, the
+     * face has no landmarks or inference fails.
      */
-    fun embed(bitmap: Bitmap, rect: RectF): FloatArray? {
-        if (!isRecognitionAvailable) return null
-        // ArcFace is trained on loose aligned crops, not tight detector boxes —
-        // expand the box so the crop includes the full head, then embed that.
-        val faceW = (rect.right - rect.left) * bitmap.width
-        val faceH = (rect.bottom - rect.top) * bitmap.height
-        val marginX = faceW * EMBED_MARGIN
-        val marginY = faceH * EMBED_MARGIN
-        val cx = (rect.left + rect.right) / 2f * bitmap.width
-        val cy = (rect.top + rect.bottom) / 2f * bitmap.height
-        val left = (cx - faceW / 2f - marginX).toInt().coerceIn(0, bitmap.width - 1)
-        val top = (cy - faceH / 2f - marginY).toInt().coerceIn(0, bitmap.height - 1)
-        val right = (cx + faceW / 2f + marginX).toInt().coerceIn(left + 1, bitmap.width)
-        val bottom = (cy + faceH / 2f + marginY).toInt().coerceIn(top + 1, bitmap.height)
-        val w = right - left
-        val h = bottom - top
-        if (w < 2 || h < 2) return null
-
-        return try {
-            val crop = Bitmap.createBitmap(bitmap, left, top, w, h)
-            val face = crop.scale(RECOG_SIZE, RECOG_SIZE)
-            if (crop != face) crop.recycle()
-
-            // ArcFace (garavv/arc.onnx): NHWC 1x112x112x3, RGB, (px - 127.5) / 127.5
-            face.getPixels(recognitionPixels, 0, RECOG_SIZE, 0, 0, RECOG_SIZE, RECOG_SIZE)
-            recognitionBuffer.clear()
-            recognitionPixels.forEach { px ->
-                recognitionBuffer.put((((px shr 16) and 0xFF) - 127.5f) / 127.5f)
-                recognitionBuffer.put((((px shr 8) and 0xFF) - 127.5f) / 127.5f)
-                recognitionBuffer.put(((px and 0xFF) - 127.5f) / 127.5f)
+    fun embed(bitmap: Bitmap, faces: List<DetectedFaceBox>): List<FloatArray?> {
+        if (faces.isEmpty()) return emptyList()
+        if (!isRecognitionAvailable) return faces.map { null }
+        val width = bitmap.width
+        val height = bitmap.height
+        val pixels = IntArray(width * height)
+        bitmap.getPixels(pixels, 0, width, 0, 0, width, height)
+        return faces.map { face ->
+            val landmarks = face.landmarks ?: return@map null
+            try {
+                val points = FloatArray(10) { i -> landmarks[i] * if (i % 2 == 0) width else height }
+                val matrix = FaceAlignment.similarityTransform(points, FaceAlignment.ARCFACE_TEMPLATE)
+                FaceAlignment.warpToRgbPlanes(pixels, width, height, matrix, RECOG_SIZE, recognitionInput)
+                val session = recognizer()
+                val tensor = OnnxTensor.createTensor(
+                    ortEnv,
+                    FloatBuffer.wrap(recognitionInput),
+                    longArrayOf(1, 3, RECOG_SIZE.toLong(), RECOG_SIZE.toLong())
+                )
+                tensor.use {
+                    session.run(Collections.singletonMap(session.inputNames.first(), tensor)).use { out ->
+                        @Suppress("UNCHECKED_CAST")
+                        l2Normalize((out[0].value as Array<FloatArray>)[0])
+                    }
+                }
+            } catch (e: Exception) {
+                printWarn("ml.faces", "Face embedding failed", mapOf("error" to e.toString()))
+                null
             }
-            recognitionBuffer.rewind()
-            face.recycle()
-
-            val session = recognizer()
-            val inputName = session.inputNames.iterator().next()
-            val tensor = OnnxTensor.createTensor(
-                ortEnv, recognitionBuffer, longArrayOf(1, RECOG_SIZE.toLong(), RECOG_SIZE.toLong(), 3)
-            )
-            val out = tensor.use { session.run(Collections.singletonMap(inputName, tensor)) }
-            out.use {
-                @Suppress("UNCHECKED_CAST")
-                val raw = (out[0].value as Array<FloatArray>)[0]
-                l2Normalize(raw)
-            }
-        } catch (e: Exception) {
-            printWarning("FaceHelper.embed failed: ${e.message}")
-            null
         }
     }
 
@@ -184,11 +131,8 @@ class FaceHelper(private val modelManager: ModelManager) {
     }
 
     companion object {
-        private const val INPUT_W = 320
-        private const val INPUT_H = 240
         private const val RECOG_SIZE = 112
-        /** Fraction of the face box added on every side before recognition. */
-        private const val EMBED_MARGIN = 0.20f
+        private const val NMS_THRESHOLD = 0.3f
 
         fun l2Normalize(v: FloatArray): FloatArray {
             var sum = 0f
@@ -203,34 +147,6 @@ class FaceHelper(private val modelManager: ModelManager) {
             var dot = 0f
             for (i in a.indices) dot += a[i] * b[i]
             return dot
-        }
-
-        private fun iou(a: DetectedFaceBox, b: DetectedFaceBox): Float {
-            val ix = maxOf(a.left, b.left)
-            val iy = maxOf(a.top, b.top)
-            val ax = minOf(a.right, b.right)
-            val ay = minOf(a.bottom, b.bottom)
-            val iw = (ax - ix).coerceAtLeast(0f)
-            val ih = (ay - iy).coerceAtLeast(0f)
-            val inter = iw * ih
-            val areaA = (a.right - a.left) * (a.bottom - a.top)
-            val areaB = (b.right - b.left) * (b.bottom - b.top)
-            val union = areaA + areaB - inter
-            return if (union <= 0f) 0f else inter / union
-        }
-
-        private fun nonMaxSuppression(
-            boxes: List<DetectedFaceBox>,
-            iouThreshold: Float
-        ): List<DetectedFaceBox> {
-            val sorted = boxes.sortedByDescending { it.confidence }.toMutableList()
-            val kept = ArrayList<DetectedFaceBox>()
-            while (sorted.isNotEmpty()) {
-                val best = sorted.removeAt(0)
-                kept.add(best)
-                sorted.removeAll { iou(best, it) > iouThreshold }
-            }
-            return kept
         }
     }
 }

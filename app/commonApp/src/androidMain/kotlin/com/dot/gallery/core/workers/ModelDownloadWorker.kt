@@ -184,8 +184,11 @@ class ModelDownloadWorker @Inject constructor(
                                 )
                             }
 
-                        ModelGroup.FACE_DETECT, ModelGroup.FACE_RECOGNITION ->
-                            smartScanScheduler.automatic(SmartScanFeature.PERSONS.bit)
+                        ModelGroup.FACE_DETECT, ModelGroup.FACE_RECOGNITION,
+                        ModelGroup.FACE_RECOGNITION_ACCURATE ->
+                            if (group in modelManager.activeFaceModel.groups) {
+                                smartScanScheduler.automatic(SmartScanFeature.PERSONS.bit)
+                            }
 
                         ModelGroup.CUTOUT -> Unit
                     }
@@ -309,10 +312,10 @@ class ModelDownloadWorker @Inject constructor(
     private fun legacyModelUrlFor(fileName: String): String = when (fileName) {
         "mobile_sam_image_encoder.onnx" -> "https://huggingface.co/Acly/MobileSAM/resolve/main/mobile_sam_image_encoder.onnx"
         "sam_mask_decoder_single.onnx" -> "https://huggingface.co/Acly/MobileSAM/resolve/main/sam_mask_decoder_single.onnx"
-        // UltraFace RFB-320 lightweight face detector (ONNX Model Zoo, ~1.2 MB).
-        "version-RFB-320.onnx" -> "https://github.com/onnx/models/raw/main/validated/vision/body_analysis/ultraface/models/version-RFB-320.onnx"
-        // ArcFace 112x112 -> 512-d embedding face-recognition model.
-        "arcface.onnx" -> "https://huggingface.co/garavv/arcface-onnx/resolve/main/arc.onnx"
+        // YuNet with symbolic input dims: a modified OpenCV Zoo file, so it is hosted in this repo.
+        "face_detection_yunet_2023mar_int8_dynamic.onnx" -> "$ML_MODELS_PACK_ASSETS_URL/$fileName"
+        "face_recognition_sface_2021dec_int8.onnx", "face_recognition_sface_2021dec.onnx" ->
+            "$SFACE_BASE/$fileName"
         else -> "${ModelManager.BASE_DOWNLOAD_URL}$fileName"
     }
 
@@ -337,6 +340,11 @@ class ModelDownloadWorker @Inject constructor(
 
         const val EMBEDDING_GEMMA_BASE =
             "https://huggingface.co/onnx-community/embeddinggemma-2-ONNX/resolve/main"
+
+        const val SFACE_BASE = "https://huggingface.co/opencv/face_recognition_sface/resolve/main"
+
+        const val ML_MODELS_PACK_ASSETS_URL =
+            "https://raw.githubusercontent.com/IacobIonut01/ReFra/refs/heads/main/app/ml-models-pack/src/main/assets"
 
         /** ~150 MB for the small groups (models are ≤ ~140 MB but we need temp space). */
         const val MINIMUM_REQUIRED_BYTES = 150L * 1024 * 1024

@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-11-24T19:50:37.551Z",
-  "capturedAtMs": 1795356486392,
+  "generatedAt": "2026-12-01T13:58:53.510Z",
+  "capturedAtMs": 1796133327861,
   "sources": [
     "..\\docs-out",
     "..\\app\\docs\\showcase\\src\\commonMain\\kotlin\\com\\dot\\gallery\\docs\\SceneRegistry.kt"
@@ -8255,8 +8255,8 @@
             "src": "captures/settings-ai-models/light/foldable-downloading.webp",
             "type": "image",
             "file": "settings-ai-models/light/foldable-downloading.webp",
-            "width": 1344,
-            "height": 1631,
+            "width": 1536,
+            "height": 1864,
             "widthDp": 768,
             "heightDp": 932
           },
@@ -8264,8 +8264,8 @@
             "src": "captures/settings-ai-models/light/foldable-not-installed.webp",
             "type": "image",
             "file": "settings-ai-models/light/foldable-not-installed.webp",
-            "width": 1344,
-            "height": 1631,
+            "width": 1536,
+            "height": 1864,
             "widthDp": 768,
             "heightDp": 932
           },
@@ -8273,8 +8273,8 @@
             "src": "captures/settings-ai-models/light/foldable-ready.webp",
             "type": "image",
             "file": "settings-ai-models/light/foldable-ready.webp",
-            "width": 1344,
-            "height": 1631,
+            "width": 1536,
+            "height": 1864,
             "widthDp": 768,
             "heightDp": 932
           },
@@ -8282,8 +8282,8 @@
             "src": "captures/settings-ai-models/light/foldable-not-installed.webp",
             "type": "image",
             "file": "settings-ai-models/light/foldable-not-installed.webp",
-            "width": 1344,
-            "height": 1631,
+            "width": 1536,
+            "height": 1864,
             "widthDp": 768,
             "heightDp": 932
           }
@@ -8293,8 +8293,8 @@
             "src": "captures/settings-ai-models/light/phone-downloading.webp",
             "type": "image",
             "file": "settings-ai-models/light/phone-downloading.webp",
-            "width": 721,
-            "height": 1601,
+            "width": 1079,
+            "height": 2396,
             "widthDp": 412,
             "heightDp": 915
           },
@@ -8302,8 +8302,8 @@
             "src": "captures/settings-ai-models/light/phone-not-installed.webp",
             "type": "image",
             "file": "settings-ai-models/light/phone-not-installed.webp",
-            "width": 721,
-            "height": 1601,
+            "width": 1079,
+            "height": 2396,
             "widthDp": 412,
             "heightDp": 915
           },
@@ -8311,8 +8311,8 @@
             "src": "captures/settings-ai-models/light/phone-ready.webp",
             "type": "image",
             "file": "settings-ai-models/light/phone-ready.webp",
-            "width": 721,
-            "height": 1601,
+            "width": 1079,
+            "height": 2396,
             "widthDp": 412,
             "heightDp": 915
           },
@@ -8320,8 +8320,8 @@
             "src": "captures/settings-ai-models/light/phone-not-installed.webp",
             "type": "image",
             "file": "settings-ai-models/light/phone-not-installed.webp",
-            "width": 721,
-            "height": 1601,
+            "width": 1079,
+            "height": 2396,
             "widthDp": 412,
             "heightDp": 915
           }
@@ -8331,8 +8331,8 @@
             "src": "captures/settings-ai-models/light/tablet-downloading.webp",
             "type": "image",
             "file": "settings-ai-models/light/tablet-downloading.webp",
-            "width": 1470,
-            "height": 2065,
+            "width": 1680,
+            "height": 2360,
             "widthDp": 840,
             "heightDp": 1180
           },
@@ -8340,8 +8340,8 @@
             "src": "captures/settings-ai-models/light/tablet-not-installed.webp",
             "type": "image",
             "file": "settings-ai-models/light/tablet-not-installed.webp",
-            "width": 1470,
-            "height": 2065,
+            "width": 1680,
+            "height": 2360,
             "widthDp": 840,
             "heightDp": 1180
           },
@@ -8349,8 +8349,8 @@
             "src": "captures/settings-ai-models/light/tablet-ready.webp",
             "type": "image",
             "file": "settings-ai-models/light/tablet-ready.webp",
-            "width": 1470,
-            "height": 2065,
+            "width": 1680,
+            "height": 2360,
             "widthDp": 840,
             "heightDp": 1180
           },
@@ -8358,8 +8358,8 @@
             "src": "captures/settings-ai-models/light/tablet-not-installed.webp",
             "type": "image",
             "file": "settings-ai-models/light/tablet-not-installed.webp",
-            "width": 1470,
-            "height": 2065,
+            "width": 1680,
+            "height": 2360,
             "widthDp": 840,
             "heightDp": 1180
           }
@@ -8372,8 +8372,8 @@
               "src": "captures/settings-ai-models/dark/foldable-downloading.webp",
               "type": "image",
               "file": "settings-ai-models/dark/foldable-downloading.webp",
-              "width": 1344,
-              "height": 1631,
+              "width": 1536,
+              "height": 1864,
               "widthDp": 768,
               "heightDp": 932
             },
@@ -8381,8 +8381,8 @@
               "src": "captures/settings-ai-models/dark/foldable-not-installed.webp",
               "type": "image",
               "file": "settings-ai-models/dark/foldable-not-installed.webp",
-              "width": 1344,
-              "height": 1631,
+              "width": 1536,
+              "height": 1864,
               "widthDp": 768,
               "heightDp": 932
             },
@@ -8390,8 +8390,8 @@
               "src": "captures/settings-ai-models/dark/foldable-ready.webp",
               "type": "image",
               "file": "settings-ai-models/dark/foldable-ready.webp",
-              "width": 1344,
-              "height": 1631,
+              "width": 1536,
+              "height": 1864,
               "widthDp": 768,
               "heightDp": 932
             },
@@ -8399,8 +8399,8 @@
               "src": "captures/settings-ai-models/dark/foldable-not-installed.webp",
               "type": "image",
               "file": "settings-ai-models/dark/foldable-not-installed.webp",
-              "width": 1344,
-              "height": 1631,
+              "width": 1536,
+              "height": 1864,
               "widthDp": 768,
               "heightDp": 932
             }
@@ -8410,8 +8410,8 @@
               "src": "captures/settings-ai-models/dark/phone-downloading.webp",
               "type": "image",
               "file": "settings-ai-models/dark/phone-downloading.webp",
-              "width": 721,
-              "height": 1601,
+              "width": 1079,
+              "height": 2396,
               "widthDp": 412,
               "heightDp": 915
             },
@@ -8419,8 +8419,8 @@
               "src": "captures/settings-ai-models/dark/phone-not-installed.webp",
               "type": "image",
               "file": "settings-ai-models/dark/phone-not-installed.webp",
-              "width": 721,
-              "height": 1601,
+              "width": 1079,
+              "height": 2396,
               "widthDp": 412,
               "heightDp": 915
             },
@@ -8428,8 +8428,8 @@
               "src": "captures/settings-ai-models/dark/phone-ready.webp",
               "type": "image",
               "file": "settings-ai-models/dark/phone-ready.webp",
-              "width": 721,
-              "height": 1601,
+              "width": 1079,
+              "height": 2396,
               "widthDp": 412,
               "heightDp": 915
             },
@@ -8437,8 +8437,8 @@
               "src": "captures/settings-ai-models/dark/phone-not-installed.webp",
               "type": "image",
               "file": "settings-ai-models/dark/phone-not-installed.webp",
-              "width": 721,
-              "height": 1601,
+              "width": 1079,
+              "height": 2396,
               "widthDp": 412,
               "heightDp": 915
             }
@@ -8448,8 +8448,8 @@
               "src": "captures/settings-ai-models/dark/tablet-downloading.webp",
               "type": "image",
               "file": "settings-ai-models/dark/tablet-downloading.webp",
-              "width": 1470,
-              "height": 2065,
+              "width": 1680,
+              "height": 2360,
               "widthDp": 840,
               "heightDp": 1180
             },
@@ -8457,8 +8457,8 @@
               "src": "captures/settings-ai-models/dark/tablet-not-installed.webp",
               "type": "image",
               "file": "settings-ai-models/dark/tablet-not-installed.webp",
-              "width": 1470,
-              "height": 2065,
+              "width": 1680,
+              "height": 2360,
               "widthDp": 840,
               "heightDp": 1180
             },
@@ -8466,8 +8466,8 @@
               "src": "captures/settings-ai-models/dark/tablet-ready.webp",
               "type": "image",
               "file": "settings-ai-models/dark/tablet-ready.webp",
-              "width": 1470,
-              "height": 2065,
+              "width": 1680,
+              "height": 2360,
               "widthDp": 840,
               "heightDp": 1180
             },
@@ -8475,8 +8475,8 @@
               "src": "captures/settings-ai-models/dark/tablet-not-installed.webp",
               "type": "image",
               "file": "settings-ai-models/dark/tablet-not-installed.webp",
-              "width": 1470,
-              "height": 2065,
+              "width": 1680,
+              "height": 2360,
               "widthDp": 840,
               "heightDp": 1180
             }
@@ -8488,8 +8488,8 @@
               "src": "captures/settings-ai-models/light/foldable-downloading.webp",
               "type": "image",
               "file": "settings-ai-models/light/foldable-downloading.webp",
-              "width": 1344,
-              "height": 1631,
+              "width": 1536,
+              "height": 1864,
               "widthDp": 768,
               "heightDp": 932
             },
@@ -8497,8 +8497,8 @@
               "src": "captures/settings-ai-models/light/foldable-not-installed.webp",
               "type": "image",
               "file": "settings-ai-models/light/foldable-not-installed.webp",
-              "width": 1344,
-              "height": 1631,
+              "width": 1536,
+              "height": 1864,
               "widthDp": 768,
               "heightDp": 932
             },
@@ -8506,8 +8506,8 @@
               "src": "captures/settings-ai-models/light/foldable-ready.webp",
               "type": "image",
               "file": "settings-ai-models/light/foldable-ready.webp",
-              "width": 1344,
-              "height": 1631,
+              "width": 1536,
+              "height": 1864,
               "widthDp": 768,
               "heightDp": 932
             },
@@ -8515,8 +8515,8 @@
               "src": "captures/settings-ai-models/light/foldable-not-installed.webp",
               "type": "image",
               "file": "settings-ai-models/light/foldable-not-installed.webp",
-              "width": 1344,
-              "height": 1631,
+              "width": 1536,
+              "height": 1864,
               "widthDp": 768,
               "heightDp": 932
             }
@@ -8526,8 +8526,8 @@
               "src": "captures/settings-ai-models/light/phone-downloading.webp",
               "type": "image",
               "file": "settings-ai-models/light/phone-downloading.webp",
-              "width": 721,
-              "height": 1601,
+              "width": 1079,
+              "height": 2396,
               "widthDp": 412,
               "heightDp": 915
             },
@@ -8535,8 +8535,8 @@
               "src": "captures/settings-ai-models/light/phone-not-installed.webp",
               "type": "image",
               "file": "settings-ai-models/light/phone-not-installed.webp",
-              "width": 721,
-              "height": 1601,
+              "width": 1079,
+              "height": 2396,
               "widthDp": 412,
               "heightDp": 915
             },
@@ -8544,8 +8544,8 @@
               "src": "captures/settings-ai-models/light/phone-ready.webp",
               "type": "image",
               "file": "settings-ai-models/light/phone-ready.webp",
-              "width": 721,
-              "height": 1601,
+              "width": 1079,
+              "height": 2396,
               "widthDp": 412,
               "heightDp": 915
             },
@@ -8553,8 +8553,8 @@
               "src": "captures/settings-ai-models/light/phone-not-installed.webp",
               "type": "image",
               "file": "settings-ai-models/light/phone-not-installed.webp",
-              "width": 721,
-              "height": 1601,
+              "width": 1079,
+              "height": 2396,
               "widthDp": 412,
               "heightDp": 915
             }
@@ -8564,8 +8564,8 @@
               "src": "captures/settings-ai-models/light/tablet-downloading.webp",
               "type": "image",
               "file": "settings-ai-models/light/tablet-downloading.webp",
-              "width": 1470,
-              "height": 2065,
+              "width": 1680,
+              "height": 2360,
               "widthDp": 840,
               "heightDp": 1180
             },
@@ -8573,8 +8573,8 @@
               "src": "captures/settings-ai-models/light/tablet-not-installed.webp",
               "type": "image",
               "file": "settings-ai-models/light/tablet-not-installed.webp",
-              "width": 1470,
-              "height": 2065,
+              "width": 1680,
+              "height": 2360,
               "widthDp": 840,
               "heightDp": 1180
             },
@@ -8582,8 +8582,8 @@
               "src": "captures/settings-ai-models/light/tablet-ready.webp",
               "type": "image",
               "file": "settings-ai-models/light/tablet-ready.webp",
-              "width": 1470,
-              "height": 2065,
+              "width": 1680,
+              "height": 2360,
               "widthDp": 840,
               "heightDp": 1180
             },
@@ -8591,8 +8591,8 @@
               "src": "captures/settings-ai-models/light/tablet-not-installed.webp",
               "type": "image",
               "file": "settings-ai-models/light/tablet-not-installed.webp",
-              "width": 1470,
-              "height": 2065,
+              "width": 1680,
+              "height": 2360,
               "widthDp": 840,
               "heightDp": 1180
             }
@@ -12620,8 +12620,8 @@
             "src": "captures/settings-smart-features/light/foldable-ai-ready.webp",
             "type": "image",
             "file": "settings-smart-features/light/foldable-ai-ready.webp",
-            "width": 1344,
-            "height": 1631,
+            "width": 1536,
+            "height": 1864,
             "widthDp": 768,
             "heightDp": 932
           },
@@ -12629,8 +12629,8 @@
             "src": "captures/settings-smart-features/light/foldable-ai-unavailable.webp",
             "type": "image",
             "file": "settings-smart-features/light/foldable-ai-unavailable.webp",
-            "width": 1344,
-            "height": 1631,
+            "width": 1536,
+            "height": 1864,
             "widthDp": 768,
             "heightDp": 932
           },
@@ -12638,8 +12638,8 @@
             "src": "captures/settings-smart-features/light/foldable-ai-ready.webp",
             "type": "image",
             "file": "settings-smart-features/light/foldable-ai-ready.webp",
-            "width": 1344,
-            "height": 1631,
+            "width": 1536,
+            "height": 1864,
             "widthDp": 768,
             "heightDp": 932
           }
@@ -12649,8 +12649,8 @@
             "src": "captures/settings-smart-features/light/phone-ai-ready.webp",
             "type": "image",
             "file": "settings-smart-features/light/phone-ai-ready.webp",
-            "width": 721,
-            "height": 1601,
+            "width": 1079,
+            "height": 2396,
             "widthDp": 412,
             "heightDp": 915
           },
@@ -12658,8 +12658,8 @@
             "src": "captures/settings-smart-features/light/phone-ai-unavailable.webp",
             "type": "image",
             "file": "settings-smart-features/light/phone-ai-unavailable.webp",
-            "width": 721,
-            "height": 1601,
+            "width": 1079,
+            "height": 2396,
             "widthDp": 412,
             "heightDp": 915
           },
@@ -12667,8 +12667,8 @@
             "src": "captures/settings-smart-features/light/phone-ai-ready.webp",
             "type": "image",
             "file": "settings-smart-features/light/phone-ai-ready.webp",
-            "width": 721,
-            "height": 1601,
+            "width": 1079,
+            "height": 2396,
             "widthDp": 412,
             "heightDp": 915
           }
@@ -12678,8 +12678,8 @@
             "src": "captures/settings-smart-features/light/tablet-ai-ready.webp",
             "type": "image",
             "file": "settings-smart-features/light/tablet-ai-ready.webp",
-            "width": 1470,
-            "height": 2065,
+            "width": 1680,
+            "height": 2360,
             "widthDp": 840,
             "heightDp": 1180
           },
@@ -12687,8 +12687,8 @@
             "src": "captures/settings-smart-features/light/tablet-ai-unavailable.webp",
             "type": "image",
             "file": "settings-smart-features/light/tablet-ai-unavailable.webp",
-            "width": 1470,
-            "height": 2065,
+            "width": 1680,
+            "height": 2360,
             "widthDp": 840,
             "heightDp": 1180
           },
@@ -12696,8 +12696,8 @@
             "src": "captures/settings-smart-features/light/tablet-ai-ready.webp",
             "type": "image",
             "file": "settings-smart-features/light/tablet-ai-ready.webp",
-            "width": 1470,
-            "height": 2065,
+            "width": 1680,
+            "height": 2360,
             "widthDp": 840,
             "heightDp": 1180
           }
@@ -12710,8 +12710,8 @@
               "src": "captures/settings-smart-features/dark/foldable-ai-ready.webp",
               "type": "image",
               "file": "settings-smart-features/dark/foldable-ai-ready.webp",
-              "width": 1344,
-              "height": 1631,
+              "width": 1536,
+              "height": 1864,
               "widthDp": 768,
               "heightDp": 932
             },
@@ -12719,8 +12719,8 @@
               "src": "captures/settings-smart-features/dark/foldable-ai-unavailable.webp",
               "type": "image",
               "file": "settings-smart-features/dark/foldable-ai-unavailable.webp",
-              "width": 1344,
-              "height": 1631,
+              "width": 1536,
+              "height": 1864,
               "widthDp": 768,
               "heightDp": 932
             },
@@ -12728,8 +12728,8 @@
               "src": "captures/settings-smart-features/dark/foldable-ai-ready.webp",
               "type": "image",
               "file": "settings-smart-features/dark/foldable-ai-ready.webp",
-              "width": 1344,
-              "height": 1631,
+              "width": 1536,
+              "height": 1864,
               "widthDp": 768,
               "heightDp": 932
             }
@@ -12739,8 +12739,8 @@
               "src": "captures/settings-smart-features/dark/phone-ai-ready.webp",
               "type": "image",
               "file": "settings-smart-features/dark/phone-ai-ready.webp",
-              "width": 721,
-              "height": 1601,
+              "width": 1079,
+              "height": 2396,
               "widthDp": 412,
               "heightDp": 915
             },
@@ -12748,8 +12748,8 @@
               "src": "captures/settings-smart-features/dark/phone-ai-unavailable.webp",
               "type": "image",
               "file": "settings-smart-features/dark/phone-ai-unavailable.webp",
-              "width": 721,
-              "height": 1601,
+              "width": 1079,
+              "height": 2396,
               "widthDp": 412,
               "heightDp": 915
             },
@@ -12757,8 +12757,8 @@
               "src": "captures/settings-smart-features/dark/phone-ai-ready.webp",
               "type": "image",
               "file": "settings-smart-features/dark/phone-ai-ready.webp",
-              "width": 721,
-              "height": 1601,
+              "width": 1079,
+              "height": 2396,
               "widthDp": 412,
               "heightDp": 915
             }
@@ -12768,8 +12768,8 @@
               "src": "captures/settings-smart-features/dark/tablet-ai-ready.webp",
               "type": "image",
               "file": "settings-smart-features/dark/tablet-ai-ready.webp",
-              "width": 1470,
-              "height": 2065,
+              "width": 1680,
+              "height": 2360,
               "widthDp": 840,
               "heightDp": 1180
             },
@@ -12777,8 +12777,8 @@
               "src": "captures/settings-smart-features/dark/tablet-ai-unavailable.webp",
               "type": "image",
               "file": "settings-smart-features/dark/tablet-ai-unavailable.webp",
-              "width": 1470,
-              "height": 2065,
+              "width": 1680,
+              "height": 2360,
               "widthDp": 840,
               "heightDp": 1180
             },
@@ -12786,8 +12786,8 @@
               "src": "captures/settings-smart-features/dark/tablet-ai-ready.webp",
               "type": "image",
               "file": "settings-smart-features/dark/tablet-ai-ready.webp",
-              "width": 1470,
-              "height": 2065,
+              "width": 1680,
+              "height": 2360,
               "widthDp": 840,
               "heightDp": 1180
             }
@@ -12799,8 +12799,8 @@
               "src": "captures/settings-smart-features/light/foldable-ai-ready.webp",
               "type": "image",
               "file": "settings-smart-features/light/foldable-ai-ready.webp",
-              "width": 1344,
-              "height": 1631,
+              "width": 1536,
+              "height": 1864,
               "widthDp": 768,
               "heightDp": 932
             },
@@ -12808,8 +12808,8 @@
               "src": "captures/settings-smart-features/light/foldable-ai-unavailable.webp",
               "type": "image",
               "file": "settings-smart-features/light/foldable-ai-unavailable.webp",
-              "width": 1344,
-              "height": 1631,
+              "width": 1536,
+              "height": 1864,
               "widthDp": 768,
               "heightDp": 932
             },
@@ -12817,8 +12817,8 @@
               "src": "captures/settings-smart-features/light/foldable-ai-ready.webp",
               "type": "image",
               "file": "settings-smart-features/light/foldable-ai-ready.webp",
-              "width": 1344,
-              "height": 1631,
+              "width": 1536,
+              "height": 1864,
               "widthDp": 768,
               "heightDp": 932
             }
@@ -12828,8 +12828,8 @@
               "src": "captures/settings-smart-features/light/phone-ai-ready.webp",
               "type": "image",
               "file": "settings-smart-features/light/phone-ai-ready.webp",
-              "width": 721,
-              "height": 1601,
+              "width": 1079,
+              "height": 2396,
               "widthDp": 412,
               "heightDp": 915
             },
@@ -12837,8 +12837,8 @@
               "src": "captures/settings-smart-features/light/phone-ai-unavailable.webp",
               "type": "image",
               "file": "settings-smart-features/light/phone-ai-unavailable.webp",
-              "width": 721,
-              "height": 1601,
+              "width": 1079,
+              "height": 2396,
               "widthDp": 412,
               "heightDp": 915
             },
@@ -12846,8 +12846,8 @@
               "src": "captures/settings-smart-features/light/phone-ai-ready.webp",
               "type": "image",
               "file": "settings-smart-features/light/phone-ai-ready.webp",
-              "width": 721,
-              "height": 1601,
+              "width": 1079,
+              "height": 2396,
               "widthDp": 412,
               "heightDp": 915
             }
@@ -12857,8 +12857,8 @@
               "src": "captures/settings-smart-features/light/tablet-ai-ready.webp",
               "type": "image",
               "file": "settings-smart-features/light/tablet-ai-ready.webp",
-              "width": 1470,
-              "height": 2065,
+              "width": 1680,
+              "height": 2360,
               "widthDp": 840,
               "heightDp": 1180
             },
@@ -12866,8 +12866,8 @@
               "src": "captures/settings-smart-features/light/tablet-ai-unavailable.webp",
               "type": "image",
               "file": "settings-smart-features/light/tablet-ai-unavailable.webp",
-              "width": 1470,
-              "height": 2065,
+              "width": 1680,
+              "height": 2360,
               "widthDp": 840,
               "heightDp": 1180
             },
@@ -12875,8 +12875,8 @@
               "src": "captures/settings-smart-features/light/tablet-ai-ready.webp",
               "type": "image",
               "file": "settings-smart-features/light/tablet-ai-ready.webp",
-              "width": 1470,
-              "height": 2065,
+              "width": 1680,
+              "height": 2360,
               "widthDp": 840,
               "heightDp": 1180
             }

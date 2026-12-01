@@ -65,29 +65,67 @@ A two-stage Segment Anything Model optimized for edge devices, allowing users to
 
 ## 3. Faces & People Models
 
-Used for the editor's automatic face-blur action and fully on-device Person grouping in the Library. **Both files are bundled in this module's `src/main/assets/` for the `withML` variant** and downloaded on-demand from their upstream sources in `noML` builds.
+Used for fully on-device Person grouping in the Library and the editor's automatic face-blur action. Face grouping comes in two tiers (`FaceModel`): **Balanced** (default) and **Accurate**. Both share the detector and differ in the embedder and the detection resolution (640 px for Balanced, 960 px for Accurate). **The detector and the Balanced embedder are bundled in this module's `src/main/assets/` for the `withML` variant.** The Accurate embedder is never bundled, so it is downloaded on demand in every variant that has network access. `noML` builds download everything on demand.
 
-### A. Face Detection — UltraFace RFB-320
-Lightweight single-pass face detector that powers the editor's **"Blur faces"** action.
-*   **Detector:** `version-RFB-320.onnx` (~1.3 MB)
-    *   **Source:** ONNX Model Zoo — UltraFace (Ultra-Light-Fast-Generic-Face-Detector-1MB)
-    *   **Download URL:** `https://github.com/onnx/models/raw/main/validated/vision/body_analysis/ultraface/models/version-RFB-320.onnx`
-    *   **SHA-256 Checksum:** `34cd7e60aeff28744c657de7a3dc64e872d506741de66987f3426f2b79f88017`
+### A. Face Detection — YuNet (shape-relaxed)
+Detects faces with five landmarks (eyes, nose tip, mouth corners), which the embedders need for alignment. Powers People and the editor's **"Blur faces"** action.
+*   **Detector:** `face_detection_yunet_2023mar_int8_dynamic.onnx` (~95 KB)
+    *   **Upstream:** OpenCV Zoo `opencv/face_detection_yunet`, file `face_detection_yunet_2023mar_int8.onnx`
+    *   **Upstream URL:** `https://huggingface.co/opencv/face_detection_yunet/resolve/main/face_detection_yunet_2023mar_int8.onnx`
+    *   **Upstream SHA-256:** `321aa5a6afabf7ecc46a3d06bfab2b579dc96eb5c3be7edd365fa04502ad9294`
+    *   **Modification:** upstream declares a static `1x3x640x640` input. The input height/width and the output anchor counts are declared symbolic (`H`, `W`, `N`) and the stale `value_info` entries are dropped, so the same graph runs at both tiers' resolutions. Nodes and weights are byte-identical to upstream. Produced by `export_dynamic_yunet.py` in the face model experiments.
+    *   **Download URL:** `https://raw.githubusercontent.com/IacobIonut01/ReFra/refs/heads/main/app/ml-models-pack/src/main/assets/face_detection_yunet_2023mar_int8_dynamic.onnx` (hosted in this repo because it is a modified file; do not move it, released builds download it from this exact path on `main`)
+    *   **SHA-256 Checksum:** `311c12ed8500c89b3950f68864cf0415b0a62ec1ec9e649c8a2b0347f359ac5e`
 
-### B. Face Recognition — ArcFace
-Face-embedding model (112x112 → 512-d) used to cluster the same person across photos, fully on-device. Requires the detector above.
-*   **Recognizer:** `arcface.onnx` (~130 MB)
-    *   **Source:** Hugging Face `garavv/arcface-onnx` (`arc.onnx`, redistributed as `arcface.onnx`)
-    *   **Download URL:** `https://huggingface.co/garavv/arcface-onnx/resolve/main/arc.onnx`
-    *   **SHA-256 Checksum:** `ffe014a45c9488506719d37fd578ece6661bb385535b36e8039975fa5d4683db`
+> **License & attribution:** YuNet is released under the **MIT License**. The notice below applies to the modified copy shipped here.
+>
+> ```
+> MIT License
+>
+> Copyright (c) 2020 Shiqi Yu <shiqi.yu@gmail.com>
+>
+> Permission is hereby granted, free of charge, to any person obtaining a copy
+> of this software and associated documentation files (the "Software"), to deal
+> in the Software without restriction, including without limitation the rights
+> to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+> copies of the Software, and to permit persons to whom the Software is
+> furnished to do so, subject to the following conditions:
+>
+> The above copyright notice and this permission notice shall be included in all
+> copies or substantial portions of the Software.
+>
+> THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+> IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+> FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+> AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+> LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+> OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+> SOFTWARE.
+> ```
 
-> **Note:** The bundled copies in `src/main/assets/` are byte-for-byte identical to the upstream files (verify via the SHA-256 checksums above). Detection works independently of recognition, so auto face-blur functions with only the detector installed.
+### B. Face Recognition, Balanced — SFace int8
+Face-embedding model (aligned 112x112 crop → 128-d) used to group the same person across photos, fully on-device. Requires the detector above.
+*   **Recognizer:** `face_recognition_sface_2021dec_int8.onnx` (~9.4 MB)
+    *   **Source:** OpenCV Zoo `opencv/face_recognition_sface`
+    *   **Download URL:** `https://huggingface.co/opencv/face_recognition_sface/resolve/main/face_recognition_sface_2021dec_int8.onnx`
+    *   **SHA-256 Checksum:** `2b0e941e6f16cc048c20aee0c8e31f569118f65d702914540f7bfdc14048d78a`
+
+### C. Face Recognition, Accurate — SFace fp32
+The full-precision SFace model behind the Accurate tier. Download-only; never bundled.
+*   **Recognizer:** `face_recognition_sface_2021dec.onnx` (~36.9 MB)
+    *   **Source:** OpenCV Zoo `opencv/face_recognition_sface`
+    *   **Download URL:** `https://huggingface.co/opencv/face_recognition_sface/resolve/main/face_recognition_sface_2021dec.onnx`
+    *   **SHA-256 Checksum:** `0ba9fbfa01b5270c96627c4ef784da859931e02f04419c829e83484087c34e79`
+
+> **License & attribution:** SFace is released by OpenCV Zoo under the **Apache License 2.0** (Zhong et al., "SFace: Sigmoid-Constrained Hypersphere Loss for Robust Face Recognition", arXiv:2205.12010). Upstream does not document the training data; the artifact license is Apache-2.0 and OpenCV distributes it as its reference face recognizer. The bundled int8 copy is byte-for-byte identical to the upstream file (verify via the SHA-256 checksum above).
+
+> **Note:** Detection works independently of recognition, so auto face-blur functions with only the detector installed.
 
 ---
 
 ## Large models: split & reassemble (GitHub 100 MB limit)
 
-GitHub rejects any file over 100 MB, so oversized model assets (e.g. `arcface.onnx`, ~130 MB) are **not** committed whole. Instead they are split into `<100 MB` parts committed under `src/main/model-parts/`, tracked by `src/main/model-parts/manifest.json`, and reassembled into `src/main/assets/` automatically at build time. This is model-agnostic — nothing is hard-coded to a specific file.
+GitHub rejects any file over 100 MB, so oversized model assets (e.g. `model_q4.onnx_data`, ~166 MB) are **not** committed whole. Instead they are split into `<100 MB` parts committed under `src/main/model-parts/`, tracked by `src/main/model-parts/manifest.json`, and reassembled into `src/main/assets/` automatically at build time. This is model-agnostic — nothing is hard-coded to a specific file.
 
 Gradle tasks (module `:ml-models`):
 
@@ -100,7 +138,7 @@ Gradle tasks (module `:ml-models`):
 2. Run `./gradlew :ml-models:splitLargeModels`.
 3. Commit the generated `src/main/model-parts/` parts + `manifest.json` and the `.gitignore` change. **Do not** commit the reassembled file in `assets/` (it is git-ignored).
 
-Config lives at the top of `ml-models/build.gradle.kts` (`mlSourceDirs`, `mlPartsDir`, `mlMaxBytes`, `mlPartBytes`). Manual reassembly for inspection: `cat src/main/model-parts/arcface.onnx.part* > src/main/assets/arcface.onnx`.
+Config lives at the top of `ml-models/build.gradle.kts` (`mlSourceDirs`, `mlPartsDir`, `mlMaxBytes`, `mlPartBytes`). Manual reassembly for inspection: `cat src/main/model-parts/model_q4.onnx_data.part* > src/main/assets/model_q4.onnx_data`.
 
 ---
 

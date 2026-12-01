@@ -46,7 +46,6 @@ app/ml-models-pack/src/main/assets/merges.txt
 app/commonApp/src/androidDeviceTest/assets/com.dot.gallery.data.InternalDatabase
 
 # >>> ml-models split (managed) — reassembled at build time, do not commit
-app/ml-models-pack/src/main/assets/arcface.onnx
 app/ml-models-pack/src/main/assets/model_q4.onnx_data
 app/ml-models-pack/src/main/assets/vision_encoder_q4.onnx_data
 # <<< ml-models split (managed)

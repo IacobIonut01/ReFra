@@ -34,8 +34,9 @@ fun approxBytesOf(group: ModelGroup): Long = when (group) {
     ModelGroup.SEARCH_CLIP -> SearchModel.CLIP.approxSizeBytes
     ModelGroup.SEARCH_EG2 -> SearchModel.EMBEDDING_GEMMA_2.approxSizeBytes
     ModelGroup.CUTOUT -> 44L * 1_048_576L
-    ModelGroup.FACE_DETECT -> 1_363_149L
-    ModelGroup.FACE_RECOGNITION -> 130L * 1_048_576L
+    ModelGroup.FACE_DETECT -> 97_484L
+    ModelGroup.FACE_RECOGNITION -> 9_896_933L
+    ModelGroup.FACE_RECOGNITION_ACCURATE -> 38_696_353L
 }
 
 /**

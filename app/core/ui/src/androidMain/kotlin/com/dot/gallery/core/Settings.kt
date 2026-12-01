@@ -410,8 +410,8 @@ object Settings {
         private val FACE_MODEL = stringPreferencesKey("smart_features_face_model")
 
         /**
-         * The face grouping quality tier. Defaults to [FaceModel.STANDARD]; a stored tier whose
-         * models are not published yet resolves to the default.
+         * The face grouping quality tier. Defaults to [FaceModel.BALANCED]; a stored tier that is
+         * retired or not published yet resolves to the default.
          */
         fun faceModel(context: Context): Flow<FaceModel> =
             context.activeDataStore.data.map { prefs -> FaceModel.resolve(prefs[FACE_MODEL]) }

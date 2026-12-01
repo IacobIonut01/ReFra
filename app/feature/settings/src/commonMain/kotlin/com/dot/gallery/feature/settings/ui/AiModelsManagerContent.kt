@@ -113,6 +113,8 @@ import com.dot.gallery.feature.settings.generated.resources.ai_models_group_cuto
 import com.dot.gallery.feature.settings.generated.resources.ai_models_group_face_detect_desc
 import com.dot.gallery.feature.settings.generated.resources.ai_models_group_face_detect_purpose
 import com.dot.gallery.feature.settings.generated.resources.ai_models_group_face_detect_title
+import com.dot.gallery.feature.settings.generated.resources.ai_models_group_face_recognition_accurate_desc
+import com.dot.gallery.feature.settings.generated.resources.ai_models_group_face_recognition_accurate_title
 import com.dot.gallery.feature.settings.generated.resources.ai_models_group_face_recognition_desc
 import com.dot.gallery.feature.settings.generated.resources.ai_models_group_face_recognition_purpose
 import com.dot.gallery.feature.settings.generated.resources.ai_models_group_face_recognition_title
@@ -624,16 +626,24 @@ internal fun modelLabels(group: ModelGroup): ModelLabels = when (group) {
         purpose = stringResource(Res.string.ai_models_group_face_detect_purpose),
         description = stringResource(Res.string.ai_models_group_face_detect_desc),
         sourceLabel = stringResource(Res.string.ai_models_source_face_detect_url),
-        sourceUrl = "https://github.com/onnx/models/tree/main/validated/vision/body_analysis/ultraface",
-        approxBytes = 1_363_149L,
+        sourceUrl = "https://huggingface.co/opencv/face_detection_yunet",
+        approxBytes = approxBytesOf(ModelGroup.FACE_DETECT),
     )
     ModelGroup.FACE_RECOGNITION -> ModelLabels(
         title = stringResource(Res.string.ai_models_group_face_recognition_title),
         purpose = stringResource(Res.string.ai_models_group_face_recognition_purpose),
         description = stringResource(Res.string.ai_models_group_face_recognition_desc),
         sourceLabel = stringResource(Res.string.ai_models_source_face_recognition_url),
-        sourceUrl = "https://huggingface.co/garavv/arcface-onnx",
-        approxBytes = 130L * 1_048_576L,
+        sourceUrl = "https://huggingface.co/opencv/face_recognition_sface",
+        approxBytes = approxBytesOf(ModelGroup.FACE_RECOGNITION),
+    )
+    ModelGroup.FACE_RECOGNITION_ACCURATE -> ModelLabels(
+        title = stringResource(Res.string.ai_models_group_face_recognition_accurate_title),
+        purpose = stringResource(Res.string.ai_models_group_face_recognition_purpose),
+        description = stringResource(Res.string.ai_models_group_face_recognition_accurate_desc),
+        sourceLabel = stringResource(Res.string.ai_models_source_face_recognition_url),
+        sourceUrl = "https://huggingface.co/opencv/face_recognition_sface",
+        approxBytes = approxBytesOf(ModelGroup.FACE_RECOGNITION_ACCURATE),
     )
 }
 

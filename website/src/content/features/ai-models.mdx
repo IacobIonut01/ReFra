@@ -21,7 +21,7 @@ The summary at the top counts how many models are ready and how much space they 
 | Feature | Download | What it unlocks |
 | --- | --- | --- |
 | **Smart search** | ~150–320 MB, by engine | Descriptive text search, visual similarity search, and automatic [categories](/ReFra/features/categories). |
-| **Face grouping** | ~131 MB | Grouping the same person across photos in [People](/ReFra/features/people), and the editor's **Blur faces** and **Mosaic faces** markup actions. |
+| **Face grouping** | ~9.5 MB, or ~37 MB on **Accurate** | Grouping the same person across photos in [People](/ReFra/features/people), and the editor's **Blur faces** and **Mosaic faces** markup actions. |
 | **Subject cutout** | ~44 MB | [Subject cutout](/ReFra/features/subject-cutout) in the viewer and the editor's **Cutout** and **Remove background** tools. |
 
 Tap a feature to open its page: what it does, a preview, its options, and one button that downloads the models and turns the feature on, such as **Download & turn on search**. Once installed, the same button removes the models after a confirmation. The Smart search page also holds the **Categories** row, which opens the categories manager once the search models are ready; see [categories](/ReFra/features/categories). A **Text recognition** row in the hub covers the on-device OCR language packs instead of the model groups.
@@ -43,7 +43,18 @@ CLIP is the default and the lighter option; EmbeddingGemma 2 is more accurate, m
 
 ## Face grouping quality
 
-The Face grouping page has a **Quality** choice that decides how faces are found and compared. **Standard** (UltraFace and ArcFace) is the one available now; **Fast** and **Accurate** are listed as **Coming soon**. Changing the quality scans your photos again, because each tier compares faces in its own way.
+The Face grouping page has a **Quality** choice that decides how faces are found and compared. Both tiers find faces with the YuNet detector and compare them with SFace:
+
+| | Balanced | Accurate |
+| --- | --- | --- |
+| Download size | ~9.5 MB | ~37 MB |
+| Detector resolution | 640 px | 960 px |
+| Face comparison | 8-bit SFace | Full-precision SFace |
+| Scan time | Shorter | Longer |
+
+**Balanced** is the default. **Accurate** runs the detector at a higher resolution, so it finds smaller faces.
+
+Each tier row shows **In use** or **Ready** with its size on disk, a download percentage, the size left to download, or **Not available in this build**. Tapping a tier selects it. If its models are already on the device, the app schedules a new People scan; otherwise the page's download button fetches them, and the scan follows the download. The tiers share the detector, so a second tier only downloads its own comparison model. Changing the quality scans your photos again, because each tier compares faces in its own way.
 
 ## Scan options
 
@@ -54,7 +65,7 @@ The feature pages for Smart search and Face grouping share two options:
 
 ## Bundled and offline builds
 
-- On a build that bundles the models, the button reads **Install** and restores the bundled copies with no download; the status reads **Preparing…** while they are set up.
+- On a build that bundles the models, the button reads **Install** and restores the bundled copies with no download; the status reads **Preparing…** while they are set up. **Accurate** face grouping is not bundled and always downloads, so an offline build with bundled models shows it as **Not available in this build**.
 - On an offline build without bundled models, missing models cannot be downloaded, and the feature says so. A feature the build does not include shows **Not available in this build**.
 
 After installing new models, run a refresh under **Smart Features data** so existing media gets indexed; see [Smart Features data](/ReFra/features/smart-scan).

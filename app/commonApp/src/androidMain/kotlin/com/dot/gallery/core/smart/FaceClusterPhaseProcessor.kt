@@ -16,7 +16,6 @@ import com.dot.gallery.data.entity.DetectedFaceEntity
 import com.dot.gallery.data.entity.FaceClusterEntity
 import com.dot.gallery.data.entity.FaceLinkKind
 import com.dot.gallery.data.entity.PersonEntity
-import com.dot.gallery.core.ml.ModelGroup
 import com.dot.gallery.data.InternalDatabase
 import com.dot.gallery.data.entity.SmartScanPhase
 import com.dot.gallery.domain.model.Media
@@ -56,11 +55,13 @@ class FaceClusterPhaseProcessor @Inject constructor(
 ) : MediaPhaseProcessor(repository, database) {
     override val phase = SmartScanPhase.FACE_CLUSTER
     override val revision: String
-        get() = faceClusterRevision(
-            modelManager.activeFaceModel,
-            modelManager.processorRevision(ModelGroup.FACE_DETECT),
-            modelManager.processorRevision(ModelGroup.FACE_RECOGNITION),
-        )
+        get() = modelManager.activeFaceModel.let { model ->
+            faceClusterRevision(
+                model,
+                modelManager.processorRevision(model.detectorGroup),
+                modelManager.processorRevision(model.embedderGroup),
+            )
+        }
 
     override suspend fun process(context: SmartScanPhaseContext): SmartScanPhaseResult {
         if (!BuildConfig.ENABLE_INDEXING) return SmartScanPhaseResult.Blocked("indexing_disabled")
