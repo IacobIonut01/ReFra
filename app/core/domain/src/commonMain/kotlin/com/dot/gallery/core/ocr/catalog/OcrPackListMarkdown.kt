@@ -14,22 +14,24 @@ object OcrPackListMarkdown {
     fun render(catalog: OcrModelCatalog, englishNames: Map<String, String>): String = buildString {
         val resolver = OcrDependencyResolver(catalog)
         val detector = catalog.models.first { it.role == OcrModelRole.DETECTOR }
+        val orientation = catalog.models.filter { it.role == OcrModelRole.ORIENTATION }
         fun name(tag: String) = englishNames[tag] ?: tag
         appendLine("# ReFra text recognition packs")
         appendLine()
-        appendLine("<!-- Generated from model-catalog-v1.json by OcrCatalogCoverageTest. Do not edit by hand. -->")
+        appendLine("<!-- Generated from model-catalog-v2.json by OcrCatalogCoverageTest. Do not edit by hand. -->")
         appendLine()
-        appendLine("ReFra reads text in photos on the device with PaddlePaddle PP-OCRv5 mobile models (Apache-2.0).")
+        appendLine("ReFra reads text in photos on the device with PaddlePaddle PP-OCRv6 small and PP-OCRv5 mobile models (Apache-2.0).")
         appendLine("Versions without internet access cannot download packs. Download the files below on another device,")
         appendLine("copy them to the phone, then open **Settings › Smart features › Text recognition › Language packs ›")
         appendLine("Add model files** and pick them. ReFra accepts a file only when its size and SHA-256 match this list;")
         appendLine("file names do not matter.")
         appendLine()
-        appendLine("Every pack needs the shared **text finder** once. Each pack adds one recognizer file.")
+        appendLine("Every pack needs the shared **text finder** and **text direction** models once. Each pack adds one recognizer file.")
         appendLine()
-        appendLine("## Text finder (needed once)")
+        appendLine("## Text finder and text direction (needed once)")
         appendLine()
         appendModel(detector)
+        orientation.forEach { appendModel(it) }
         appendLine("## Language packs")
         appendLine()
         for (pack in catalog.packs) {

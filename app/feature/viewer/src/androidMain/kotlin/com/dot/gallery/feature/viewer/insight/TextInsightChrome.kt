@@ -76,9 +76,9 @@ fun TextInsightChrome(
             ) {
                 TextSelectionControls(
                     count = selection.count,
-                    allSelected = selection.count == selected.lines.size,
+                    allSelected = selection.count == selected.units.size,
                     onClose = holder::close,
-                    onSelectAll = { holder.update(TextSelection.all(selected.lines.size)) },
+                    onSelectAll = { holder.update(TextSelection.all(selected)) },
                 )
                 TextSelectionBar(
                     showSearch = !isVault,

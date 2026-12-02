@@ -17,6 +17,7 @@ import androidx.lifecycle.ProcessLifecycleOwner
 import com.dot.gallery.core.work.WorkComponentHolder
 import com.dot.gallery.core.work.NetworkConstraintGuard
 import com.dot.gallery.core.workers.EditorExportBridgeHolder
+import com.dot.gallery.core.workers.requeueUpgradedOcrPacks
 import com.dot.gallery.editor.GalleryEditorExportBridge
 import com.dot.gallery.editor.GalleryRawDecoder
 import com.dot.gallery.editor.android.EditorExportDispatch
@@ -407,6 +408,10 @@ class GalleryApp : Application(), SingletonSketch.Factory, ComponentOwner {
                             modelManager.initializeModels()
                         }
                     }.onFailure { if (it is CancellationException) throw it }
+                },
+                async {
+                    runCatching { scheduler.requeueUpgradedOcrPacks(applicationContext, component.ocrPackStore) }
+                        .onFailure { if (it is CancellationException) throw it }
                 },
                 cloudInitialization
             ).awaitAll()

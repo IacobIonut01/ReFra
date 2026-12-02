@@ -21,6 +21,7 @@ data class OcrCatalogModel(
     val preprocessing: OcrPreprocessing,
     val detectorContract: OcrDetectorContract? = null,
     val recognizerContract: OcrRecognizerContract? = null,
+    val orientationContract: OcrOrientationContract? = null,
 ) {
     /** The ONNX file, the only artifact that is downloaded or picked by the user. */
     val onnx: OcrArtifact get() = artifacts.first { it.fileName.endsWith(".onnx") }

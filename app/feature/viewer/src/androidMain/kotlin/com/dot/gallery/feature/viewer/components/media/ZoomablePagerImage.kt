@@ -54,6 +54,7 @@ import com.dot.gallery.feature.viewer.insight.TextOverlay
 import com.dot.gallery.feature.viewer.insight.TextSelection
 import com.dot.gallery.feature.viewer.insight.lineAtScreen
 import com.dot.gallery.feature.viewer.insight.nearestLineAtScreen
+import com.dot.gallery.feature.viewer.insight.nearestUnitAtScreen
 import com.dot.gallery.feature.viewer.insight.selectionHandleAt
 import com.dot.gallery.feature.viewer.insight.hitTestCodes
 import com.dot.gallery.feature.viewer.insight.insightKey
@@ -91,6 +92,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -844,12 +846,22 @@ fun <T : Media> ZoomablePagerImage(
                 val handleDrag = textHandleRef[0](down.position)
                 if (handleDrag != null) {
                     down.consume()
+                    var dragging = false
+                    var released: PointerInputChange = down
                     while (true) {
                         val event = awaitPointerEvent(PointerEventPass.Initial)
-                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                        if (!dragging && event.changes.count { it.pressed } > 1) return@awaitEachGesture
+                        val change = event.changes.firstOrNull { it.id == down.id } ?: return@awaitEachGesture
                         change.consume()
+                        released = change
+                        if (!dragging && (change.position - down.position).getDistance() > viewConfiguration.touchSlop) {
+                            dragging = true
+                        }
                         if (!change.pressed) break
-                        handleDrag(change.position)
+                        if (dragging) handleDrag(change.position)
+                    }
+                    if (!dragging && released.uptimeMillis - down.uptimeMillis < viewConfiguration.longPressTimeoutMillis) {
+                        textTapRef[0](released.position)
                     }
                     return@awaitEachGesture
                 }
@@ -1049,11 +1061,16 @@ fun <T : Media> ZoomablePagerImage(
             val line = insight.lineAtScreen(zoomState.zoomable, offset)
             when {
                 pageSelection != null -> {
-                    if (line >= 0) textHolder.update(TextSelection.single(line))
+                    if (line >= 0) {
+                        val single = TextSelection.single(insight.nearestUnitAtScreen(zoomState.zoomable, offset, line))
+                        textHolder.update(
+                            if (pageSelection == single) TextSelection.line(insight, line) ?: single else single
+                        )
+                    }
                     true
                 }
                 line >= 0 -> {
-                    textHolder.start(insight, TextSelection.single(line))
+                    textHolder.start(insight, TextSelection.single(insight.nearestUnitAtScreen(zoomState.zoomable, offset, line)))
                     true
                 }
                 else -> false
@@ -1067,7 +1084,8 @@ fun <T : Media> ZoomablePagerImage(
             ?: return@handle null
         val drag: (Offset) -> Unit = { position ->
             val current = textHolder?.selection ?: selection
-            val index = insight.nearestLineAtScreen(zoomState.zoomable, position)
+            val line = insight.nearestLineAtScreen(zoomState.zoomable, position)
+            val index = insight.nearestUnitAtScreen(zoomState.zoomable, position, line)
             textHolder?.update(if (start) current.withStart(index) else current.withEnd(index))
         }
         drag

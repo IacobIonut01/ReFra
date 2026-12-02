@@ -32,9 +32,11 @@ import com.dot.gallery.core.ocr.geometry.OcrSeamMerge
 import com.dot.gallery.core.ocr.geometry.PixelQuad
 import com.dot.gallery.core.ocr.text.CtcDecodeResult
 import com.dot.gallery.core.ocr.text.CtcDecoder
+import com.dot.gallery.core.ocr.text.OcrScriptMask
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.FloatBuffer
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -49,6 +51,8 @@ class PpOcrV5Engine(
     /** Longest side the detector reads (see [OcrDetectorInput]); lower trades small text for memory and time. */
     private val detectorMaxSide: Int = OcrDetectorInput.MAX_SIDE,
 ) {
+    private val scriptMasks = ConcurrentHashMap<String, BooleanArray>()
+
     /** Closes the ONNX sessions (low memory, switch off, packs changed); the next read reopens them. */
     suspend fun releaseSessions() = sessionManager.release()
 
@@ -83,10 +87,20 @@ class PpOcrV5Engine(
             supportsRegionDecoding = source.supportsRegionDecode,
         ) ?: throw IllegalArgumentException("Unsupported OCR source dimensions")
         val detector = models.detectorFor(packIds)
+        val orientation = models.orientationFor(packIds)
         val packs = models.packsFor(packIds)
-        val recognizers = packs.map { models.recognizerFor(it.id) }
-        // One router per photo: the pack that reads most of its lines goes first for the rest.
-        val router = OcrPackRouter(packs.map { it.id })
+        val recognizers = OcrReaders.plan(packs.map { it.id }) { models.recognizerFor(it).id }.map { reader ->
+            val scripts = reader.packIds.mapNotNull { models.catalog.pack(it)?.scripts }.flatten().distinct()
+            ActiveReader(
+                id = reader.id,
+                primaryPackId = reader.primary,
+                model = models.recognizerFor(reader.primary),
+                scripts = scripts,
+                rightToLeft = scripts.any { it in RIGHT_TO_LEFT_SCRIPTS },
+            )
+        }
+        // One router per photo: the reader that reads most of its lines goes first for the rest.
+        val router = OcrPackRouter(recognizers.map { it.id })
         val recognized = ArrayList<RecognizedLine>()
         val detectionsPerTile = if (plan.tiles.size == 1) {
             OcrLimits.MAX_LINES
@@ -100,6 +114,7 @@ class PpOcrV5Engine(
                 source = source,
                 tile = tile,
                 detector = detector,
+                orientation = orientation,
                 recognizers = recognizers,
                 router = router,
                 priority = priority,
@@ -116,7 +131,8 @@ class PpOcrV5Engine(
         source: OcrMediaSource,
         tile: OcrTile,
         detector: OcrCatalogModel,
-        recognizers: List<OcrCatalogModel>,
+        orientation: OcrCatalogModel?,
+        recognizers: List<ActiveReader>,
         router: OcrPackRouter,
         priority: OcrRequestPriority,
         sourceWidth: Int,
@@ -144,6 +160,7 @@ class PpOcrV5Engine(
                     bitmap = bitmap,
                     tile = tile,
                     detector = detector,
+                    orientation = orientation,
                     recognizers = recognizers,
                     router = router,
                     priority = priority,
@@ -164,7 +181,8 @@ class PpOcrV5Engine(
         bitmap: Bitmap,
         tile: OcrTile,
         detector: OcrCatalogModel,
-        recognizers: List<OcrCatalogModel>,
+        orientation: OcrCatalogModel?,
+        recognizers: List<ActiveReader>,
         router: OcrPackRouter,
         priority: OcrRequestPriority,
         sourceWidth: Int,
@@ -196,11 +214,12 @@ class PpOcrV5Engine(
                     val crop = if (rotated) rotateBitmap(rawCrop, -90f).also { rawCrop.recycle() } else rawCrop
                     crops += LineCrop(index, quad, crop, rotated)
                 }
+                if (orientation != null) orientCrops(crops, orientation, priority)
                 val reads = readLines(crops.map(LineCrop::bitmap), recognizers, router, priority)
                 for ((slot, crop) in crops.withIndex()) {
                     val read = reads[slot] ?: continue
                     val candidate = read.candidate.takeIf {
-                        it.result.text.isNotBlank() && it.calibratedConfidence >= MIN_LINE_CONFIDENCE
+                        OcrLineAcceptance.accepts(it.result.text, it.calibratedConfidence)
                     } ?: continue
                     val local = crop.quad.toNormalizedQuad(bitmap.width, bitmap.height)
                     val sourceQuad = OcrTileTransform.toNormalizedSource(local, tile, sourceWidth, sourceHeight)
@@ -209,7 +228,7 @@ class PpOcrV5Engine(
                         sourceQuad = sourceQuad,
                         candidate = candidate,
                         rotated = crop.rotated,
-                        flipped = read.flipped,
+                        flipped = read.flipped != crop.classifierFlipped,
                     )
                 }
             } finally {
@@ -232,40 +251,40 @@ class PpOcrV5Engine(
      */
     private suspend fun readLines(
         crops: List<Bitmap>,
-        recognizers: List<OcrCatalogModel>,
+        readers: List<ActiveReader>,
         router: OcrPackRouter,
         priority: OcrRequestPriority,
     ): List<LineRead?> {
         if (crops.isEmpty()) return emptyList()
-        val byPack = recognizers.associateBy(::packIdOf)
+        val byReader = readers.associateBy(ActiveReader::id)
         val best = arrayOfNulls<Candidate>(crops.size)
-        for ((attempt, packId) in router.order().withIndex()) {
-            val model = byPack[packId] ?: continue
+        for ((attempt, readerId) in router.order().withIndex()) {
+            val reader = byReader[readerId] ?: continue
             val targets = crops.indices.filter {
                 attempt == 0 || OcrPackRouter.needsAnotherPack(best[it]?.calibratedConfidence)
             }
             if (targets.isEmpty()) break
-            val read = recognizeBatch(targets.map(crops::get), model, priority)
+            val read = recognizeBatch(targets.map(crops::get), reader, priority)
             targets.forEachIndexed { slot, index ->
                 val candidate = read[slot] ?: return@forEachIndexed
                 val current = best[index]
                 if (current == null || candidate.calibratedConfidence > current.calibratedConfidence ||
-                    (candidate.calibratedConfidence == current.calibratedConfidence && candidate.packId < current.packId)
+                    (candidate.calibratedConfidence == current.calibratedConfidence && candidate.readerId < current.readerId)
                 ) best[index] = candidate
             }
         }
-        best.forEach { it?.let { candidate -> router.record(candidate.packId) } }
+        best.forEach { it?.let { candidate -> router.record(candidate.readerId) } }
 
         val flipped = BooleanArray(crops.size)
         val unsure = crops.indices.filter { index ->
             best[index]?.let { OcrPackRouter.triesFlip(it.calibratedConfidence) } == true
         }
-        for ((packId, indices) in unsure.groupBy { best[it]!!.packId }) {
-            val model = byPack[packId] ?: continue
+        for ((readerId, indices) in unsure.groupBy { best[it]!!.readerId }) {
+            val reader = byReader[readerId] ?: continue
             val turned = ArrayList<Bitmap>(indices.size)
             try {
                 indices.forEach { turned += rotateBitmap(crops[it], 180f) }
-                val read = recognizeBatch(turned, model, priority)
+                val read = recognizeBatch(turned, reader, priority)
                 indices.forEachIndexed { slot, index ->
                     val candidate = read[slot] ?: return@forEachIndexed
                     if (OcrPackRouter.prefersFlipped(best[index]!!.calibratedConfidence, candidate.calibratedConfidence)) {
@@ -278,6 +297,51 @@ class PpOcrV5Engine(
             }
         }
         return List(crops.size) { index -> best[index]?.let { LineRead(it, flipped[index]) } }
+    }
+
+    /**
+     * Turns each crop the orientation model reads as upside down (its 180° probability reaches the
+     * contract threshold) before recognition, so the recognizers read it the right way up.
+     */
+    private suspend fun orientCrops(crops: List<LineCrop>, model: OcrCatalogModel, priority: OcrRequestPriority) {
+        val contract = model.orientationContract ?: return
+        val classes = contract.labels.size
+        val width = model.preprocessing.resize.width
+        val height = model.preprocessing.resize.height
+        val sample = 3 * height * width
+        for (batch in crops.indices.chunked(ORIENTATION_BATCH)) {
+            currentCoroutineContext().ensureActive()
+            val input = directFloats(batch.size * sample)
+            batch.forEachIndexed { slot, index ->
+                val source = crops[index].bitmap
+                val resized = Bitmap.createScaledBitmap(source, width, height, true)
+                try {
+                    val pixels = IntArray(width * height)
+                    resized.getPixels(pixels, 0, width, 0, 0, width, height)
+                    normalizeInto(input, slot * sample, pixels, width, height, width, model, defaultMean = 0f, defaultStd = 1f)
+                } finally {
+                    if (resized !== source) resized.recycle()
+                }
+            }
+            input.rewind()
+            val output = sessionManager.run(
+                model,
+                priority,
+                input,
+                longArrayOf(batch.size.toLong(), 3, height.toLong(), width.toLong()),
+            ) { result -> firstOutput(result) }
+            if (output.values.size < batch.size * classes) continue
+            batch.forEachIndexed { slot, index ->
+                val turnProbability = output.values[slot * classes + contract.flipLabelIndex]
+                if (turnProbability >= contract.threshold.toFloat()) {
+                    val crop = crops[index]
+                    val turned = rotateBitmap(crop.bitmap, 180f)
+                    crop.bitmap.recycle()
+                    crop.bitmap = turned
+                    crop.classifierFlipped = true
+                }
+            }
+        }
     }
 
     private suspend fun detect(
@@ -328,9 +392,10 @@ class PpOcrV5Engine(
     /** Reads [crops] with one recognizer, in width-sorted batches; one result per crop, in order. */
     private suspend fun recognizeBatch(
         crops: List<Bitmap>,
-        model: OcrCatalogModel,
+        reader: ActiveReader,
         priority: OcrRequestPriority,
     ): List<Candidate?> {
+        val model = reader.model
         val height = model.preprocessing.resize.height
         val minimumWidth = model.preprocessing.resize.width
         val textWidths = crops.map {
@@ -370,7 +435,7 @@ class PpOcrV5Engine(
             batch.forEachIndexed { slot, index ->
                 val start = (slot * rowSize).toInt()
                 val row = output.values.copyOfRange(start, start + rowSize.toInt())
-                results[index] = decodeLine(row, timeSteps, classCount, model, textWidths[index].toFloat() / inputWidth)
+                results[index] = decodeLine(row, timeSteps, classCount, reader, textWidths[index].toFloat() / inputWidth)
             }
         }
         return results.toList()
@@ -380,10 +445,12 @@ class PpOcrV5Engine(
         values: FloatArray,
         timeSteps: Int,
         classCount: Int,
-        model: OcrCatalogModel,
+        reader: ActiveReader,
         contentFraction: Float,
     ): Candidate? {
+        val model = reader.model
         val contract = model.recognizerContract ?: return null
+        val allowed = if (contract.maskToPackScripts) scriptMask(reader, classCount) else null
         val decoded = CtcDecoder.decode(
             values,
             timeSteps,
@@ -391,12 +458,22 @@ class PpOcrV5Engine(
             models.dictionary(model),
             contract.ctcBlankIndex,
             probabilities = contract.outputInterpretation == "PROBABILITIES",
-            reverseVisualOrder = readsRightToLeft(model),
+            reverseVisualOrder = reader.rightToLeft,
+            allowed = allowed,
         ) ?: return null
         val average = decoded.tokens.map { it.confidence }.average().takeIf(Double::isFinite)?.toFloat() ?: 0f
         val calibrated = (average * contract.confidenceCalibration.scale + contract.confidenceCalibration.offset)
             .toFloat().coerceIn(0f, 1f)
-        return Candidate(packIdOf(model), decoded, calibrated, contentFraction)
+        return Candidate(reader.primaryPackId, reader.id, decoded, calibrated, contentFraction)
+    }
+
+    /** Which classes a shared recognizer may emit for its packs' scripts; computed once per reader and class count. */
+    private fun scriptMask(reader: ActiveReader, classCount: Int): BooleanArray {
+        val contract = reader.model.recognizerContract ?: error("No recognizer contract")
+        val key = "${reader.id}|$classCount|${reader.scripts.sorted().joinToString(",")}"
+        return scriptMasks.getOrPut(key) {
+            OcrScriptMask.allowedClasses(models.dictionary(reader.model), classCount, contract.ctcBlankIndex, reader.scripts)
+        }
     }
 
     /**
@@ -453,14 +530,6 @@ class PpOcrV5Engine(
         return FlatTensor(IntArray(shape.size) { shape[it].toInt() }, values)
     }
 
-    /** Whether [model] is the recognizer of a right-to-left script pack (its output is in visual order). */
-    private fun readsRightToLeft(model: OcrCatalogModel): Boolean = models.catalog.packs.any { pack ->
-        model.id in pack.rootModelIds && pack.scripts.any { it in RIGHT_TO_LEFT_SCRIPTS }
-    }
-
-    private fun packIdOf(model: OcrCatalogModel): String =
-        models.catalog.packs.firstOrNull { model.id in it.rootModelIds }?.id ?: model.id
-
     private fun buildDocument(
         width: Int,
         height: Int,
@@ -512,12 +581,15 @@ class PpOcrV5Engine(
             codePoints += addedCodePoints
             val lineIndex = lines.size
             val lineId = stableOcrId(item.candidate.packId, lineIndex, text, item.sourceQuad.points)
-            val words = item.candidate.result.words
-                .take(OcrLimits.MAX_TOKENS - wordReadingIndex)
-                .map { word ->
-                    // From the CTC time steps, not the token count: letters are not evenly spaced, the
-                    // input is padded past the text, and right-to-left tokens run backwards.
-                    val (spanStart, spanEnd) = item.candidate.result.wordSpan(word, item.candidate.contentFraction)
+            val keptWords = item.candidate.result.words.take(OcrLimits.MAX_TOKENS - wordReadingIndex)
+            // From the CTC time steps, not the token count: letters are not evenly spaced, the
+            // input is padded past the text, and right-to-left tokens run backwards.
+            val spans = OcrCropGeometry.contiguousSpans(
+                keptWords.map { item.candidate.result.wordSpan(it, item.candidate.contentFraction) }
+            )
+            val words = keptWords
+                .mapIndexed { index, word ->
+                    val (spanStart, spanEnd) = spans[index]
                     // Text read turned 180° runs from the far end of the quad.
                     val (leftFraction, rightFraction) = if (item.flipped) 1f - spanEnd to 1f - spanStart else spanStart to spanEnd
                     OcrWord(
@@ -603,8 +675,21 @@ class PpOcrV5Engine(
         .asFloatBuffer()
 
     private data class FlatTensor(val shape: IntArray, val values: FloatArray)
+
+    /** A recognizer model with the packs that share it, as read for one photo. */
+    private class ActiveReader(
+        val id: String,
+        /** The pack a line read by this reader is attributed to. */
+        val primaryPackId: String,
+        val model: OcrCatalogModel,
+        val scripts: List<String>,
+        val rightToLeft: Boolean,
+    )
+
     private data class Candidate(
+        /** The reader's primary pack. */
         val packId: String,
+        val readerId: String,
         val result: CtcDecodeResult,
         val calibratedConfidence: Float,
         /** Share of the recognizer input width the text filled before padding. */
@@ -619,7 +704,10 @@ class PpOcrV5Engine(
         /** The text was read turned 180°: it runs the other way along the quad. */
         val flipped: Boolean = false,
     )
-    private class LineCrop(val index: Int, val quad: PixelQuad, val bitmap: Bitmap, val rotated: Boolean)
+    private class LineCrop(val index: Int, val quad: PixelQuad, var bitmap: Bitmap, val rotated: Boolean) {
+        /** The orientation model turned the crop 180°; the text runs the other way along the quad. */
+        var classifierFlipped: Boolean = false
+    }
     private class LineRead(val candidate: Candidate, val flipped: Boolean)
     private data class TileResult(val lines: List<RecognizedLine>)
     private companion object {
@@ -627,9 +715,9 @@ class PpOcrV5Engine(
         const val MAX_RAW_DETECTIONS = OcrLimits.MAX_LINES * 2
         const val MIN_DETECTIONS_PER_TILE = 16
         const val MAX_DETECTOR_PIXELS = OcrLimits.MAX_DECODE_BYTES / 4L
-        const val MIN_LINE_CONFIDENCE = 0.30f
         const val VERTICAL_LINE_RATIO = 1.25f
         const val LINES_PER_CHUNK = 48
+        const val ORIENTATION_BATCH = 6
         const val TAG = "ml.ocr"
         val RIGHT_TO_LEFT_SCRIPTS = setOf("Arab", "Hebr", "Syrc", "Thaa")
     }

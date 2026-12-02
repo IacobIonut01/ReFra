@@ -162,7 +162,8 @@ class OcrIndexPhaseProcessor @Inject constructor(
                 finishFailure(item, owner, resultRevision, "ocr_timeout")
                 failed++
             } catch (e: Exception) {
-                printWarn(TAG, "Reading a photo for the text index failed", mapOf("media" to item.id.toString(), "error" to e.toString()))
+                val origin = e.stackTrace.take(3).joinToString(" < ") { "${it.fileName}:${it.lineNumber}" }
+                printWarn(TAG, "Reading a photo for the text index failed: $e at $origin", mapOf("media" to item.id.toString(), "error" to e.toString()))
                 finishFailure(item, owner, resultRevision, "ocr_inference_failed")
                 failed++
             }

@@ -25,7 +25,7 @@ class TextSelectionHolder {
 
     val active: Boolean get() = selection != null
 
-    fun start(insight: TextInsight, selection: TextSelection = TextSelection.all(insight.lines.size)) {
+    fun start(insight: TextInsight, selection: TextSelection = TextSelection.all(insight)) {
         this.insight = insight
         this.selection = selection
     }
@@ -41,8 +41,8 @@ class TextSelectionHolder {
 
     val selectedText: String
         get() {
-            val lines = insight?.lines?.map { it.text } ?: return ""
-            return selection?.text(lines).orEmpty()
+            val insight = insight ?: return ""
+            return selection?.text(insight).orEmpty()
         }
 }
 

@@ -11,8 +11,10 @@ import com.dot.gallery.core.insight.ImageQuad
 import com.dot.gallery.core.insight.Insight
 import com.dot.gallery.core.insight.TextInsight
 import com.dot.gallery.core.insight.TextLine
+import com.dot.gallery.core.insight.TextWord
 import com.dot.gallery.core.logging.printDebug
 import com.dot.gallery.core.logging.printWarn
+import com.dot.gallery.core.ocr.domain.NormalizedQuad
 import com.dot.gallery.core.ocr.domain.OcrDocument
 import com.dot.gallery.core.ocr.domain.OcrLimits
 import com.dot.gallery.core.ocr.engine.OcrRequestPriority
@@ -102,15 +104,22 @@ suspend fun decodeForTextRecognition(context: Context, media: Media): Bitmap? = 
  */
 fun OcrDocument.toInsight(packId: String): TextInsight? = TextInsight.of(
     lines.map { line ->
-        val q = line.quad
         TextLine(
             text = line.text,
-            quad = ImageQuad(
-                q.topLeft.x, q.topLeft.y, q.topRight.x, q.topRight.y,
-                q.bottomRight.x, q.bottomRight.y, q.bottomLeft.x, q.bottomLeft.y,
-            ),
+            quad = line.quad.toImageQuad(),
             confidence = line.confidence,
             packId = line.packId ?: packId,
+            words = line.words.mapNotNull { word ->
+                val start = word.startOffset - line.startOffset
+                val end = word.endOffset - line.startOffset
+                if (start < 0 || end > line.text.length || start >= end) null
+                else TextWord(word.text, start, end, word.quad.toImageQuad())
+            },
         )
     }
+)
+
+private fun NormalizedQuad.toImageQuad() = ImageQuad(
+    topLeft.x, topLeft.y, topRight.x, topRight.y,
+    bottomRight.x, bottomRight.y, bottomLeft.x, bottomLeft.y,
 )

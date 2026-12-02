@@ -977,6 +977,7 @@
     <string name="ocr_pack_english_summary">Smaller and more accurate for English-only text</string>
     <string name="ocr_pack_tuned_summary">Tuned for these languages</string>
     <string name="ocr_text_finder">Text finder, shared by every pack</string>
+    <string name="ocr_text_direction">Text direction, shared by every pack</string>
     <string name="ocr_verify_summary">%1$d added · %2$d not used</string>
     <string name="ocr_verify_ready">%1$s is ready to use.</string>
     <string name="ocr_verify_added">%1$s · added</string>

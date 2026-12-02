@@ -122,8 +122,8 @@ fun TextChip(
 }
 
 /**
- * The controls above the selection bar: Close with the selected-line count, and Select all, which is
- * disabled once every line is selected.
+ * The controls above the selection bar: Close with the selected-word count, and Select all, which is
+ * disabled once every word is selected.
  */
 @Composable
 fun TextSelectionControls(

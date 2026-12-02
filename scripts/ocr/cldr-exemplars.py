@@ -16,7 +16,7 @@ import urllib.request
 
 TAG = sys.argv[1] if len(sys.argv) > 1 else "49.0.0"
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-CATALOG = os.path.join(ROOT, "app", "ml-models", "catalog", "runtime", "ocr", "model-catalog-v1.json")
+CATALOG = os.path.join(ROOT, "app", "ml-models", "catalog", "runtime", "ocr", "model-catalog-v2.json")
 OUT = os.path.join(ROOT, "app", "ml-models", "catalog", "coverage", "cldr-exemplars.json")
 BASE = f"https://raw.githubusercontent.com/unicode-org/cldr-json/{TAG}/cldr-json"
 

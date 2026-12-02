@@ -47,21 +47,21 @@ class OcrInstallPoliciesTest {
         val bytes = "not a model".toByteArray()
         val sha = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
         val fake = catalog.copy(models = catalog.models.map { model ->
-            if (model.id != "pp-ocrv5-mobile-rec-latin") model
+            if (model.id != "ppocrv6-small-rec") model
             else model.copy(artifacts = model.artifacts.map { a: OcrArtifact ->
                 if (a.fileName.endsWith(".onnx")) a.copy(sizeBytes = bytes.size.toLong(), sha256 = sha) else a
             })
         })
         val matcher = OcrFileMatcher(fake)
-        assertEquals(OcrFileMatch.Accepted("pp-ocrv5-mobile-rec-latin"), matcher.match(bytes.size.toLong()) { bytes.inputStream() })
+        assertEquals(OcrFileMatch.Accepted("ppocrv6-small-rec"), matcher.match(bytes.size.toLong()) { bytes.inputStream() })
         val altered = bytes.copyOf().also { it[0] = 'N'.code.toByte() }
-        assertEquals(OcrFileMatch.Altered("pp-ocrv5-mobile-rec-latin"), matcher.match(altered.size.toLong()) { altered.inputStream() })
+        assertEquals(OcrFileMatch.Altered("ppocrv6-small-rec"), matcher.match(altered.size.toLong()) { altered.inputStream() })
         assertEquals(OcrFileMatch.Unknown, matcher.match(3) { "abc".byteInputStream() })
     }
 
     @Test
     fun externalLinksRoundTripAndRejectGarbage() {
-        val link = OcrExternalLink("pp-ocrv5-mobile-det", 4826518, 1700000000000, "content://com.android.externalstorage.documents/document/primary%3AOCR%7Cdet.onnx")
+        val link = OcrExternalLink("ppocrv6-small-det", 4985137, 1700000000000, "content://com.android.externalstorage.documents/document/primary%3AOCR%7Cdet.onnx")
         assertEquals(link, OcrExternalLink.decode(link.encode()))
         assertEquals(null, OcrExternalLink.decode("broken"))
     }
@@ -70,7 +70,10 @@ class OcrInstallPoliciesTest {
     fun deletingAPackKeepsTheSharedDetectorWhileAnotherPackNeedsIt() {
         val resolver = com.dot.gallery.core.ocr.catalog.OcrDependencyResolver(catalog)
         assertEquals(listOf("pp-ocrv5-mobile-rec-greek"), resolver.modelsToDelete("greek", listOf("greek", "latin")).map { it.id })
-        assertEquals(setOf("pp-ocrv5-mobile-det", "pp-ocrv5-mobile-rec-greek"), resolver.modelsToDelete("greek", listOf("greek")).map { it.id }.toSet())
+        assertEquals(
+            setOf("ppocrv6-small-det", "pp-lcnet-x0-25-textline-ori", "pp-ocrv5-mobile-rec-greek"),
+            resolver.modelsToDelete("greek", listOf("greek")).map { it.id }.toSet(),
+        )
     }
 
     @Test

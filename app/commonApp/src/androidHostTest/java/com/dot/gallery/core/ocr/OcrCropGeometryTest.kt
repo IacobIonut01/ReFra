@@ -57,4 +57,46 @@ class OcrCropGeometryTest {
         assertEquals(0.5f, horizontal.topLeft.x, 0.0001f)
         assertEquals(0.9f, horizontal.topRight.x, 0.0001f)
     }
+
+    @Test
+    fun contiguousSpansTileTheLineAtTheGapMidpoints() {
+        val spans = listOf(0.05f to 0.2f, 0.3f to 0.5f, 0.6f to 0.8f)
+        assertSpans(
+            listOf(0f to 0.25f, 0.25f to 0.55f, 0.55f to 1f),
+            OcrCropGeometry.contiguousSpans(spans),
+        )
+    }
+
+    @Test
+    fun contiguousSpansKeepTheInputOrderForRightToLeftWords() {
+        val spans = listOf(0.6f to 0.8f, 0.3f to 0.5f, 0.05f to 0.2f)
+        assertSpans(
+            listOf(0.55f to 1f, 0.25f to 0.55f, 0f to 0.25f),
+            OcrCropGeometry.contiguousSpans(spans),
+        )
+    }
+
+    @Test
+    fun aSingleWordCoversTheWholeLine() {
+        assertSpans(listOf(0f to 1f), OcrCropGeometry.contiguousSpans(listOf(0.3f to 0.4f)))
+    }
+
+    @Test
+    fun overlappingNeighboursMeetAtTheMidpointOfTheOverlap() {
+        val spans = listOf(0.1f to 0.5f, 0.4f to 0.8f)
+        assertSpans(listOf(0f to 0.45f, 0.45f to 1f), OcrCropGeometry.contiguousSpans(spans))
+    }
+
+    @Test
+    fun noSpansGiveNoSpans() {
+        assertTrue(OcrCropGeometry.contiguousSpans(emptyList()).isEmpty())
+    }
+
+    private fun assertSpans(expected: List<Pair<Float, Float>>, actual: List<Pair<Float, Float>>) {
+        assertEquals(expected.size, actual.size)
+        expected.zip(actual).forEach { (want, got) ->
+            assertEquals(want.first, got.first, 0.0001f)
+            assertEquals(want.second, got.second, 0.0001f)
+        }
+    }
 }

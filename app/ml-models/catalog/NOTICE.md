@@ -1,17 +1,17 @@
 # Text recognition models and data: provenance
 
-## PaddlePaddle PP-OCRv5 mobile (Apache-2.0)
+## PaddlePaddle PP-OCRv6 small and PP-OCRv5 mobile (Apache-2.0)
 
-The models listed in `runtime/ocr/model-catalog-v1.json` are unmodified ONNX exports published by PaddlePaddle on Hugging Face, used under the Apache License 2.0 (`third_party_licenses/Apache-2.0.txt`). Every download URL is pinned to an immutable repository commit, and a file is used only when its byte size and SHA-256 match the catalog.
+The models listed in `runtime/ocr/model-catalog-v2.json` are ONNX exports published by PaddlePaddle on Hugging Face, used under the Apache License 2.0 (`third_party_licenses/Apache-2.0.txt`). Two of them, the PP-OCRv6 small text finder and recognizer, are float16-storage derivatives of the upstream files: their weights are stored as float16 behind Cast nodes that onnxruntime folds, and the graph is otherwise unchanged. They are hosted in `hosted/ocr/`, and the catalog records the upstream URL, size and SHA-256 of each. Every download URL is pinned to an immutable repository commit, and a file is used only when its byte size and SHA-256 match the catalog.
 
 The recognizer dictionaries in `runtime/ocr/dictionaries/` are the unmodified `inference.yml` files of the same commits and ship inside the app. The model weights are never bundled.
 
 | Catalog model ID | Hugging Face repository | Commit |
 | --- | --- | --- |
-| `pp-ocrv5-mobile-det` | `PaddlePaddle/PP-OCRv5_mobile_det_onnx` | `e6f4fa85f00e168c862bc462aebca69eef9b3d3d` |
-| `pp-ocrv5-mobile-rec-latin` | `PaddlePaddle/latin_PP-OCRv5_mobile_rec_onnx` | `89d3a50e2c27e2e7cceeab0e944c25c807d5db4f` |
-| `pp-ocrv5-mobile-rec-en` | `PaddlePaddle/en_PP-OCRv5_mobile_rec_onnx` | `3fafbc3b5dcf93dd72add9f48368be8a3a2cd33b` |
-| `pp-ocrv5-mobile-rec-cjk` | `PaddlePaddle/PP-OCRv5_mobile_rec_onnx` | `ed152b8b495f84de93cda5709d768548a9127622` |
+| `ppocrv6-small-det` | `PaddlePaddle/PP-OCRv6_small_det_onnx` | `28fe5895c24fd108c19eb3e8479f4ab385fbfc62` |
+| `ppocrv6-small-rec` | `PaddlePaddle/PP-OCRv6_small_rec_onnx` | `b8f84f0b80c529de40b4fbb3544b84fa7233a513` |
+| `pp-lcnet-x0-25-textline-ori` | `PaddlePaddle/PP-LCNet_x0_25_textline_ori_onnx` | `aea1f18d97338aaf84b463f90192f2820524a00a` |
+| `pp-ocrv5-mobile-rec-korean` | `PaddlePaddle/korean_PP-OCRv5_mobile_rec_onnx` | `5c6f574b8e2230adf4287b33e736d71b9fabd28e` |
 | `pp-ocrv5-mobile-rec-korean` | `PaddlePaddle/korean_PP-OCRv5_mobile_rec_onnx` | `5c6f574b8e2230adf4287b33e736d71b9fabd28e` |
 | `pp-ocrv5-mobile-rec-eslav` | `PaddlePaddle/eslav_PP-OCRv5_mobile_rec_onnx` | `9a32171fc5718746875e1a261818884517975013` |
 | `pp-ocrv5-mobile-rec-cyrillic` | `PaddlePaddle/cyrillic_PP-OCRv5_mobile_rec_onnx` | `2cef88145434beb8afa9dd82d77d799eb1ad7b29` |

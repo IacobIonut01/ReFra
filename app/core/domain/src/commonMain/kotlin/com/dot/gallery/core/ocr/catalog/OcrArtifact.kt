@@ -17,4 +17,6 @@ data class OcrArtifact(
     val delivery: OcrArtifactDelivery = OcrArtifactDelivery.DOWNLOAD,
     /** Class-path resource of a [OcrArtifactDelivery.BUNDLED] artifact. */
     val resource: String? = null,
+    /** The upstream file this hosted artifact was derived from, when it is not the upstream file itself. */
+    val derivedFrom: OcrDerivedFrom? = null,
 )

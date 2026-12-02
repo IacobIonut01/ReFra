@@ -1,30 +1,34 @@
 # ReFra text recognition packs
 
-<!-- Generated from model-catalog-v1.json by OcrCatalogCoverageTest. Do not edit by hand. -->
+<!-- Generated from model-catalog-v2.json by OcrCatalogCoverageTest. Do not edit by hand. -->
 
-ReFra reads text in photos on the device with PaddlePaddle PP-OCRv5 mobile models (Apache-2.0).
+ReFra reads text in photos on the device with PaddlePaddle PP-OCRv6 small and PP-OCRv5 mobile models (Apache-2.0).
 Versions without internet access cannot download packs. Download the files below on another device,
 copy them to the phone, then open **Settings › Smart features › Text recognition › Language packs ›
 Add model files** and pick them. ReFra accepts a file only when its size and SHA-256 match this list;
 file names do not matter.
 
-Every pack needs the shared **text finder** once. Each pack adds one recognizer file.
+Every pack needs the shared **text finder** and **text direction** models once. Each pack adds one recognizer file.
 
-## Text finder (needed once)
+## Text finder and text direction (needed once)
 
 | Model | File | Size | SHA-256 | Download |
 | --- | --- | --- | --- | --- |
-| `pp-ocrv5-mobile-det` | `inference.onnx` | 4826518 bytes | `a431985659dc921974177a95adcfbb90fd9e51989a5e04d70d0b75f597b6e61d` | [PaddlePaddle/PP-OCRv5_mobile_det_onnx@e6f4fa85f00e](https://huggingface.co/PaddlePaddle/PP-OCRv5_mobile_det_onnx/resolve/e6f4fa85f00e168c862bc462aebca69eef9b3d3d/inference.onnx) |
+| `ppocrv6-small-det` | `ppocrv6-small-det-f16w.onnx` | 4985137 bytes | `e19af65e52ec531df98beb0c2d1117f41a0ca8419d3ccdc93daab1943a3bbc38` | [PaddlePaddle/PP-OCRv6_small_det_onnx@28fe5895c24f](https://raw.githubusercontent.com/IacobIonut01/ReFra/refs/heads/main/app/ml-models/catalog/hosted/ocr/ppocrv6-small-det-f16w.onnx) |
+
+| Model | File | Size | SHA-256 | Download |
+| --- | --- | --- | --- | --- |
+| `pp-lcnet-x0-25-textline-ori` | `inference.onnx` | 1019454 bytes | `94a6a0a0425f2b5f08b5df72086f2d72abe40f1d22f6d12d2cd83674f11f2ff3` | [PaddlePaddle/PP-LCNet_x0_25_textline_ori_onnx@aea1f18d9733](https://huggingface.co/PaddlePaddle/PP-LCNet_x0_25_textline_ori_onnx/resolve/aea1f18d97338aaf84b463f90192f2820524a00a/inference.onnx) |
 
 ## Language packs
 
 ### Latin script
 
-Reads: Afrikaans, Albanian, Basque, Bosnian, Catalan, Croatian, Czech, Danish, Dutch, Estonian, Filipino, Finnish, French, Galician, German, Hungarian, Icelandic, Indonesian, Irish, Italian, Kurdish, Latvian, Lithuanian, Luxembourgish, Malay, Maltese, Māori, Norwegian Bokmål, Norwegian Nynorsk, Occitan, Polish, Portuguese, Quechua, Romanian, Romansh, Serbian (Latin), Slovak, Slovenian, Spanish, Swahili, Swedish, Turkish, and English.
+Reads: Afrikaans, Albanian, Azerbaijani, Basque, Bosnian, Catalan, Croatian, Czech, Danish, Dutch, Estonian, Filipino, Finnish, French, Galician, German, Hungarian, Icelandic, Indonesian, Irish, Italian, Kurdish, Latvian, Lithuanian, Luxembourgish, Malay, Maltese, Māori, Norwegian Bokmål, Norwegian Nynorsk, Occitan, Polish, Portuguese, Quechua, Romanian, Romansh, Serbian (Latin), Slovak, Slovenian, Spanish, Swahili, Swedish, Turkish, and English.
 
 | Model | File | Size | SHA-256 | Download |
 | --- | --- | --- | --- | --- |
-| `pp-ocrv5-mobile-rec-latin` | `inference.onnx` | 8042023 bytes | `7888113072263cb471b93f66dd5e2ad70548dc526fa1ace760d0d973dd121498` | [PaddlePaddle/latin_PP-OCRv5_mobile_rec_onnx@89d3a50e2c27](https://huggingface.co/PaddlePaddle/latin_PP-OCRv5_mobile_rec_onnx/resolve/89d3a50e2c27e2e7cceeab0e944c25c807d5db4f/inference.onnx) |
+| `ppocrv6-small-rec` | `ppocrv6-small-rec-f16w.onnx` | 10637751 bytes | `7f3071930ccf7cec00603438ca8d0b0778ac3f44517273d97619c912ee9728fa` | [PaddlePaddle/PP-OCRv6_small_rec_onnx@b8f84f0b80c5](https://raw.githubusercontent.com/IacobIonut01/ReFra/refs/heads/main/app/ml-models/catalog/hosted/ocr/ppocrv6-small-rec-f16w.onnx) |
 
 ### English only
 
@@ -32,7 +36,7 @@ Reads: English.
 
 | Model | File | Size | SHA-256 | Download |
 | --- | --- | --- | --- | --- |
-| `pp-ocrv5-mobile-rec-en` | `inference.onnx` | 7848423 bytes | `b5f833dfc5d0eb71da397b4efa06ebeee9b431b690a47d6af40d77d8eabc557f` | [PaddlePaddle/en_PP-OCRv5_mobile_rec_onnx@3fafbc3b5dcf](https://huggingface.co/PaddlePaddle/en_PP-OCRv5_mobile_rec_onnx/resolve/3fafbc3b5dcf93dd72add9f48368be8a3a2cd33b/inference.onnx) |
+| `ppocrv6-small-rec` | `ppocrv6-small-rec-f16w.onnx` | 10637751 bytes | `7f3071930ccf7cec00603438ca8d0b0778ac3f44517273d97619c912ee9728fa` | [PaddlePaddle/PP-OCRv6_small_rec_onnx@b8f84f0b80c5](https://raw.githubusercontent.com/IacobIonut01/ReFra/refs/heads/main/app/ml-models/catalog/hosted/ocr/ppocrv6-small-rec-f16w.onnx) |
 
 ### Chinese and Japanese
 
@@ -40,7 +44,7 @@ Reads: Japanese, Simplified Chinese, Traditional Chinese, and English.
 
 | Model | File | Size | SHA-256 | Download |
 | --- | --- | --- | --- | --- |
-| `pp-ocrv5-mobile-rec-cjk` | `inference.onnx` | 16534782 bytes | `da72dc72ca4dc220df0dfde68c1dedc31c58d3e76a25871122e5056227d50092` | [PaddlePaddle/PP-OCRv5_mobile_rec_onnx@ed152b8b495f](https://huggingface.co/PaddlePaddle/PP-OCRv5_mobile_rec_onnx/resolve/ed152b8b495f84de93cda5709d768548a9127622/inference.onnx) |
+| `ppocrv6-small-rec` | `ppocrv6-small-rec-f16w.onnx` | 10637751 bytes | `7f3071930ccf7cec00603438ca8d0b0778ac3f44517273d97619c912ee9728fa` | [PaddlePaddle/PP-OCRv6_small_rec_onnx@b8f84f0b80c5](https://raw.githubusercontent.com/IacobIonut01/ReFra/refs/heads/main/app/ml-models/catalog/hosted/ocr/ppocrv6-small-rec-f16w.onnx) |
 
 ### Korean
 

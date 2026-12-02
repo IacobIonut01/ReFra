@@ -5,7 +5,10 @@
 
 package com.dot.gallery.core.workers
 
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
+import com.dot.gallery.BuildConfig
 import com.dot.gallery.core.activeDataStore
 import com.dot.gallery.core.logging.printError
 import com.dot.gallery.core.logging.printInfo
@@ -169,3 +172,22 @@ suspend fun BackgroundTaskScheduler.installOcrPack(packId: String, policy: OcrIn
 }
 
 fun BackgroundTaskScheduler.cancelOcrPackInstall(packId: String) = cancel(OcrPackInstallWorker.workName(packId))
+
+/**
+ * Queues the download again for each enabled pack that is not ready and still has models to fetch: an
+ * app update that changed the catalog leaves those packs without their current files. Models that are
+ * linked from a picked file are not downloaded.
+ */
+suspend fun BackgroundTaskScheduler.requeueUpgradedOcrPacks(context: Context, store: OcrPackStore) {
+    val settings = DataStoreSettingsStore(context.activeDataStore)
+    store.setLinks(settings.observe(SettingsKeys.ocrExternalModelUris).first())
+    val hasInternet = context.packageManager.checkPermission(Manifest.permission.INTERNET, context.packageName) ==
+        PackageManager.PERMISSION_GRANTED
+    val policy = OcrInstallPolicy.of(BuildConfig.OFFLINE_MODE, hasInternet)
+    val enabled = settings.observe(SettingsKeys.ocrPacks).first()
+    val ready = store.readyPackIds()
+    for (packId in enabled) {
+        if (packId in ready || store.missingModels(packId).isEmpty()) continue
+        if (installOcrPack(packId, policy)) printInfo(OcrPackInstallWorker.TAG, "Re-queued OCR pack $packId after a catalog update")
+    }
+}

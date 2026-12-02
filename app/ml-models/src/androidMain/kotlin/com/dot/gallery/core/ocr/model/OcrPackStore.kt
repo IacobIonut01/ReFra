@@ -20,6 +20,7 @@ import com.dot.gallery.core.ocr.catalog.OcrModelCatalog
 import com.dot.gallery.core.ocr.catalog.OcrModelRole
 import com.dot.gallery.core.ocr.engine.OcrModelHandle
 import com.dot.gallery.core.ocr.engine.OcrModelSource
+import com.dot.gallery.core.ocr.engine.OcrRevision
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -68,6 +69,8 @@ class OcrPackStore(context: Context) : OcrModelSource {
     fun linksEncoded(): Set<String> = links.values.mapTo(linkedSetOf()) { it.encode() }
 
     fun refresh() {
+        val pruned = OcrModelFilesPruner.prune(root, catalog)
+        if (pruned.isNotEmpty()) printInfo(TAG, "Removed OCR model files the catalog no longer uses: ${pruned.joinToString()}")
         brokenLinks.clear()
         _states.value = catalog.packs.associate { it.id to computeState(it) }
     }
@@ -88,11 +91,17 @@ class OcrPackStore(context: Context) : OcrModelSource {
     override fun detectorFor(packIds: Collection<String>): OcrCatalogModel =
         dependencies.resolvePacks(packIds).first { it.role == OcrModelRole.DETECTOR }
 
+    override fun orientationFor(packIds: Collection<String>): OcrCatalogModel? =
+        dependencies.resolvePacks(packIds).firstOrNull { it.role == OcrModelRole.ORIENTATION }
+
     override fun recognizerFor(packId: String): OcrCatalogModel =
         dependencies.resolvePack(packId).first { it.role == OcrModelRole.RECOGNIZER }
 
-    override fun revision(packIds: Collection<String>): String =
-        "ppocrv5:" + packIds.sorted().joinToString(",") { pack -> pack + ":" + recognizerFor(pack).onnx.sha256.take(12) }
+    override fun revision(packIds: Collection<String>): String = OcrRevision.of(
+        detectorSha = detectorFor(packIds).onnx.sha256,
+        orientationSha = orientationFor(packIds)?.onnx?.sha256,
+        packs = packIds.sorted().map { it to recognizerFor(it).onnx.sha256 },
+    )
 
     override fun open(model: OcrCatalogModel): OcrModelHandle {
         installedFile(model)?.let { return OcrModelHandle.Path(it.absolutePath) }
@@ -170,16 +179,26 @@ class OcrPackStore(context: Context) : OcrModelSource {
     }
 
     private fun computeState(pack: OcrCatalogPack): OcrPackState {
-        progress[pack.id]?.let { return it }
-        var linked = false
-        for (model in dependencies.resolvePack(pack.id)) {
-            if (installedFile(model) != null) continue
-            val link = links[model.id] ?: return OcrPackState.NotInstalled
-            if (!linkStillValid(link)) return OcrPackState.NeedsReadding
-            linked = true
+        val availability = dependencies.resolvePack(pack.id).map { model ->
+            val link = links[model.id]
+            when {
+                installedFile(model) != null -> OcrModelAvailability.INSTALLED
+                link == null -> OcrModelAvailability.MISSING
+                linkStillValid(link) -> OcrModelAvailability.LINKED
+                else -> OcrModelAvailability.BROKEN_LINK
+            }
         }
-        return if (linked) OcrPackState.Linked else OcrPackState.Installed
+        val stored = progress[pack.id]
+        val state = OcrPackStateRule.resolve(stored, availability)
+        if (stored != null && stored != state && state != OcrPackState.NotInstalled && state != OcrPackState.NeedsReadding) {
+            progress.remove(pack.id)
+        }
+        return state
     }
+
+    /** The packs whose closure contains [modelId] (a shared model lists every pack that uses it). */
+    fun packsUsing(modelId: String): List<String> =
+        catalog.packs.filter { pack -> dependencies.resolvePack(pack.id).any { it.id == modelId } }.map { it.id }
 
     private fun installedFile(model: OcrCatalogModel): File? {
         val file = destination(model)
@@ -232,6 +251,6 @@ class OcrPackStore(context: Context) : OcrModelSource {
 
     companion object {
         private const val TAG = "ml.ocr"
-        const val CATALOG_RESOURCE = "ocr/model-catalog-v1.json"
+        const val CATALOG_RESOURCE = "ocr/model-catalog-v2.json"
     }
 }

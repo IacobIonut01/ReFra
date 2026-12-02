@@ -53,10 +53,10 @@ class TextSelectionControlsDeviceTest {
     }
 
     @Test
-    fun countShowsSelectedLineCount() {
+    fun countShowsSelectedWordCount() {
         setControls(count = 3, allSelected = true)
 
-        rule.onAllNodesWithText("3 lines selected").assertCountEquals(1)
+        rule.onAllNodesWithText("3 words selected").assertCountEquals(1)
     }
 
     @Test

@@ -20,6 +20,12 @@ data class TextInsight(
 
     val fullText: String get() = lines.joinToString("\n") { it.text }
 
+    /** Everything a selection can cover, in reading order: each line's words, or the line itself when it has none. */
+    val units: List<TextUnit> = lines.flatMapIndexed { index, line ->
+        if (line.words.isEmpty()) listOf(TextUnit(index, 0, line.text.length, line.quad))
+        else line.words.map { TextUnit(index, it.start, it.end, it.quad) }
+    }
+
     /** Index of the line at a normalised point, or -1. */
     fun lineAt(x: Float, y: Float): Int = lines.indexOfFirst { it.quad.contains(x, y) }
 

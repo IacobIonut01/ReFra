@@ -61,6 +61,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.dot.gallery.core.Position
+import com.dot.gallery.core.ocr.catalog.OcrModelRole
 import com.dot.gallery.core.SettingsEntity
 import com.dot.gallery.core.presentation.components.GalleryPageTopBarAction
 import com.dot.gallery.core.presentation.components.ModalSheet
@@ -94,6 +95,7 @@ import com.dot.gallery.feature.settings.generated.resources.ocr_section_on_devic
 import com.dot.gallery.feature.settings.generated.resources.ocr_section_suggested
 import com.dot.gallery.feature.settings.generated.resources.ocr_section_unavailable
 import com.dot.gallery.feature.settings.generated.resources.ocr_suggested
+import com.dot.gallery.feature.settings.generated.resources.ocr_text_direction
 import com.dot.gallery.feature.settings.generated.resources.ocr_text_finder
 import com.dot.gallery.feature.settings.generated.resources.ocr_unavailable_summary
 import com.dot.gallery.feature.settings.generated.resources.ocr_verify_added
@@ -352,18 +354,18 @@ private fun VerificationSheet(verification: OcrVerification?, titles: Map<String
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                val finder = stringResource(Res.string.ocr_text_finder)
+                val direction = stringResource(Res.string.ocr_text_direction)
                 verification.files.forEach { file ->
-                    val packTitle = file.packId?.let(titles::get)
+                    val modelLabel = when (file.role) {
+                        OcrModelRole.DETECTOR -> finder
+                        OcrModelRole.ORIENTATION -> direction
+                        OcrModelRole.RECOGNIZER, null -> file.packIds.mapNotNull(titles::get).joinToString(", ").ifEmpty { finder }
+                    }
                     val detail = when (file.result) {
-                        OcrVerifiedResult.ADDED -> stringResource(
-                            Res.string.ocr_verify_added,
-                            packTitle ?: stringResource(Res.string.ocr_text_finder),
-                        )
+                        OcrVerifiedResult.ADDED -> stringResource(Res.string.ocr_verify_added, modelLabel)
                         OcrVerifiedResult.UNKNOWN -> stringResource(Res.string.ocr_verify_unknown)
-                        OcrVerifiedResult.ALTERED -> stringResource(
-                            Res.string.ocr_verify_altered,
-                            packTitle ?: stringResource(Res.string.ocr_text_finder),
-                        )
+                        OcrVerifiedResult.ALTERED -> stringResource(Res.string.ocr_verify_altered, modelLabel)
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.Medium)) {
                         val ok = file.result == OcrVerifiedResult.ADDED

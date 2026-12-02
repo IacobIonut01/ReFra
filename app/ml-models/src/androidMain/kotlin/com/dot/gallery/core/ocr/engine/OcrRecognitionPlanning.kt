@@ -82,11 +82,26 @@ object OcrRecognitionBatches {
 }
 
 /**
- * Chooses which packs read a line. The pack that has read most lines of the photo so far goes first
+ * One recognizer model that reads the lines of some enabled packs: the packs share it, so they are one
+ * reader. [id] is the recognizer model id; [primary] is the first pack, which the lines are attributed to.
+ */
+data class OcrReader(val id: String, val packIds: List<String>) {
+    val primary: String get() = packIds.first()
+}
+
+object OcrReaders {
+    /** Groups [packIds] (in recognition order) by the recognizer each pack uses; a group keeps its first pack's place. */
+    fun plan(packIds: List<String>, recognizerOf: (String) -> String): List<OcrReader> =
+        packIds.groupBy(recognizerOf).map { (id, packs) -> OcrReader(id, packs) }
+}
+
+/**
+ * Chooses which readers read a line. The reader that has read most lines of the photo so far goes first
  * (a photo is mostly in one script; ties keep the caller's order); when it reads a line below
- * [ACCEPT_CONFIDENCE], up to [MAX_EXTRA_PACKS] more packs try and the most confident wins. Lines read
- * below [FLIP_BELOW] are tried again turned 180°, which upside-down text needs, and the turned
- * reading wins only by [FLIP_MARGIN].
+ * [ACCEPT_CONFIDENCE], up to [MAX_EXTRA_PACKS] more readers try and the most confident wins. Lines read
+ * below [FLIP_BELOW] are tried again turned 180°, which upside-down text needs, and the turned reading
+ * wins only by [FLIP_MARGIN] and at least [FLIP_MIN_CONFIDENCE]: short noise on foliage reads as weak text,
+ * and turned upside down it would otherwise replace an upright read.
  */
 class OcrPackRouter(private val packIds: List<String>) {
     private val wins = HashMap<String, Int>()
@@ -105,12 +120,59 @@ class OcrPackRouter(private val packIds: List<String>) {
         const val MAX_EXTRA_PACKS = 2
         const val FLIP_BELOW = 0.70f
         const val FLIP_MARGIN = 0.05f
+        const val FLIP_MIN_CONFIDENCE = 0.85f
 
         /** Whether a line read with [confidence] (null: nothing read) should be tried by the next pack. */
         fun needsAnotherPack(confidence: Float?): Boolean = confidence == null || confidence < ACCEPT_CONFIDENCE
 
         fun triesFlip(confidence: Float): Boolean = confidence < FLIP_BELOW
 
-        fun prefersFlipped(upright: Float, flipped: Float): Boolean = flipped >= upright + FLIP_MARGIN
+        fun prefersFlipped(upright: Float, flipped: Float): Boolean =
+            flipped >= upright + FLIP_MARGIN && flipped >= FLIP_MIN_CONFIDENCE
     }
+}
+
+/**
+ * Which recognized lines are kept. Text on foliage, fences and gates is read as short low-confidence
+ * noise, so a line must be confident and carry a letter or digit, and a line of two or fewer display
+ * columns (a CJK character counts as two) must be very confident. [VERSION] goes into the text index
+ * revision: changing the rule re-reads the indexed photos.
+ */
+object OcrLineAcceptance {
+    const val MIN_CONFIDENCE = 0.60f
+    const val SHORT_WIDTH = 2
+    const val SHORT_CONFIDENCE = 0.90f
+    const val VERSION = "a1"
+
+    fun accepts(text: String, confidence: Float): Boolean {
+        val trimmed = text.trim()
+        if (trimmed.isEmpty() || confidence < MIN_CONFIDENCE) return false
+        if (trimmed.codePoints().noneMatch(::isLetterOrDigit)) return false
+        return displayWidth(trimmed) > SHORT_WIDTH || confidence >= SHORT_CONFIDENCE
+    }
+
+    private fun isLetterOrDigit(codePoint: Int): Boolean = when (Character.getType(codePoint)) {
+        Character.UPPERCASE_LETTER.toInt(), Character.LOWERCASE_LETTER.toInt(), Character.TITLECASE_LETTER.toInt(),
+        Character.MODIFIER_LETTER.toInt(), Character.OTHER_LETTER.toInt(), Character.DECIMAL_DIGIT_NUMBER.toInt(),
+        Character.LETTER_NUMBER.toInt(), Character.OTHER_NUMBER.toInt() -> true
+        else -> false
+    }
+
+    private fun displayWidth(text: String): Int = text.codePoints().map { codePoint ->
+        when (Character.UnicodeScript.of(codePoint)) {
+            Character.UnicodeScript.HAN, Character.UnicodeScript.HIRAGANA, Character.UnicodeScript.KATAKANA -> 2
+            else -> 1
+        }
+    }.sum()
+}
+
+/**
+ * The text index revision: changes when the detector, the orientation model, the line rule or any
+ * recognizer changes, so indexed photos are read again. [packs] pairs each enabled pack with its
+ * recognizer's SHA-256; a model's hash is cut to 12 characters.
+ */
+object OcrRevision {
+    fun of(detectorSha: String, orientationSha: String?, packs: Collection<Pair<String, String>>): String =
+        "ocr2:" + detectorSha.take(12) + ":" + (orientationSha?.take(12) ?: "-") + ":" + OcrLineAcceptance.VERSION +
+            ":" + packs.sortedBy { it.first }.joinToString(",") { (packId, sha) -> "$packId:${sha.take(12)}" }
 }

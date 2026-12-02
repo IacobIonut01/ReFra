@@ -17,7 +17,7 @@ object OcrCatalogFixtures {
             .first { File(it, "settings.gradle.kts").isFile && File(it, "app/ml-models").isDirectory }
     }
     val catalogDir: File get() = File(repoRoot, "app/ml-models/catalog")
-    val catalogFile: File get() = File(catalogDir, "runtime/ocr/model-catalog-v1.json")
+    val catalogFile: File get() = File(catalogDir, "runtime/ocr/model-catalog-v2.json")
     val packListFile: File get() = File(catalogDir, "PACKS.md")
 
     fun catalog(): OcrModelCatalog = OcrCatalogParser.parse(catalogFile.readText())

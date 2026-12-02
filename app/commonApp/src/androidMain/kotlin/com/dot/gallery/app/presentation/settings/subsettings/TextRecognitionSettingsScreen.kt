@@ -32,9 +32,10 @@ import com.dot.gallery.BuildConfig
 import com.dot.gallery.core.LocalEventHandler
 import com.dot.gallery.core.logging.printWarn
 import com.dot.gallery.core.navigate
-import com.dot.gallery.core.ocr.catalog.OcrModelRole
+
 import com.dot.gallery.core.ocr.model.OcrFileMatch
 import com.dot.gallery.core.ocr.model.OcrInstallPolicy
+import com.dot.gallery.core.ocr.model.OcrInstalledSizes
 import com.dot.gallery.core.ocr.model.OcrPackState
 import com.dot.gallery.core.ocr.model.OcrPackStore
 import com.dot.gallery.core.ocr.model.OcrSwitchPolicy
@@ -250,11 +251,15 @@ private fun packRows(
     policy: OcrInstallPolicy,
 ): List<OcrPackRow> {
     val ownKeys = ownTags.map(OcrLocaleKey::of).toSet()
-    // The shared text finder is counted once, on the first pack in app storage.
-    val finderCarrier = store.catalog.packs.firstOrNull { pack ->
-        states[pack.id] == OcrPackState.Installed &&
-            store.modelsFor(pack.id).any { it.role == OcrModelRole.DETECTOR && store.isStored(it) }
-    }?.id
+    // Stored bytes are charged once per file: the shared finder on the first installed pack, each
+    // recognizer on the first installed pack that uses it.
+    val installed = store.catalog.packs.filter { states[it.id] == OcrPackState.Installed }.map { pack ->
+        pack.id to store.modelsFor(pack.id).filter(store::isStored).map {
+            OcrInstalledSizes.Model(it.id, it.role, it.onnx.sizeBytes)
+        }
+    }
+    val finderCarrier = OcrInstalledSizes.finderCarrier(installed)
+    val charged = OcrInstalledSizes.charged(installed)
     return store.catalog.packs.map { pack ->
         // English rides along in most recognizers; it is only listed for the Latin and English packs.
         val tags = pack.locales.filter { it != "en" || pack.id == OcrLocalePackResolver.LATIN || pack.id == OcrLocalePackResolver.ENGLISH }
@@ -267,11 +272,8 @@ private fun packRows(
             )
             is OcrPackState.Downloading -> OcrPackStatus.Downloading(state.downloadedBytes, state.totalBytes)
             OcrPackState.Installed -> {
-                val models = store.modelsFor(pack.id)
-                val recognizer = models.filter { it.role == OcrModelRole.RECOGNIZER }.sumOf { it.onnx.sizeBytes }
-                val finder = models.filter { it.role == OcrModelRole.DETECTOR }.sumOf { it.onnx.sizeBytes }
                 val carries = pack.id == finderCarrier
-                OcrPackStatus.Installed(recognizer + if (carries) finder else 0L, includesFinder = carries)
+                OcrPackStatus.Installed(charged[pack.id] ?: 0L, includesFinder = carries)
             }
             OcrPackState.Linked -> OcrPackStatus.Linked
             OcrPackState.NeedsReadding -> OcrPackStatus.NeedsReadding
@@ -299,11 +301,14 @@ private fun verify(context: Context, store: OcrPackStore, uri: Uri): OcrVerified
         .onFailure { printWarn(TAG, "Checking a picked model failed", mapOf("error" to it.toString())) }
         .getOrDefault(OcrFileMatch.Unknown)
     return when (match) {
-        is OcrFileMatch.Accepted -> OcrVerifiedFile(name, OcrVerifiedResult.ADDED, store.packOfModel(match.modelId)?.id)
-        is OcrFileMatch.Altered -> OcrVerifiedFile(name, OcrVerifiedResult.ALTERED, store.packOfModel(match.modelId)?.id)
+        is OcrFileMatch.Accepted -> verifiedFile(store, name, OcrVerifiedResult.ADDED, match.modelId)
+        is OcrFileMatch.Altered -> verifiedFile(store, name, OcrVerifiedResult.ALTERED, match.modelId)
         OcrFileMatch.Unknown -> OcrVerifiedFile(name, OcrVerifiedResult.UNKNOWN)
     }
 }
+
+private fun verifiedFile(store: OcrPackStore, name: String, result: OcrVerifiedResult, modelId: String): OcrVerifiedFile =
+    OcrVerifiedFile(name, result, store.catalog.model(modelId)?.role, store.packsUsing(modelId))
 
 /** The CLDR name of [tag] in [uiLocale]; plain Chinese is shown as Simplified next to Traditional. */
 private fun displayName(tag: String, uiLocale: Locale): String {

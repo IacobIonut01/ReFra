@@ -159,8 +159,8 @@
     <string name="text_tap_to_stop">Tap to stop</string>
     <string name="text_none_found">No text in this photo</string>
     <string name="text_found_announcement">Text found, %1$d lines. Open</string>
-    <string name="text_selected_count">%1$d lines selected</string>
-    <string name="text_selected_one">1 line selected</string>
+    <string name="text_selected_count">%1$d words selected</string>
+    <string name="text_selected_one">1 word selected</string>
     <string name="text_close_selection">Close selection</string>
     <string name="text_copy">Copy</string>
     <string name="text_share">Share</string>
@@ -171,7 +171,7 @@
     <string name="text_copied">Text copied</string>
     <string name="text_needs_pack_title">Read text in photos</string>
     <string name="text_needs_pack_subtitle">Needs a language pack first</string>
-    <string name="text_needs_pack_body">Each pack is about 8 MB, downloaded once and kept on this device. Text is read offline and never uploaded.</string>
+    <string name="text_needs_pack_body">The shared text finder is about 6 MB and each pack adds a recognizer of about 8 to 14 MB. Downloaded once and kept on this device. Text is read offline and never uploaded.</string>
     <string name="text_needs_pack_choose">Choose languages</string>
     <string name="text_not_now">Not now</string>
     <string name="text_needs_pack_card_title">Choose the languages to read</string>

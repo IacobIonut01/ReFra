@@ -8,4 +8,4 @@ package com.dot.gallery.core.ocr.catalog
 import kotlinx.serialization.Serializable
 
 @Serializable
-enum class OcrModelRole { DETECTOR, RECOGNIZER }
+enum class OcrModelRole { DETECTOR, RECOGNIZER, ORIENTATION }

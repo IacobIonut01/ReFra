@@ -11,7 +11,10 @@ package com.dot.gallery.core.ocr.catalog
  * recognizer dictionaries ship with the app.
  */
 object OcrCatalogValidator {
-    const val SCHEMA_VERSION = 2
+    const val SCHEMA_VERSION = 3
+
+    /** Where ReFra hosts float16-storage derivatives of upstream files; see [OcrDerivedFrom]. */
+    const val HOSTED_PREFIX = "https://raw.githubusercontent.com/IacobIonut01/ReFra/refs/heads/main/app/ml-models/catalog/hosted/ocr/"
 
     private val idPattern = Regex("[a-z0-9]+(?:-[a-z0-9]+)*")
     private val commitPattern = Regex("[0-9a-f]{40}")
@@ -45,8 +48,24 @@ object OcrCatalogValidator {
         model.artifacts.forEach { artifact ->
             if (artifact.sizeBytes <= 0) errors += "invalid size of ${model.id}/${artifact.fileName}"
             if (!shaPattern.matches(artifact.sha256)) errors += "invalid SHA-256 of ${model.id}/${artifact.fileName}"
-            val pinned = "https://huggingface.co/${model.repository}/resolve/${model.commit}/${artifact.fileName}"
-            if (artifact.url != pinned) errors += "${model.id}/${artifact.fileName} is not pinned to its commit"
+            val upstreamPrefix = "https://huggingface.co/${model.repository}/resolve/${model.commit}/"
+            val pinned = upstreamPrefix + artifact.fileName
+            val hosted = HOSTED_PREFIX + artifact.fileName
+            val derived = artifact.derivedFrom
+            when {
+                artifact.url == pinned && derived == null -> Unit
+                artifact.url == hosted && derived != null -> {
+                    val source = derived.url.removePrefix(upstreamPrefix)
+                    if (!derived.url.startsWith(upstreamPrefix) || source.isEmpty() || '/' in source) {
+                        errors += "${model.id}/${artifact.fileName} is derived from a file outside its repository and commit"
+                    }
+                    if (derived.sizeBytes <= 0 || !shaPattern.matches(derived.sha256) || derived.transform.isBlank()) {
+                        errors += "invalid derivedFrom of ${model.id}/${artifact.fileName}"
+                    }
+                }
+                artifact.url == hosted -> errors += "${model.id}/${artifact.fileName} is hosted but has no derivedFrom"
+                else -> errors += "${model.id}/${artifact.fileName} is not pinned to its commit"
+            }
             if (artifact.delivery == OcrArtifactDelivery.BUNDLED && artifact.resource.isNullOrBlank()) {
                 errors += "bundled ${model.id}/${artifact.fileName} has no resource"
             }
@@ -60,10 +79,21 @@ object OcrCatalogValidator {
         if (model.preprocessing.colorOrder != "BGR" || model.preprocessing.mean.size != 3 ||
             model.preprocessing.std.size != 3
         ) errors += "invalid preprocessing for ${model.id}"
+        if (model.role != OcrModelRole.ORIENTATION && model.orientationContract != null) {
+            errors += "${model.id} has an orientation contract but is not an orientation model"
+        }
         when (model.role) {
             OcrModelRole.DETECTOR -> if (model.detectorContract == null || model.recognizerContract != null ||
                 input?.shape != listOf("dynamic", "3", "dynamic", "dynamic")
             ) errors += "invalid detector contract for ${model.id}"
+            OcrModelRole.ORIENTATION -> {
+                val contract = model.orientationContract
+                if (contract == null || model.detectorContract != null || model.recognizerContract != null ||
+                    input?.shape != listOf("dynamic", "3", "80", "160") ||
+                    contract.labels.size != 2 || contract.flipLabelIndex !in contract.labels.indices ||
+                    !(contract.threshold > 0.0 && contract.threshold <= 1.0)
+                ) errors += "invalid orientation contract for ${model.id}"
+            }
             OcrModelRole.RECOGNIZER -> {
                 val contract = model.recognizerContract
                 if (contract == null || model.detectorContract != null ||
@@ -83,6 +113,7 @@ object OcrCatalogValidator {
             return
         }
         if (closure.count { it.role == OcrModelRole.DETECTOR } != 1) errors += "${pack.id} must resolve one detector"
+        if (closure.count { it.role == OcrModelRole.ORIENTATION } > 1) errors += "${pack.id} must resolve at most one orientation model"
         if (closure.none { it.role == OcrModelRole.RECOGNIZER }) errors += "${pack.id} must resolve a recognizer"
         if (pack.scripts.isEmpty() || pack.scripts.any { !scriptPattern.matches(it) }) errors += "invalid scripts of ${pack.id}"
         (pack.trainedLocales + pack.locales).forEach { if (!localePattern.matches(it)) errors += "invalid locale $it in ${pack.id}" }

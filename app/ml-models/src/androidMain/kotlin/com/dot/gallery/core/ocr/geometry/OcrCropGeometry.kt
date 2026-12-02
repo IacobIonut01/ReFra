@@ -53,6 +53,30 @@ object OcrCropGeometry {
         )
     }
 
+    /**
+     * Stretches word spans so they tile the line: each boundary between visual neighbours moves to the
+     * midpoint of their facing edges, the first word starts at 0 and the last ends at 1. CTC fires on a
+     * narrow peak inside each glyph, so raw spans leave gaps and cut glyphs; the tiled spans cover the
+     * whole glyphs and the gaps between them. Spans are paired in visual order (by start), so right-to-left
+     * words given in logical order tile correctly; the result keeps the input order.
+     */
+    fun contiguousSpans(spans: List<Pair<Float, Float>>): List<Pair<Float, Float>> {
+        if (spans.isEmpty()) return emptyList()
+        val visual = spans.indices.sortedBy { spans[it].first }
+        val boundaries = (0 until visual.size - 1).map { k ->
+            val left = spans[visual[k]]
+            val right = spans[visual[k + 1]]
+            ((left.second + right.first) / 2f).coerceIn(0f, 1f)
+        }
+        val tiled = arrayOfNulls<Pair<Float, Float>>(spans.size)
+        visual.forEachIndexed { rank, index ->
+            val start = if (rank == 0) 0f else boundaries[rank - 1]
+            val end = if (rank == visual.lastIndex) 1f else boundaries[rank]
+            tiled[index] = start to max(start, end)
+        }
+        return tiled.map { requireNotNull(it) }
+    }
+
     private fun interpolate(from: NormalizedPoint, to: NormalizedPoint, fraction: Float): NormalizedPoint {
         val value = fraction.coerceIn(0f, 1f)
         return NormalizedPoint(

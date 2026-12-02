@@ -26,6 +26,8 @@ class CtcDecoder(
             blankIndex: Int = classCount - 1,
             probabilities: Boolean = false,
             reverseVisualOrder: Boolean = false,
+            /** Classes a step may emit (true = allowed); null allows all. Confidence still uses the full softmax. */
+            allowed: BooleanArray? = null,
         ): CtcDecodeResult? {
             if (timeSteps <= 0 || classCount <= 1 || blankIndex !in 0 until classCount) return null
             val expected = timeSteps.toLong() * classCount.toLong()
@@ -37,14 +39,19 @@ class CtcDecoder(
             var active: Run? = null
             for (time in 0 until timeSteps) {
                 val row = time * classCount
-                var winner = 0
-                var winnerLogit = logits[row]
-                for (classIndex in 1 until classCount) {
+                var winner = -1
+                var winnerLogit = Float.NEGATIVE_INFINITY
+                for (classIndex in 0 until classCount) {
+                    if (allowed != null && !allowed[classIndex]) continue
                     val value = logits[row + classIndex]
                     if (value > winnerLogit) {
                         winner = classIndex
                         winnerLogit = value
                     }
+                }
+                if (winner < 0) {
+                    winner = blankIndex
+                    winnerLogit = logits[row + blankIndex]
                 }
                 val confidence = if (probabilities) {
                     winnerLogit.takeIf { it in 0f..1f }
@@ -102,7 +109,7 @@ class CtcDecoder(
             return CtcDecodeResult(text, tokens, groupWords(text, tokens), timeSteps)
         }
 
-        private fun dictionaryToken(
+        internal fun dictionaryToken(
             dictionary: List<String>,
             classCount: Int,
             blankIndex: Int,

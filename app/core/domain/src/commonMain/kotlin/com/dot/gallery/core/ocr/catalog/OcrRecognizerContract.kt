@@ -13,4 +13,6 @@ data class OcrRecognizerContract(
     val dictionaryArtifact: String,
     val outputInterpretation: String,
     val confidenceCalibration: OcrConfidenceCalibration = OcrConfidenceCalibration(),
+    /** Decoding only emits characters of the scripts the enabled packs that share this recognizer read. */
+    val maskToPackScripts: Boolean = false,
 )

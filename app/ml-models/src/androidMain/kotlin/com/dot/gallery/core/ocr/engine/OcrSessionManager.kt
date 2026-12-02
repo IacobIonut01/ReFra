@@ -37,6 +37,7 @@ class OcrSessionManager(private val source: OcrModelSource) {
     private val executionMutex = Mutex()
     private val releaseScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var detectorSession: OrtSession? = null
+    private var orientationSession: OrtSession? = null
     private val recognizerSessions = LinkedHashMap<String, OrtSession>(4, 0.75f, true)
 
     @Volatile
@@ -104,12 +105,15 @@ class OcrSessionManager(private val source: OcrModelSource) {
     suspend fun release() = executionMutex.withLock {
         detectorSession?.close()
         detectorSession = null
+        orientationSession?.close()
+        orientationSession = null
         recognizerSessions.values.forEach(OrtSession::close)
         recognizerSessions.clear()
     }
 
     private fun session(model: OcrCatalogModel): OrtSession = when (model.role) {
         OcrModelRole.DETECTOR -> detectorSession ?: create(model).also { detectorSession = it }
+        OcrModelRole.ORIENTATION -> orientationSession ?: create(model).also { orientationSession = it }
         OcrModelRole.RECOGNIZER -> recognizerSessions[model.id] ?: create(model).also { session ->
             recognizerSessions[model.id] = session
             while (recognizerSessions.size > MAX_RECOGNIZER_SESSIONS) {

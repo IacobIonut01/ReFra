@@ -20,6 +20,9 @@ interface OcrModelSource {
 
     fun detectorFor(packIds: Collection<String>): OcrCatalogModel
 
+    /** The text-line orientation model of the packs' closure, or null when the catalog has none. */
+    fun orientationFor(packIds: Collection<String>): OcrCatalogModel?
+
     fun recognizerFor(packId: String): OcrCatalogModel
 
     /** Opens a verified model, or throws if it is missing or no longer verifies. */
