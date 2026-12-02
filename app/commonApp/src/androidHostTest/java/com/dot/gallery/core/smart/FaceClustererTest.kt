@@ -7,6 +7,7 @@ package com.dot.gallery.core.smart
 
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.sqrt
@@ -254,6 +255,40 @@ class FaceClustererTest {
             (r.resolved.map { it.second.faceIds.toSet() } + r.fresh.map { it.faceIds.toSet() }).toSet()
 
         assertEquals(partition(forward), partition(backward))
+        assertEquals(
+            forward.resolved.associate { it.first to it.second.faceIds.toSet() },
+            backward.resolved.associate { it.first to it.second.faceIds.toSet() }
+        )
+    }
+
+    @Test
+    fun personFollowsTheGroupHoldingMostOfItsFaces() {
+        // A named person whose old group mixed 3 faces of one person with 1 stray face of someone
+        // else keeps the 3 after re-grouping, whatever order the groups come out in.
+        val majority = (0 until 3).map { i -> face(i + 1L, embedding(0, 10 + i, 0.85f), personId = "p_named") }
+        val stray = face(4, embedding(100, 110, 0.9f), personId = "p_named")
+        val persons = listOf(person("p_named", curated = true, faceCount = 4))
+        listOf(listOf(stray) + majority, majority + stray).forEach { faces ->
+            val result = cluster(faces, persons)
+            majority.forEach { assertEquals("p_named", result.personOf(it.id)) }
+            assertNull(result.personOf(stray.id))
+        }
+    }
+
+    @Test
+    fun groupKeepsItsStrongestPersonAndFragmentTakesTheOther() {
+        // One group holds 5 faces of p_big and 3 of p_small; p_small's 4th face is on its own.
+        // The group stays p_big and p_small moves to the fragment instead of disappearing.
+        val group = (0 until 8).map { i ->
+            face(i + 1L, embedding(0, 10 + i, 0.85f), personId = if (i < 5) "p_big" else "p_small")
+        }
+        val fragment = face(9, embedding(100, 110, 0.9f), personId = "p_small")
+        val persons = listOf(person("p_big", faceCount = 5), person("p_small", curated = true, faceCount = 4))
+        listOf(listOf(fragment) + group, group + fragment).forEach { faces ->
+            val result = cluster(faces, persons)
+            group.forEach { assertEquals("p_big", result.personOf(it.id)) }
+            assertEquals("p_small", result.personOf(fragment.id))
+        }
     }
 
     @Test

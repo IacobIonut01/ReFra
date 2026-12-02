@@ -24,7 +24,9 @@ import com.dot.gallery.core.util.or
  *     ejected and re-attached to the best fitting component (or left unassigned),
  *     which limits single-linkage chaining.
  *  4. Components are mapped back onto existing persons by max member overlap,
- *     preserving user-curated identities (names, hidden flags, covers).
+ *     taking the strongest overlap first across all components so the result does
+ *     not depend on component order, preserving user-curated identities (names,
+ *     hidden flags, covers).
  *
  * Pure Kotlin, no Room/Android deps — unit-testable with synthetic vectors.
  */
@@ -353,52 +355,49 @@ object FaceClusterer {
         unassigned += unusableFaceIds
 
         // ── Map components onto existing persons ────────────────────────────
-        class Scored(val members: List<Int>, val pinned: Set<String>, val membersByPerson: Map<String, Int>)
-
-        val scored = components.map { members ->
-            val pinned = members.flatMapTo(HashSet()) { pinnedByFace[it].orEmpty() }
-            val byPerson = HashMap<String, Int>()
-            members.forEach { index ->
-                usable[index].personId?.let { byPerson[it] = (byPerson[it] ?: 0) + 1 }
-            }
-            Scored(members, pinned, byPerson)
-        }
+        // One greedy matching over every (component, person) claim, strongest first, so a person
+        // goes to the component holding most of its faces whatever order components come in.
+        // A user pin outranks any overlap.
+        class Claim(val component: Int, val personId: String, val pins: Int, val overlap: Int)
 
         fun componentExcludedFrom(memberIdx: List<Int>, personId: String): Boolean =
             memberIdx.any { personId in excludedOf(it) }
 
+        val claims = ArrayList<Claim>()
+        components.forEachIndexed { c, members ->
+            val pins = HashMap<String, Int>()
+            val overlap = HashMap<String, Int>()
+            members.forEach { index ->
+                pinnedByFace[index]?.forEach { pins[it] = (pins[it] ?: 0) + 1 }
+                usable[index].personId?.let { overlap[it] = (overlap[it] ?: 0) + 1 }
+            }
+            (pins.keys + overlap.keys)
+                .filter { it in personById && !componentExcludedFrom(members, it) }
+                .forEach { claims += Claim(c, it, pins[it] ?: 0, overlap[it] ?: 0) }
+        }
+        val firstFaceId = components.map { members -> members.minOf { usable[it].id } }
+        claims.sortWith(
+            compareByDescending<Claim> { it.pins }
+                .thenByDescending { it.overlap }
+                .thenByDescending { personById.getValue(it.personId).curated }
+                .thenByDescending { personById.getValue(it.personId).faceCount }
+                .thenBy { firstFaceId[it.component] }
+                .thenBy { it.personId }
+        )
+        val owner = arrayOfNulls<String>(components.size)
         val claimed = HashSet<String>()
+        claims.forEach { claim ->
+            if (owner[claim.component] == null && claimed.add(claim.personId)) {
+                owner[claim.component] = claim.personId
+            }
+        }
+
         val resolved = ArrayList<Pair<String, Component>>()
         val fresh = ArrayList<Component>()
-
-        // Pinned components first — a user pin is an explicit identity claim.
-        scored.sortedByDescending { it.pinned.size }.forEach { entry ->
-            val members = entry.members
-            val pinnedTarget = entry.pinned
-                .filter { it in personById && it !in claimed && !componentExcludedFrom(members, it) }
-                .maxWithOrNull(
-                    compareBy<String> { pid -> members.count { pinnedByFace[it]?.contains(pid) == true } }
-                        .thenBy { personById.getValue(it).faceCount }
-                )
-            val target = pinnedTarget ?: entry.membersByPerson
-                .filterKeys { it in personById && it !in claimed }
-                .filterKeys { !componentExcludedFrom(members, it) }
-                .maxWithOrNull(
-                    compareBy<Map.Entry<String, Int>> { it.value }
-                        .thenBy { if (personById.getValue(it.key).curated) 1 else 0 }
-                        .thenBy { personById.getValue(it.key).faceCount }
-                )?.key
-            if (target != null && claimed.add(target)) {
-                resolved += target to Component(
-                    faceIds = members.map { usable[it].id },
-                    centroid = centroidOf(members)
-                )
-            } else {
-                fresh += Component(
-                    faceIds = members.map { usable[it].id },
-                    centroid = centroidOf(members)
-                )
-            }
+        components.forEachIndexed { c, members ->
+            val component = Component(faceIds = members.map { usable[it].id }, centroid = centroidOf(members))
+            val target = owner[c]
+            if (target != null) resolved += target to component else fresh += component
         }
 
         return Result(resolved = resolved, fresh = fresh, unassignedFaceIds = unassigned)
