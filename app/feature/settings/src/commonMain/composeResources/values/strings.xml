@@ -572,6 +572,8 @@
     <string name="gestures_swipe_dismiss_title">Swipe down to close</string>
     <string name="gestures_swipe_dismiss_summary">Drag a photo or video down to return to the grid</string>
     <string name="video_playback">Video Playback</string>
+    <string name="video_playback_options_title">Video playback options</string>
+    <string name="video_playback_options_summary">Auto-play, looping, HDR and more</string>
     <string name="video_surface_rebind">Fix black video on hide</string>
     <string name="video_surface_rebind_description">On some devices the video can turn black when you hide or show the playback controls, even though the audio keeps playing. This re-binds the video surface on each change to keep it visible. Enabled by default on devices where the issue is known to occur.</string>
     <string name="video_surface_rebind_summary">Refresh the video surface when hiding or showing the controls</string>

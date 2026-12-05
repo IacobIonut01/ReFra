@@ -14,14 +14,9 @@ import androidx.compose.material.icons.outlined.CalendarToday
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Grain
-import androidx.compose.material.icons.outlined.HdrOn
 import androidx.compose.material.icons.outlined.ImageSearch
-import androidx.compose.material.icons.outlined.PlayCircle
-import androidx.compose.material.icons.outlined.Repeat
 import androidx.compose.material.icons.outlined.Slideshow
 import androidx.compose.material.icons.outlined.SmartButton
-import androidx.compose.material.icons.outlined.Videocam
-import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -92,12 +87,6 @@ import com.dot.gallery.ui.core.icons.VisualSearch
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import com.dot.gallery.feature.settings.generated.resources.Res
-import com.dot.gallery.feature.settings.generated.resources.auto_hide_on_video_play
-import com.dot.gallery.feature.settings.generated.resources.auto_hide_on_video_play_description
-import com.dot.gallery.feature.settings.generated.resources.auto_hide_on_video_play_summary
-import com.dot.gallery.feature.settings.generated.resources.auto_play_video
-import com.dot.gallery.feature.settings.generated.resources.auto_play_video_description
-import com.dot.gallery.feature.settings.generated.resources.auto_play_video_summary
 import com.dot.gallery.feature.settings.generated.resources.dark_media_viewer_description
 import com.dot.gallery.feature.settings.generated.resources.dark_media_viewer_summary
 import com.dot.gallery.feature.settings.generated.resources.dark_media_viewer_title
@@ -111,12 +100,6 @@ import com.dot.gallery.feature.settings.generated.resources.disable_smoothing_ti
 import com.dot.gallery.feature.settings.generated.resources.full_brightness_view_description
 import com.dot.gallery.feature.settings.generated.resources.full_brightness_view_summary
 import com.dot.gallery.feature.settings.generated.resources.full_brightness_view_title
-import com.dot.gallery.feature.settings.generated.resources.hdr_video_playback
-import com.dot.gallery.feature.settings.generated.resources.hdr_video_playback_description
-import com.dot.gallery.feature.settings.generated.resources.hdr_video_playback_summary
-import com.dot.gallery.feature.settings.generated.resources.loop_videos
-import com.dot.gallery.feature.settings.generated.resources.loop_videos_description
-import com.dot.gallery.feature.settings.generated.resources.loop_videos_summary
 import com.dot.gallery.feature.settings.generated.resources.media_view
 import com.dot.gallery.feature.settings.generated.resources.settings_editors
 import com.dot.gallery.feature.settings.generated.resources.settings_media_viewer
@@ -125,10 +108,6 @@ import com.dot.gallery.feature.settings.generated.resources.show_date_header_des
 import com.dot.gallery.feature.settings.generated.resources.show_date_header_summary
 import com.dot.gallery.feature.settings.generated.resources.slideshow
 import com.dot.gallery.feature.settings.generated.resources.slideshow_settings_summary
-import com.dot.gallery.feature.settings.generated.resources.video_playback
-import com.dot.gallery.feature.settings.generated.resources.video_surface_rebind
-import com.dot.gallery.feature.settings.generated.resources.video_surface_rebind_description
-import com.dot.gallery.feature.settings.generated.resources.video_surface_rebind_summary
 import com.dot.gallery.feature.settings.generated.resources.viewer_action_bar
 import com.dot.gallery.feature.settings.generated.resources.viewer_action_bar_summary
 import com.dot.gallery.feature.settings.generated.resources.visual_search_convert_always
@@ -159,11 +138,6 @@ import com.dot.gallery.feature.settings.generated.resources.visual_search_with
 
 private const val DETAIL_BRIGHTNESS = "brightness"
 private const val DETAIL_DATE_HEADER = "date_header"
-private const val DETAIL_AUTO_HIDE_VIDEO = "auto_hide_video"
-private const val DETAIL_AUTO_PLAY = "auto_play"
-private const val DETAIL_LOOP_VIDEOS = "loop_videos"
-private const val DETAIL_SURFACE_REBIND = "surface_rebind"
-private const val DETAIL_HDR_VIDEO = "hdr_video"
 private const val DETAIL_DISABLE_SMOOTHING = "disable_smoothing"
 private const val DETAIL_DARK_BACKGROUND = "dark_background"
 private const val DETAIL_VISUAL_SEARCH = "visual_search"
@@ -182,13 +156,6 @@ fun SettingsMediaViewerContent(
     var showMediaDateHeader by rememberPreference(SettingsKeys.mediaViewDateHeader)
     val defaultEditor by rememberPreference(SettingsKeys.defaultImageEditor)
     val defaultVideoEditor by rememberPreference(SettingsKeys.defaultVideoEditor)
-    var autoHideOnVideoPlay by rememberPreference(SettingsKeys.autoHideOnVideoPlay)
-    var autoPlayVideo by rememberPreference(SettingsKeys.videoAutoplay)
-    var loopVideos by rememberPreference(SettingsKeys.loopVideos)
-    var videoSurfaceRebind by rememberPreference(
-        SettingsKeys.videoSurfaceRebind.withDefault(state.surfaceRebindDefault)
-    )
-    var hdrVideoPlayback by rememberPreference(SettingsKeys.videoHdrPlayback)
     var disableSmoothing by rememberPreference(SettingsKeys.disableSmoothing)
     var darkMediaViewer by rememberPreference(SettingsKeys.darkMediaViewer)
     var visualSearchEnabled by rememberPreference(SettingsKeys.visualSearchEnabled)
@@ -238,50 +205,12 @@ fun SettingsMediaViewerContent(
                 description = stringResource(Res.string.dark_media_viewer_description),
             )
         }
-        DETAIL_AUTO_HIDE_VIDEO -> {
-            BackHandler { detailKey = null }
-            SwitchPreferenceDetailScreen(
-                title = stringResource(Res.string.auto_hide_on_video_play),
-                isChecked = autoHideOnVideoPlay,
-                onCheckedChange = { autoHideOnVideoPlay = it },
-                description = stringResource(Res.string.auto_hide_on_video_play_description),
-            )
-        }
-        DETAIL_AUTO_PLAY -> {
-            BackHandler { detailKey = null }
-            SwitchPreferenceDetailScreen(
-                title = stringResource(Res.string.auto_play_video),
-                isChecked = autoPlayVideo,
-                onCheckedChange = { autoPlayVideo = it },
-                description = stringResource(Res.string.auto_play_video_description),
-            )
-        }
-        DETAIL_LOOP_VIDEOS -> {
-            BackHandler { detailKey = null }
-            SwitchPreferenceDetailScreen(
-                title = stringResource(Res.string.loop_videos),
-                isChecked = loopVideos,
-                onCheckedChange = { loopVideos = it },
-                description = stringResource(Res.string.loop_videos_description),
-            )
-        }
-        DETAIL_SURFACE_REBIND -> {
-            BackHandler { detailKey = null }
-            SwitchPreferenceDetailScreen(
-                title = stringResource(Res.string.video_surface_rebind),
-                isChecked = videoSurfaceRebind,
-                onCheckedChange = { videoSurfaceRebind = it },
-                description = stringResource(Res.string.video_surface_rebind_description),
-            )
-        }
-        DETAIL_HDR_VIDEO -> {
-            BackHandler { detailKey = null }
-            SwitchPreferenceDetailScreen(
-                title = stringResource(Res.string.hdr_video_playback),
-                isChecked = hdrVideoPlayback,
-                onCheckedChange = { hdrVideoPlayback = it },
-                description = stringResource(Res.string.hdr_video_playback_description),
-                enabled = state.hdrDisplayCapable,
+        in VIDEO_PLAYBACK_DETAIL_KEYS -> {
+            VideoPlaybackSettingsDetail(
+                detailKey = detailKey,
+                onDetailKeyChange = { detailKey = it },
+                hdrDisplayCapable = state.hdrDisplayCapable,
+                surfaceRebindDefault = state.surfaceRebindDefault,
             )
         }
         DETAIL_CODE_SCAN -> {
@@ -334,16 +263,6 @@ fun SettingsMediaViewerContent(
                 onDisableSmoothingChange = { disableSmoothing = it },
                 darkMediaViewer = darkMediaViewer,
                 onDarkMediaViewerChange = { darkMediaViewer = it },
-                autoHideOnVideoPlay = autoHideOnVideoPlay,
-                onAutoHideChange = { autoHideOnVideoPlay = it },
-                autoPlayVideo = autoPlayVideo,
-                onAutoPlayChange = { autoPlayVideo = it },
-                loopVideos = loopVideos,
-                onLoopVideosChange = { loopVideos = it },
-                videoSurfaceRebind = videoSurfaceRebind,
-                onSurfaceRebindChange = { videoSurfaceRebind = it },
-                hdrVideoPlayback = hdrVideoPlayback,
-                onHdrVideoPlaybackChange = { hdrVideoPlayback = it },
                 visualSearchEnabled = visualSearchEnabled,
                 onVisualSearchChange = { visualSearchEnabled = it },
                 visualSearchSummary = when {
@@ -379,16 +298,6 @@ private fun MediaViewerListContent(
     onDisableSmoothingChange: (Boolean) -> Unit,
     darkMediaViewer: Boolean,
     onDarkMediaViewerChange: (Boolean) -> Unit,
-    autoHideOnVideoPlay: Boolean,
-    onAutoHideChange: (Boolean) -> Unit,
-    autoPlayVideo: Boolean,
-    onAutoPlayChange: (Boolean) -> Unit,
-    loopVideos: Boolean,
-    onLoopVideosChange: (Boolean) -> Unit,
-    videoSurfaceRebind: Boolean,
-    onSurfaceRebindChange: (Boolean) -> Unit,
-    hdrVideoPlayback: Boolean,
-    onHdrVideoPlaybackChange: (Boolean) -> Unit,
     visualSearchEnabled: Boolean,
     onVisualSearchChange: (Boolean) -> Unit,
     visualSearchSummary: String,
@@ -525,75 +434,14 @@ private fun MediaViewerListContent(
             )
         }
 
-        val videoPlaybackHeaderTitle = stringResource(Res.string.video_playback)
-        val videoPlaybackHeader = remember(videoPlaybackHeaderTitle) {
-            SettingsEntity.Header(title = videoPlaybackHeaderTitle)
-        }
-
-        val autoHideOnVideoPlayPref = rememberSwitchPreference(
-            autoHideOnVideoPlay,
-            title = stringResource(Res.string.auto_hide_on_video_play),
-            icon = Icons.Outlined.VisibilityOff,
-            summary = stringResource(Res.string.auto_hide_on_video_play_summary),
-            isChecked = autoHideOnVideoPlay,
-            onCheck = onAutoHideChange,
-            onClick = { onDetailClick(DETAIL_AUTO_HIDE_VIDEO) },
-            screenPosition = Position.Top
-        )
-
-        val autoPlayVideoPref = rememberSwitchPreference(
-            autoPlayVideo,
-            title = stringResource(Res.string.auto_play_video),
-            icon = Icons.Outlined.PlayCircle,
-            summary = stringResource(Res.string.auto_play_video_summary),
-            isChecked = autoPlayVideo,
-            onCheck = onAutoPlayChange,
-            onClick = { onDetailClick(DETAIL_AUTO_PLAY) },
-            screenPosition = Position.Middle
-        )
-
-        val loopVideosPref = rememberSwitchPreference(
-            loopVideos,
-            title = stringResource(Res.string.loop_videos),
-            icon = Icons.Outlined.Repeat,
-            summary = stringResource(Res.string.loop_videos_summary),
-            isChecked = loopVideos,
-            onCheck = onLoopVideosChange,
-            onClick = { onDetailClick(DETAIL_LOOP_VIDEOS) },
-            screenPosition = Position.Middle
-        )
-
-        val videoSurfaceRebindPref = rememberSwitchPreference(
-            videoSurfaceRebind,
-            title = stringResource(Res.string.video_surface_rebind),
-            icon = Icons.Outlined.Videocam,
-            summary = stringResource(Res.string.video_surface_rebind_summary),
-            isChecked = videoSurfaceRebind,
-            onCheck = onSurfaceRebindChange,
-            onClick = { onDetailClick(DETAIL_SURFACE_REBIND) },
-            screenPosition = Position.Bottom
-        )
-
-        val hdrVideoPlaybackPref = rememberSwitchPreference(
-            hdrVideoPlayback, state.hdrDisplayCapable,
-            title = stringResource(Res.string.hdr_video_playback),
-            icon = Icons.Outlined.HdrOn,
-            summary = stringResource(Res.string.hdr_video_playback_summary),
-            isChecked = hdrVideoPlayback,
-            onCheck = onHdrVideoPlaybackChange,
-            onClick = { onDetailClick(DETAIL_HDR_VIDEO) },
-            enabled = state.hdrDisplayCapable,
-            screenPosition = Position.Middle
-        )
+        val videoPlaybackSettings = rememberVideoPlaybackSettings(onDetailClick)
 
         return remember(
             viewingHeader, fullBrightnessViewPref, showMediaDateHeaderPref,
             viewerActionBarPref, editorsPref, disableSmoothingPref,
             darkMediaViewerPref,
             visualSearchPref, slideshowPref,
-            videoPlaybackHeader, autoHideOnVideoPlayPref, autoPlayVideoPref, loopVideosPref,
-            videoSurfaceRebindPref,
-            hdrVideoPlaybackPref, codeScanSettings
+            codeScanSettings, videoPlaybackSettings
         ) {
             mutableStateListOf<SettingsEntity>().apply {
                 add(viewingHeader)
@@ -608,12 +456,7 @@ private fun MediaViewerListContent(
 
                 addAll(codeScanSettings)
 
-                add(videoPlaybackHeader)
-                add(autoHideOnVideoPlayPref)
-                add(autoPlayVideoPref)
-                add(loopVideosPref)
-                add(hdrVideoPlaybackPref)
-                add(videoSurfaceRebindPref)
+                addAll(videoPlaybackSettings)
             }
         }
     }

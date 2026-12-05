@@ -238,7 +238,7 @@
     <string name="help_tip_view_video_p1_desc">Videos play with a full-featured player: play/pause, seek bar, progress tracking, and speed control. Tap the screen to show or hide playback controls. The player supports most video formats including MP4, WebM, and MKV. Audio plays through your device speaker or connected headphones.</string>
     <string name="help_tip_view_video_p2_title">Video settings</string>
     <string name="help_tip_view_video_p2_desc">Customize your video experience. Auto-play starts videos automatically when you open them. Audio focus pauses your music when a video plays. Auto-hide UI clears the controls when playback starts for a cinema-like experience. All these can be adjusted to your preference.</string>
-    <string name="help_tip_view_video_p2_s1">Go to Settings > Media viewer</string>
+    <string name="help_tip_view_video_p2_s1">Go to Settings > Media viewer > Video playback options</string>
     <string name="help_tip_view_video_p2_s2">Toggle 'Auto-play videos' for automatic playback</string>
     <string name="help_tip_view_video_p2_s3">Toggle 'Take audio focus' to pause background music</string>
     <string name="help_tip_view_video_p2_s4">Toggle 'Auto-hide UI on video play' for immersive viewing</string>
@@ -358,13 +358,13 @@
     <string name="help_tip_viewer_auto_play_subtitle">Videos start playing automatically when opened</string>
     <string name="help_tip_viewer_auto_play_p1_title">Auto-play</string>
     <string name="help_tip_viewer_auto_play_p1_desc">When enabled, videos begin playing immediately when you swipe to them or tap to open them. Disable this if you prefer to manually press play, for example when browsing in public or on a limited data connection. Videos will still show a thumbnail preview when auto-play is off.</string>
-    <string name="help_tip_viewer_auto_play_p1_s1">Go to Settings > Media viewer</string>
+    <string name="help_tip_viewer_auto_play_p1_s1">Go to Settings > Media viewer > Video playback options</string>
     <string name="help_tip_viewer_auto_play_p1_s2">Toggle 'Auto-play videos'</string>
     <string name="help_tip_viewer_auto_hide_video_title">Auto-hide UI on video play</string>
     <string name="help_tip_viewer_auto_hide_video_subtitle">Hide controls when a video starts playing</string>
     <string name="help_tip_viewer_auto_hide_video_p1_title">Auto-hide UI</string>
     <string name="help_tip_viewer_auto_hide_video_p1_desc">When a video starts playing, the toolbar and controls automatically fade away for a distraction-free viewing experience. Tap anywhere on the screen to bring the controls back. This creates a cinema-like feel, especially for longer videos. Disable this if you prefer controls to always stay visible.</string>
-    <string name="help_tip_viewer_auto_hide_video_p1_s1">Go to Settings > Media viewer</string>
+    <string name="help_tip_viewer_auto_hide_video_p1_s1">Go to Settings > Media viewer > Video playback options</string>
     <string name="help_tip_viewer_auto_hide_video_p1_s2">Toggle 'Auto-hide UI on video play'</string>
     <string name="help_tip_viewer_auto_hide_video_p1_s3">Tap the screen anytime to show controls again</string>
     <string name="help_tip_viewer_date_header_title">Show date header in viewer</string>
@@ -1142,7 +1142,7 @@
     <string name="help_tip_video_fix_black_title">Fix black video on hide</string>
     <string name="help_tip_video_fix_black_subtitle">Stop video blacking out when the bars hide</string>
     <string name="help_tip_video_fix_black_p1_title">Keep video visible</string>
-    <string name="help_tip_video_fix_black_p1_desc">On some devices (notably Samsung) a playing video can black out when the system bars are shown or hidden, even though it keeps playing. Enable Media Viewer › Video Playback › 'Fix black video on hide' to re-bind the player surface on every bar change. It is on by default for Samsung devices and off elsewhere — turn it off if you don't need it.</string>
+    <string name="help_tip_video_fix_black_p1_desc">On some devices (notably Samsung) a playing video can black out when the system bars are shown or hidden, even though it keeps playing. Enable Media Viewer › Video playback options › 'Fix black video on hide' to re-bind the player surface on every bar change. It is on by default for Samsung devices and off elsewhere — turn it off if you don't need it.</string>
 
 
     <!-- HELP SEARCH -->
@@ -1485,7 +1485,7 @@
     <string name="help_tip_view_hdr_video_subtitle">Dolby Vision, HDR10 and HLG on HDR displays</string>
     <string name="help_tip_view_hdr_video_p1_title">Videos in full HDR</string>
     <string name="help_tip_view_hdr_video_p1_desc">On an HDR-capable display, videos with Dolby Vision, HDR10 or HLG tracks play with real HDR brightness and colour instead of being tone-mapped to SDR. The video format row in the details sheet shows the detected format, and Dolby Vision profiles without a decoder are reported as unsupported rather than rendering with wrong colours.</string>
-    <string name="help_tip_view_hdr_video_p1_s1">Go to Settings &gt; Media viewer</string>
+    <string name="help_tip_view_hdr_video_p1_s1">Go to Settings &gt; Media viewer &gt; Video playback options</string>
     <string name="help_tip_view_hdr_video_p1_s2">Enable 'HDR video playback' (shown on HDR displays)</string>
     <string name="help_tip_view_hdr_video_p1_s3">Play an HDR10, HLG or Dolby Vision clip</string>
     <string name="help_tip_view_hdr_video_p1_s4">Check 'Video format' in the details sheet</string>
