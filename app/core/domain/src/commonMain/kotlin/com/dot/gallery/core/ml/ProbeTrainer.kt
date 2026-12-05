@@ -59,7 +59,7 @@ object ProbeTrainer {
 
             for (i in 0 until n) {
                 val dInv = 1.0 / maxOf(p[i] * (1 - p[i]), 1e-12)
-                System.arraycopy(gram, i * n, k, i * n, n)
+                gram.copyInto(k, destinationOffset = i * n, startIndex = i * n, endIndex = i * n + n)
                 k[i * n + i] += lam * dInv
                 ag[i] = dot(a[i], g)
             }
