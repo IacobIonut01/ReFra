@@ -107,6 +107,14 @@ class CodeScanNativeTest {
     }
 
     @Test
+    fun texturedPhotoGivesNoGhostBarcodes() {
+        val thorough = scan("textured_no_code.jpg", quickSide = FramePool.DEFAULT_MAX_SIDE, thorough = true)
+        assertTrue("thorough pass found ${thorough.map { it.format to it.text }}", thorough.isEmpty())
+        val quick = scan("textured_no_code.jpg")
+        assertTrue("quick pass found ${quick.map { it.format to it.text }}", quick.isEmpty())
+    }
+
+    @Test
     fun disabledFormatsAreNotRead() {
         val bitmap = load("two_codes.jpg")
         val frame = checkNotNull(FramePool(PREVIEW_SIDE).fill(bitmap)) { "frame" }

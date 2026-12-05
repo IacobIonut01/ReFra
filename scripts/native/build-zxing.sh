@@ -53,6 +53,12 @@ native_prepare_source ZXING_CPP_SOURCE_DIR zxing-cpp "$ZXING_SRC" \
     "https://github.com/zxing-cpp/zxing-cpp/archive/refs/tags/v$ZXING_CPP_VERSION.tar.gz" \
     "$ZXING_CPP_SHA256" core/src/ReadBarcode.h '*/core/src/libzint/*'
 
+for PATCH in "$SCRIPT_DIR"/patches/zxingcpp/*.patch; do
+    [ -e "$PATCH" ] || break
+    echo "==> Applying $(basename "$PATCH")"
+    patch -p1 --batch --fuzz=0 -d "$ZXING_SRC" < "$PATCH"
+done
+
 build_abi() {
     local ABI="$1"
     local BUILD="$WORK/build-$ABI"

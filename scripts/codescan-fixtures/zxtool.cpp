@@ -33,7 +33,7 @@ int main(int argc, char** argv) {
         hdr >> magic[0] >> magic[1] >> w >> h >> maxv; hdr.get();
         pos = (int)hdr.tellg();
         ImageView iv(reinterpret_cast<const uint8_t*>(data.data() + pos), w, h, ImageFormat::Lum);
-        ReaderOptions o; o.setTryHarder(argc > 3); o.setTryRotate(argc > 3); o.setTryInvert(argc > 3); o.setTextMode(TextMode::Plain);
+        ReaderOptions o; o.setTryHarder(argc > 3); o.setTryRotate(argc > 3); o.setTryInvert(argc > 3); o.setTextMode(TextMode::Plain); o.setMaxNumberOfSymbols(8);
         for (auto& b : ReadBarcodes(iv, o)) {
             auto p = b.position();
             std::cout << ToString(b.format()) << "\t" << p.topLeft().x << "," << p.topLeft().y << "\t" << b.text() << "\n";

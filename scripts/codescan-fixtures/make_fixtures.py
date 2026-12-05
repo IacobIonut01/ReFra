@@ -63,6 +63,9 @@ b.save(f'{OUT}/small_qr_large_photo.jpg', quality=85); fx['small_qr_large_photo.
 
 background(1600, 1200, 7).save(f'{OUT}/no_code.jpg', quality=85); fx['no_code.jpg'] = []
 
+texture = np.random.default_rng(1).integers(0, 256, (1200, 1600, 3)).astype('uint8')
+Image.fromarray(texture, 'RGB').save(f'{OUT}/textured_no_code.jpg', quality=85); fx['textured_no_code.jpg'] = []
+
 json.dump(fx, open(f'{OUT}/expected.json', 'w'), indent=1)
 for f in os.listdir(tmp): os.remove(os.path.join(tmp, f))
 os.rmdir(tmp)

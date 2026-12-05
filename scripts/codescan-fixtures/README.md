@@ -1,8 +1,8 @@
 # Code scanner test fixtures
 
 `app/androidApp/src/androidTest/assets/codescan/` holds synthetic photos for `CodeScanNativeTest`:
-QR codes, a Data Matrix and an EAN-13 drawn on generated noise backgrounds. They contain no
-personal media.
+QR codes, a Data Matrix and an EAN-13 drawn on generated noise backgrounds, plus a white-noise
+image without any code that must not produce ghost barcodes. They contain no personal media.
 
 To regenerate them:
 

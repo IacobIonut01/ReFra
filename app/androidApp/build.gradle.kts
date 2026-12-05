@@ -126,6 +126,7 @@ val nativeTasksByAbi = nativeAbiTaskSuffixes.mapValues { (abi, suffix) ->
             inputs.file(script)
             inputs.file(nativeCommonScript)
             inputs.file(rootProject.file("gradle.properties"))
+            rootProject.file("scripts/native/patches/$outputName").takeIf { it.isDirectory }?.let { inputs.dir(it) }
             inputs.property("ndkVersion", pinnedNdkVersion)
             inputs.property("nativeSourceMode", "download")
             outputs.dir(file("src/main/cpp/$outputName/$abi"))
