@@ -324,7 +324,9 @@ fun NavigationComp(
             enterTransition = { navigateInAnimation },
             exitTransition = { navigateUpAnimation },
             popEnterTransition = { navigateInAnimation },
-            popExitTransition = { navigateUpAnimation }
+            popExitTransition = { navigateUpAnimation },
+            predictivePopEnterTransition = { navigateInAnimation },
+            predictivePopExitTransition = { navigateUpAnimation }
         ) {
             composable(
                 route = Screen.SetupScreen(),

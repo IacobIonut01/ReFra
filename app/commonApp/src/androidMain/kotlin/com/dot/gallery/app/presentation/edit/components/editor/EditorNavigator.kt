@@ -93,7 +93,9 @@ fun EditorNavigator(
         enterTransition = { navigateInAnimation },
         exitTransition = { navigateUpAnimation },
         popEnterTransition = { navigateInAnimation },
-        popExitTransition = { navigateUpAnimation }
+        popExitTransition = { navigateUpAnimation },
+        predictivePopEnterTransition = { navigateInAnimation },
+        predictivePopExitTransition = { navigateUpAnimation }
     ) {
         composable<EditorDestination.Editor> {
             if (isSupportingPanel) {

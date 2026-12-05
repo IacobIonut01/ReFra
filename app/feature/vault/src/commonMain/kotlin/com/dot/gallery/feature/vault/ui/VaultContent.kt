@@ -481,7 +481,9 @@ fun VaultContent(
                         enterTransition = { navigateInAnimation },
                         exitTransition = { navigateUpAnimation },
                         popEnterTransition = { navigateInAnimation },
-                        popExitTransition = { navigateUpAnimation }
+                        popExitTransition = { navigateUpAnimation },
+                        predictivePopEnterTransition = { navigateInAnimation },
+                        predictivePopExitTransition = { navigateUpAnimation }
                     ) {
                         composable<VaultRoute.LoadingScreen> {
                             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {

@@ -68,8 +68,8 @@ desugarJdkLibs = "2.1.5"
 composeMultiplatform = "1.12.0"
 glideCompose = "1.0.0-beta10"
 glideKsp = "5.0.7"
-# Latest stable CMP navigation fork (2.9.2) — pairs with androidx nav 2.9.x API.
-cmpNavigation = "2.9.2"
+# Latest stable CMP navigation fork (2.10.0) — pairs with androidx nav 2.10.x API.
+cmpNavigation = "2.10.0"
 # CMP 1.12 pins org.jetbrains.compose.material3 to its own 1.9.0 line
 # (the redirector was removed for 1.12.0); resolves to androidx m3 alpha22.
 cmpMaterial3 = "1.12.0-alpha03"
