@@ -64,6 +64,7 @@
     <!-- Foreground service type required for encryption/decryption background tasks on SDK 34+ -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROCESSING" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
 
     <queries>
         <intent>
@@ -113,6 +114,26 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.Gallery"
         tools:targetApi="33">
+        <activity android:name="com.dot.gallery.profiletransfer.TransferReceiverActivity"
+            android:exported="false" android:theme="@style/Theme.Gallery.TransferOverlay"
+            android:configChanges="orientation|screenSize" />
+        <activity-alias android:name="${applicationId}.ReceiveTransfer" android:enabled="false"
+            android:exported="true" android:label="@string/profile_transfer_import_target"
+            android:targetActivity="com.dot.gallery.profiletransfer.TransferReceiverActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+                <data android:mimeType="video/*" />
+                <data android:mimeType="*/*" />
+            </intent-filter>
+        </activity-alias>
+        <provider android:name="com.dot.gallery.profiletransfer.TransferProvider"
+            android:authorities="${applicationId}.transfers" android:exported="false"
+            android:grantUriPermissions="true" />
+        <service android:name="com.dot.gallery.profiletransfer.ImportService" android:exported="false"
+            android:foregroundServiceType="dataSync" />
         <activity
             android:name="com.dot.gallery.app.presentation.main.MainActivity"
             android:exported="true"
