@@ -20,10 +20,10 @@ import kotlinx.serialization.Serializable
  * @param searchTerms Comma-separated search terms used for matching (e.g., "sunset, sunrise, golden hour")
  * @param embedding Optional pre-computed text embedding for the category (for faster matching)
  * @param referenceImageIds List of media IDs used as image-to-image reference for matching
- * @param threshold Match sensitivity (0-1): 0 admits the model's noise floor, 1 only
- *   near-exact matches. Model-agnostic — the active [com.dot.gallery.core.ml.SearchModel]
- *   maps it onto its own cosine band before scoring, so the same value stays meaningful
- *   after switching search engines.
+ * @param threshold Match sensitivity (0-1): higher admits fewer images. Model-agnostic — the
+ *   active [com.dot.gallery.core.ml.SearchModel] turns it into a text threshold as
+ *   base + (threshold - 0.25) * slope, where base and slope are calibrated per engine, so
+ *   the same value stays meaningful after switching search engines.
  * @param isUserCreated Whether this category was created by the user or auto-generated
  * @param isPinned Whether this category is pinned/favorited by the user
  * @param createdAt Timestamp when the category was created
@@ -86,10 +86,9 @@ data class Category(
     }
 
     companion object {
-        // `threshold` is a normalized sensitivity, not a cosine score: each search
-        // engine maps it onto its own similarity band (SearchModel.thresholdFromSensitivity),
-        // which keeps one stored value meaningful across CLIP and EmbeddingGemma 2.
-        // 0.25 gives EG2's 0.60 operating point and a mid-low CLIP cutoff (~0.31).
+        // `threshold` is a sensitivity offset, not a cosine score. 0.25 is the anchor
+        // sensitivity: the engine's calibrated base threshold applies unchanged there, and
+        // other values shift it by the engine's per-sensitivity slope.
         const val DEFAULT_THRESHOLD = 0.25f
         const val MIN_THRESHOLD = 0.0f
         const val MAX_THRESHOLD = 1.0f
@@ -103,6 +102,10 @@ data class Category(
             Category(
                 name = "Animals",
                 searchTerms = "animals, pets, dogs, cats, wildlife, birds, fish, zoo"
+            ),
+            Category(
+                name = "Pets",
+                searchTerms = "pets, dog, cat, puppy, kitten"
             ),
             Category(
                 name = "People",

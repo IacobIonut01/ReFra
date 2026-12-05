@@ -14,6 +14,7 @@ import androidx.room3.Transaction
 import androidx.room3.Update
 import androidx.room3.Upsert
 import com.dot.gallery.domain.model.Category
+import com.dot.gallery.domain.model.CategoryExcludedMedia
 import com.dot.gallery.domain.model.MediaCategory
 import com.dot.gallery.data.FloatVectorCodec
 import kotlinx.coroutines.flow.Flow
@@ -112,11 +113,102 @@ interface CategoryDao {
     @Query("UPDATE media_category SET resultRevision = :revision WHERE categoryId = :categoryId AND isManuallyAdded = 0")
     suspend fun updateAutomaticResultRevision(categoryId: Long, revision: String): Int
 
+    @Transaction
+    suspend fun removeMediaFromAllCategories(mediaId: Long) {
+        deleteMembershipsForMedia(mediaId)
+        deleteExclusionsForMedia(mediaId)
+    }
+
     @Query("DELETE FROM media_category WHERE mediaId = :mediaId")
-    suspend fun removeMediaFromAllCategories(mediaId: Long)
+    suspend fun deleteMembershipsForMedia(mediaId: Long)
+
+    @Transaction
+    suspend fun cleanupOrphanedMediaCategories(validMediaIds: List<Long>) {
+        deleteMembershipsNotIn(validMediaIds)
+        deleteExclusionsForDeletedMedia()
+    }
 
     @Query("DELETE FROM media_category WHERE mediaId NOT IN (:validMediaIds)")
-    suspend fun cleanupOrphanedMediaCategories(validMediaIds: List<Long>)
+    suspend fun deleteMembershipsNotIn(validMediaIds: List<Long>)
+
+    /**
+     * A manual add is the user's positive label: it clears any removal of the same photo from the
+     * category in the same transaction.
+     */
+    @Transaction
+    suspend fun addManualMediaCategory(mediaCategory: MediaCategory) {
+        deleteExclusion(mediaCategory.categoryId, mediaCategory.mediaId)
+        insertMediaCategory(mediaCategory)
+    }
+
+    /** A removal from a category: drops the membership and records the exclusion. */
+    @Transaction
+    suspend fun excludeMediaFromCategory(categoryId: Long, mediaId: Long) {
+        removeMediaFromCategory(mediaId, categoryId)
+        insertCategoryExclusion(CategoryExcludedMedia(categoryId = categoryId, mediaId = mediaId))
+    }
+
+    /**
+     * Restores a removal from a backup. A manual membership of the same photo is the stronger
+     * positive label and wins, so the removal is skipped.
+     *
+     * @return true when the exclusion was restored.
+     */
+    @Transaction
+    suspend fun restoreCategoryExclusion(exclusion: CategoryExcludedMedia): Boolean {
+        if (getMembership(exclusion.mediaId, exclusion.categoryId)?.isManuallyAdded == true) return false
+        deleteAutomaticMembership(exclusion.mediaId, exclusion.categoryId)
+        insertCategoryExclusion(exclusion)
+        return true
+    }
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertCategoryExclusion(exclusion: CategoryExcludedMedia)
+
+    @Query("DELETE FROM category_excluded_media WHERE categoryId = :categoryId AND mediaId = :mediaId")
+    suspend fun deleteExclusion(categoryId: Long, mediaId: Long)
+
+    @Query("DELETE FROM category_excluded_media WHERE mediaId = :mediaId")
+    suspend fun deleteExclusionsForMedia(mediaId: Long)
+
+    /** Removals of media no longer present in either the local mirror or the cloud mirror. */
+    @Query(
+        """
+        DELETE FROM category_excluded_media
+        WHERE NOT EXISTS (SELECT 1 FROM media WHERE media.id = category_excluded_media.mediaId)
+          AND NOT EXISTS (SELECT 1 FROM cloud_media WHERE cloud_media.globalMediaId = category_excluded_media.mediaId)
+        """
+    )
+    suspend fun deleteExclusionsForDeletedMedia(): Int
+
+    @Query("DELETE FROM category_excluded_media")
+    suspend fun deleteAllCategoryExclusions()
+
+    @Query("SELECT mediaId FROM category_excluded_media WHERE categoryId = :categoryId")
+    suspend fun getExcludedMediaIdsAsync(categoryId: Long): List<Long>
+
+    @Query("SELECT * FROM category_excluded_media WHERE categoryId = :categoryId")
+    suspend fun getCategoryExclusions(categoryId: Long): List<CategoryExcludedMedia>
+
+    @Query("SELECT * FROM media_category WHERE categoryId = :categoryId AND isManuallyAdded = 1")
+    suspend fun getManualMediaCategories(categoryId: Long): List<MediaCategory>
+
+    @Query(
+        """
+        SELECT
+            (SELECT COUNT(*) FROM category_excluded_media e WHERE e.categoryId = :categoryId) AS exclusionCount,
+            (SELECT COALESCE(MAX(e.excludedAt), 0) FROM category_excluded_media e WHERE e.categoryId = :categoryId) AS lastExcludedAt,
+            (SELECT COUNT(*) FROM media_category m WHERE m.categoryId = :categoryId AND m.isManuallyAdded = 1) AS manualCount,
+            (SELECT COALESCE(MAX(m.addedAt), 0) FROM media_category m WHERE m.categoryId = :categoryId AND m.isManuallyAdded = 1) AS lastAddedAt
+        """
+    )
+    suspend fun getLabelFingerprint(categoryId: Long): CategoryLabelFingerprint
+
+    @Query("DELETE FROM media_category WHERE mediaId = :mediaId AND categoryId = :categoryId AND isManuallyAdded = 0")
+    suspend fun deleteAutomaticMembership(mediaId: Long, categoryId: Long)
+
+    @Query("SELECT * FROM media_category WHERE mediaId = :mediaId AND categoryId = :categoryId LIMIT 1")
+    suspend fun getMembership(mediaId: Long, categoryId: Long): MediaCategory?
 
     /**
      * Removes automatic category memberships whose media no longer exists in the authoritative
@@ -128,6 +220,10 @@ interface CategoryDao {
      *
      * @return the number of orphaned rows deleted.
      */
+    @Transaction
+    suspend fun cleanupCategoriesForDeletedMedia(): Int =
+        deleteAutomaticMembershipsForDeletedMedia() + deleteExclusionsForDeletedMedia()
+
     @Query(
         """
         DELETE FROM media_category
@@ -136,7 +232,7 @@ interface CategoryDao {
           AND NOT EXISTS (SELECT 1 FROM cloud_media WHERE cloud_media.globalMediaId = media_category.mediaId)
         """
     )
-    suspend fun cleanupCategoriesForDeletedMedia(): Int
+    suspend fun deleteAutomaticMembershipsForDeletedMedia(): Int
 
     /** Number of rows currently mirrored in the internal `media` table. */
     @Query("SELECT COUNT(*) FROM media")
@@ -327,10 +423,13 @@ interface CategoryDao {
     @Query("UPDATE categories SET coverMediaId = :mediaId, updatedAt = :updatedAt WHERE id = :categoryId")
     suspend fun updateCategoryCover(categoryId: Long, mediaId: Long?, updatedAt: Long = kotlin.time.Clock.System.now().toEpochMilliseconds())
 
+    /** Replaces the automatic memberships of [categoryId]; removed photos are never reinserted. */
     @Transaction
     suspend fun reclassifyMediaForCategory(categoryId: Long, mediaCategories: List<MediaCategory>) {
         removeAutomaticMediaFromCategory(categoryId)
-        if (mediaCategories.isNotEmpty()) insertAutomaticMediaCategories(mediaCategories)
+        val excluded = getExcludedMediaIdsAsync(categoryId).toHashSet()
+        val kept = mediaCategories.filterNot { it.mediaId in excluded }
+        if (kept.isNotEmpty()) insertAutomaticMediaCategories(kept)
     }
 
     @Query("DELETE FROM media_category")
@@ -341,6 +440,7 @@ interface CategoryDao {
 
     @Transaction
     suspend fun resetAllCategoryData() {
+        deleteAllCategoryExclusions()
         deleteAllMediaCategories()
         deleteAllCategories()
     }

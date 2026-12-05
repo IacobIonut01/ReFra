@@ -5,8 +5,6 @@
 
 package com.dot.gallery.core.smart
 
-import com.dot.gallery.domain.util.dot
-
 import android.content.Context
 import android.graphics.Bitmap
 import androidx.core.net.toUri
@@ -53,6 +51,8 @@ import com.dot.gallery.domain.model.UriMedia
 import com.dot.gallery.cloud.core.matches
 import com.dot.gallery.core.presentation.util.add
 import com.dot.gallery.core.ml.ModelManager
+import com.dot.gallery.core.ml.SearchModel
+import com.dot.gallery.core.ml.classifyWithFeedback
 import com.dot.gallery.core.presentation.util.mediaStoreVersion
 import com.dot.gallery.domain.uri.path
 import com.dot.gallery.handover.HandoverClient
@@ -878,17 +878,22 @@ internal fun shouldAdoptExistingCategoryResults(
     storedSourceRevision == source &&
     canAdoptExistingCategoryResults(mappings, validMediaIds, revision)
 
+/** Revision of category scores for [model]: the categories tag plus the model files that produce the embeddings. */
+internal fun categoryScoringRevision(model: SearchModel, processorRevision: String): String =
+    "${model.categoriesRevisionTag}:$processorRevision"
+
 class CategoryClassificationPhaseProcessor @Inject constructor(
     repository: MediaRepository,
     database: InternalDatabase,
-    private val modelManager: ModelManager
+    private val modelManager: ModelManager,
+    private val anchorStore: CategoryAnchorStore,
 ) : MediaPhaseProcessor(repository, database) {
     override val phase = SmartScanPhase.CATEGORY_CLASSIFICATION
 
     private val searchModel get() = modelManager.activeSearchModel
 
     override val revision: String
-        get() = "${searchModel.categoriesRevisionTag}:${modelManager.processorRevision(searchModel)}"
+        get() = categoryScoringRevision(searchModel, modelManager.processorRevision(searchModel))
 
     override suspend fun process(context: SmartScanPhaseContext): SmartScanPhaseResult {
         if (!BuildConfig.ENABLE_INDEXING) return SmartScanPhaseResult.Blocked("indexing_disabled")
@@ -912,8 +917,10 @@ class CategoryClassificationPhaseProcessor @Inject constructor(
         val now = System.currentTimeMillis()
         val statesToPersist = mutableListOf<MediaFeatureStateEntity>()
         categories = categories.filter { category ->
+            val labels = categoryDao.getLabelFingerprint(category.id)
             val source = "$embeddingGeneration:${category.updatedAt}:${category.searchTerms}:" +
-                "${category.threshold}:${category.referenceImageIds.joinToString(",")}"
+                "${category.threshold}:${category.referenceImageIds.joinToString(",")}:" +
+                "${labels.exclusionCount}:${labels.lastExcludedAt}:${labels.manualCount}:${labels.lastAddedAt}"
             val state = states[category.id]
             val activeLease = state?.status == MediaFeatureStatus.PROCESSING &&
                 state.leaseExpiresAt?.let { it > now } == true
@@ -984,7 +991,15 @@ class CategoryClassificationPhaseProcessor @Inject constructor(
         var skipped = 0
         var failed = 0
         progress(context, categories.size, 0, 0, 0, 0)
+        val library = embeddings.map { it.id to it.embedding }
         helper.setupTextSession().use { session ->
+            val scoring = CategoryScoringSession(
+                model = searchModel,
+                revision = revision,
+                dimension = dimension,
+                embed = { helper.getTextEmbedding(session, it) },
+                anchorStore = anchorStore,
+            )
             categories.forEachIndexed { index, category ->
                 currentCoroutineContext().ensureActive()
                 val owner = "${context.owner}:category:${category.id}"
@@ -1003,17 +1018,17 @@ class CategoryClassificationPhaseProcessor @Inject constructor(
                     return@forEachIndexed
                 }
                 val result = runCatching {
-                    val cachedEmbedding = category.embedding?.takeIf {
+                    val cachedVector = category.embedding?.takeIf {
                         states[category.id]?.resultRevision == revision &&
                             isValidEmbeddingVector(it, dimension)
                     }
-                    val categoryEmbedding = cachedEmbedding ?: if (category.searchTerms.isNotBlank()) {
-                        helper.getTextEmbedding(session, category.searchTerms).also {
-                            categoryDao.updateCategoryEmbedding(category.id, it)
-                        }
-                    } else null
+                    val rule = scoring.ruleFor(category.searchTerms, cachedVector)
+                    val categoryVector = rule.vector
+                    if (categoryVector != null && !categoryVector.contentEquals(category.embedding)) {
+                        categoryDao.updateCategoryEmbedding(category.id, categoryVector)
+                    }
                     val referenceEmbeddings = category.referenceImageIds.mapNotNull(embeddingById::get)
-                    if (categoryEmbedding == null && referenceEmbeddings.isEmpty()) {
+                    if (categoryVector == null && referenceEmbeddings.isEmpty()) {
                         scanDao.finishFeature(
                             category.id,
                             MediaFeature.CATEGORY_CLASSIFICATION,
@@ -1026,16 +1041,15 @@ class CategoryClassificationPhaseProcessor @Inject constructor(
                         skipped++
                         return@runCatching
                     }
-                    // category.threshold is a normalized sensitivity — map it onto the
-                    // active engine's cosine band before comparing scores.
-                    val threshold = searchModel.thresholdFromSensitivity(category.threshold)
-                    val matches = embeddings.mapNotNull { image ->
-                        val textScore = categoryEmbedding?.let { image.embedding dot it } ?: Float.NEGATIVE_INFINITY
-                        val referenceScore = referenceEmbeddings.maxOfOrNull { image.embedding dot it.embedding }
-                            ?: Float.NEGATIVE_INFINITY
-                        maxOf(textScore, referenceScore).takeIf { it >= threshold }?.let { score ->
-                            MediaCategory(image.id, category.id, score, resultRevision = revision)
-                        }
+                    val feedback = rule.classifyWithFeedback(
+                        category.threshold,
+                        library,
+                        category.referenceImageIds.toSet(),
+                        categoryDao.categoryLabels(category),
+                    )
+                    logCategoryClassification(category, rule, feedback)
+                    val matches = feedback.matches.map {
+                        MediaCategory(it.mediaId, category.id, it.similarityScore, resultRevision = revision)
                     }
                     categoryDao.reclassifyMediaForCategory(category.id, matches)
                     scanDao.finishFeature(

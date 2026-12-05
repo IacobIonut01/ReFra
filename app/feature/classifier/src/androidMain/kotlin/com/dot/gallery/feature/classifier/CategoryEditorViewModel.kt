@@ -7,7 +7,6 @@ package com.dot.gallery.feature.classifier
 
 import com.dot.gallery.domain.util.dot
 
-import com.dot.gallery.app.presentation.search.helpers.SearchVisionHelper.SearchSessions
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -38,6 +37,7 @@ import com.dot.gallery.core.ui.components.settings
 import com.dot.gallery.cloud.core.matches
 import com.dot.gallery.core.presentation.util.add
 import com.dot.gallery.feature.classifier.ClassifierRuntime
+import com.dot.gallery.core.MediaDistributor
 import com.dot.gallery.domain.util.mapMediaToItem
 
 
@@ -49,6 +49,7 @@ class CategoryEditorViewModel @Inject constructor(
     private val repository: MediaRepository,
     private val searchHelper: SearchHelper,
     private val classifierRuntime: ClassifierRuntime,
+    private val distributor: MediaDistributor,
     private val context: Context
 ) : ViewModel() {
 
@@ -124,7 +125,6 @@ class CategoryEditorViewModel @Inject constructor(
 
     // ============ Internal ============
 
-    private var textSession: SearchSessions? = null
     private var searchJob: Job? = null
     private var imageEmbeddings: List<ImageEmbedding> = emptyList()
 
@@ -140,8 +140,8 @@ class CategoryEditorViewModel @Inject constructor(
     private fun loadData() {
         viewModelScope.launch(Dispatchers.IO) {
             imageEmbeddings = repository.getImageEmbeddings().first()
-            val mediaResource = repository.getMedia().first()
-            allMediaList = mediaResource.data?.filterIsInstance<UriMedia>() ?: emptyList()
+            // The complete timeline: repository.getMedia() only yields the newest startup slice.
+            allMediaList = distributor.timelineMediaFlow.first { !it.isLoading }.media
             _allMedia.value = allMediaList
             _isDataReady.value = true
         }
@@ -251,55 +251,23 @@ class CategoryEditorViewModel @Inject constructor(
 
         try {
             withContext(Dispatchers.IO) {
-                // Build text embedding if we have search terms
-                val textEmbedding = if (terms.isNotBlank()) {
-                    if (textSession == null) {
-                        textSession = searchHelper.setupTextSession()
-                    }
-                    textSession?.let { searchHelper.getTextEmbedding(it, terms) }
-                } else null
-
-                // Collect reference image embeddings
-                val refEmbeddings = if (refIds.isNotEmpty()) {
-                    imageEmbeddings.filter { it.id in refIds }
-                } else emptyList()
-
-                if (textEmbedding == null && refEmbeddings.isEmpty()) return@withContext
-
-                val matches = mutableListOf<Pair<Long, Float>>()
-                val currentThreshold = _threshold.value
+                val matches = classifierRuntime.previewCategoryMatches(
+                    categoryId = _categoryId.value,
+                    searchTerms = terms,
+                    referenceImageIds = refIds,
+                    referenceTime = _category.value?.updatedAt ?: System.currentTimeMillis(),
+                    sensitivity = _threshold.value,
+                    images = imageEmbeddings,
+                )
+                // Reference photos are left out of their own preview; a scan still counts them.
                 val refIdSet = refIds.toSet()
+                val shown = matches.filter { it.first !in refIdSet }
+                val scoreById = shown.toMap()
 
-                imageEmbeddings.forEach { imageEmbedding ->
-                    // Skip reference images themselves
-                    if (imageEmbedding.id in refIdSet) return@forEach
+                val matchingMedia = allMediaList.filter { it.id in scoreById }
+                    .sortedByDescending { media -> scoreById.getValue(media.id) }
 
-                    var bestScore = 0f
-
-                    // Text-to-image similarity
-                    if (textEmbedding != null) {
-                        bestScore = maxOf(bestScore, textEmbedding.dot(imageEmbedding.embedding))
-                    }
-
-                    // Image-to-image similarity (against each reference)
-                    refEmbeddings.forEach { ref ->
-                        bestScore = maxOf(bestScore, ref.embedding.dot(imageEmbedding.embedding))
-                    }
-
-                    if (bestScore >= currentThreshold) {
-                        matches.add(imageEmbedding.id to bestScore)
-                    }
-                }
-
-                val sortedMatches = matches.sortedByDescending { it.second }
-                val matchingIds = sortedMatches.map { it.first }.toSet()
-
-                val matchingMedia = allMediaList.filter { it.id in matchingIds }
-                    .sortedByDescending { media ->
-                        sortedMatches.find { it.first == media.id }?.second ?: 0f
-                    }
-
-                _previewCount.value = sortedMatches.size
+                _previewCount.value = shown.size
                 _previewMedia.value = matchingMedia
 
                 val mediaState = mapMediaToItem(
@@ -344,6 +312,7 @@ class CategoryEditorViewModel @Inject constructor(
                         embedding = if (searchTermsChanged) null else existingCategory.embedding
                     )
                     repository.updateCategory(updatedCategory)
+                    if (refIds.isNotEmpty()) repository.clearCategoryExclusions(existingCategory.id, refIds)
                     if (searchTermsChanged || thresholdChanged || refImagesChanged) {
                         classifierRuntime.smartScanAutomatic(SmartScanFeature.CATEGORIES.bit)
                     }
@@ -384,8 +353,4 @@ class CategoryEditorViewModel @Inject constructor(
         }
     }
 
-    override fun onCleared() {
-        super.onCleared()
-        textSession?.close()
-    }
 }

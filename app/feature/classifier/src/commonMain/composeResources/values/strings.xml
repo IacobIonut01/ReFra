@@ -38,6 +38,7 @@
     <string name="accuracy_threshold">Accuracy threshold</string>
     <string name="recommended">recommended</string>
     <string name="category_helper_text">Add a name, search terms and adjust the accuracy to create your category</string>
+    <string name="category_remove_from_category">Remove from category</string>
 
     <!-- Categories redesign -->
     <string name="categories_sorted_title">%1$s photos sorted</string>

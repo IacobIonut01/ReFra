@@ -29,7 +29,7 @@ Categories need the Smart search model. Until it is installed, the screen shows 
 Tap **Create a category**, or start from one of the suggestions under **Or start with a suggestion** (**Add all suggestions** adds every one). Creating takes three steps:
 
 1. **Describe**: give it a **name**, for example "Receipts", and under **Describe what to include** write a plain sentence such as "photos of my dog at the beach". **Quick start** suggestions fill in both fields. A count of photos that already look like it updates as you type.
-2. **Examples** (optional): pick a few photos that clearly show what you mean. Close-ups where the subject fills the frame work best.
+2. **Examples** (optional): pick a few photos that clearly show what you mean. Close-ups where the subject fills the frame work best. Near copies of an example photo join the category on their own.
 3. **Strictness**: **Broad** includes loosely related photos, **Balanced** is a good mix, **Strict** keeps only strong matches, and **Exact** keeps near-perfect matches only. **Fine-tune** slides between more results and more accuracy; it is a matching preference, not a confidence guarantee. **See all matches** shows the full list before you save.
 
 The category is saved and sorting starts; its photos fill in as photos are checked.
@@ -41,6 +41,7 @@ Open a category for its options:
 - **Pin** or **Unpin**: show it at the top of Categories, or move it back to **Other categories**.
 - **Edit**: change the name, description, example photos, and strictness. When nothing matches, **Loosen strictness** and **Add example photos** are offered directly.
 - **Change cover**: pick one of the category's photos for its tile, or **Use best match** to go back to the automatic cover.
+- **Remove from category**: select photos in the category's grid and tap **Remove from category**. They leave the category and stay out when it is sorted again. The photos stay in your library and in other categories.
 - **Delete**: removes the category and its settings. The photos stay in your library and in other categories.
 
 ## Categories settings
@@ -66,6 +67,7 @@ If the models are missing, the page says so and points at **Settings › Smart F
 
 ## If matches look wrong
 
+- A few wrong photos: select them and use **Remove from category**. Once a category has five or more removed and example photos between them, sorting learns from them: photos like the ones you removed tend to drop out, and photos like your examples tend to come in.
 - Too much noise: raise the strictness toward **Strict** or add more example photos.
 - Too few matches: drop toward **Broad**, or loosen the description.
 - A category with nothing in it does not prove the model is missing; it can also mean no match above the strictness bar or sorting still in progress. Check model and scan status under **Settings › Smart Features**.

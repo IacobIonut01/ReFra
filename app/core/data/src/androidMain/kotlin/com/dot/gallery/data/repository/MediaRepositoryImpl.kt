@@ -1667,17 +1667,23 @@ class MediaRepositoryImpl(
         categoryId: Long,
         similarity: Float,
         isManual: Boolean
-    ) = categoryDao.insertMediaCategory(
-        MediaCategory(
+    ) {
+        val mediaCategory = MediaCategory(
             mediaId = mediaId,
             categoryId = categoryId,
             similarityScore = similarity,
             isManuallyAdded = isManual
         )
-    )
+        if (isManual) categoryDao.addManualMediaCategory(mediaCategory)
+        else categoryDao.insertMediaCategory(mediaCategory)
+    }
 
     override suspend fun removeMediaFromCategory(mediaId: Long, categoryId: Long) =
-        categoryDao.removeMediaFromCategory(mediaId, categoryId)
+        categoryDao.excludeMediaFromCategory(categoryId, mediaId)
+
+    override suspend fun clearCategoryExclusions(categoryId: Long, mediaIds: List<Long>) {
+        mediaIds.forEach { categoryDao.deleteExclusion(categoryId, it) }
+    }
 
     override fun getMediaCountInCategory(categoryId: Long): Flow<Int> =
         categoryDao.getMediaCountInCategory(categoryId)

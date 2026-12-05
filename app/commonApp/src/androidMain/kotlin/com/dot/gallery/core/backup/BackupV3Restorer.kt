@@ -44,6 +44,7 @@ import com.dot.gallery.domain.model.AlbumSectionMember
 import com.dot.gallery.domain.model.AlbumThumbnail
 import com.dot.gallery.domain.model.CaptureTimeOrigin
 import com.dot.gallery.domain.model.Category
+import com.dot.gallery.domain.model.CategoryExcludedMedia
 import com.dot.gallery.domain.model.Collection
 import com.dot.gallery.domain.model.CollectionAlbum
 import com.dot.gallery.domain.model.CollectionExcludedMedia
@@ -636,6 +637,13 @@ internal class BackupV3Restorer(
                             isManuallyAdded = membership.isManuallyAdded,
                             resultRevision = membership.resultRevision
                         )
+                    )
+                }
+            }
+            record.excluded.forEach { ref ->
+                resolver.resolveMedia(ref, section)?.let { mediaId ->
+                    database.getCategoryDao().restoreCategoryExclusion(
+                        CategoryExcludedMedia(categoryId = categoryId, mediaId = mediaId)
                     )
                 }
             }

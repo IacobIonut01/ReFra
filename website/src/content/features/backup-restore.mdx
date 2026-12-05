@@ -23,7 +23,7 @@ A backup can contain decrypted vault media. The app warns you on the screen; kee
 - **Vaults**: full vault contents, decrypted into the archive. Choosing this asks you to unlock each vault first.
 - **Albums & folders**: pinned, locked, ignored and merged folders, covers, groups, sections, and timeline sort choices.
 - **Collections**: custom collections, their media, album membership, and exclusions.
-- **Categories & classifications**: smart categories, manual classifications, and description terms.
+- **Categories & classifications**: smart categories, manual classifications, description terms, and photos you removed from a category.
 - **Metadata & locations**: extracted EXIF, reverse-geocoded place names, and capture times.
 - **Search history**: recent text and image searches.
 - **People & face corrections**: names, birth dates, hidden people, and manual face matches. Face detection is re-run on the new device; the backup does not contain biometric embeddings.
@@ -59,7 +59,7 @@ A vault's own PIN, pattern, or password is included **only when the archive itse
 4. Choose the sections and individual vaults to restore.
 5. Tap **Restore**. The restore runs in the background and continues if you leave the screen or the app is restarted.
 
-Restoring **merges** with what is already on the device: existing data is kept, new items are added, and matching categories/collections/albums receive the archive's memberships. Nothing is deleted, and conflicts are listed when the restore finishes.
+Restoring **merges** with what is already on the device: existing data is kept, new items are added, and matching categories/collections/albums receive the archive's memberships and removals. Nothing is deleted, and conflicts are listed when the restore finishes.
 
 Afterwards: cloud accounts may need re-authentication, and local favorites are re-applied where the matching photos still exist; Android may ask you to confirm media writes during that step.
 

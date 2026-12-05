@@ -51,6 +51,7 @@ import com.dot.gallery.domain.model.AlbumThumbnail
 import com.dot.gallery.domain.model.Category
 import com.dot.gallery.domain.model.Collection
 import com.dot.gallery.domain.model.CollectionAlbum
+import com.dot.gallery.domain.model.CategoryExcludedMedia
 import com.dot.gallery.domain.model.CollectionExcludedMedia
 import com.dot.gallery.domain.model.CollectionMedia
 import com.dot.gallery.domain.model.EditedMedia
@@ -124,6 +125,7 @@ import com.dot.gallery.data.Converters
         CollectionMedia::class,
         CollectionAlbum::class,
         CollectionExcludedMedia::class,
+        CategoryExcludedMedia::class,
         ScannedMedia::class,
         CloudMediaEntity::class,
         CloudBackupRevisionEntity::class,
@@ -151,7 +153,7 @@ import com.dot.gallery.data.Converters
         CloudTagEntity::class,
         CloudMediaTagEntity::class
     ],
-    version = 59,
+    version = 60,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
@@ -215,6 +217,7 @@ import com.dot.gallery.data.Converters
         AutoMigration(from = 55, to = 56), // categories.coverMediaId (user-picked category cover)
         AutoMigration(from = 57, to = 58), // smart_scan_runs.fullRefreshFeatures (per-feature full refresh)
         AutoMigration(from = 58, to = 59), // media_content_hash (exact duplicate detection)
+        AutoMigration(from = 59, to = 60), // category_excluded_media (removals from a category, negative feedback)
     ]
 )
 @ColumnTypeConverters(Converters::class, CloudConverters::class, SmartScanConverters::class)

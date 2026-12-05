@@ -8,6 +8,7 @@ package com.dot.gallery.feature.classifier
 import android.net.Uri
 import com.dot.gallery.data.dao.SmartScanScheduleResult
 import com.dot.gallery.domain.model.GeoMedia
+import com.dot.gallery.domain.model.ImageEmbedding
 import com.dot.gallery.domain.model.LocationMedia
 import com.dot.gallery.domain.model.MediaState
 import com.dot.gallery.domain.model.UriMedia
@@ -28,6 +29,20 @@ interface ClassifierRuntime {
 
     /** Cancels the legacy ClassifierWorker unique work. */
     fun stopClassification()
+
+    /**
+     * Members of a category as it would be classified by a Smart Scan, for the editor preview. Pass
+     * [categoryId] for a saved category, so its removals and manual adds apply; null for one not saved yet.
+     * [images] are the caller's cached library embeddings. Returns (media id, similarity score) pairs.
+     */
+    suspend fun previewCategoryMatches(
+        categoryId: Long?,
+        searchTerms: String,
+        referenceImageIds: List<Long>,
+        referenceTime: Long,
+        sensitivity: Float,
+        images: List<ImageEmbedding>,
+    ): List<Pair<Long, Float>>
 
     /** Enqueues a vault ENCRYPT operation for the given media uris. */
     suspend fun enqueueVaultEncrypt(media: List<Uri>, vault: Vault)

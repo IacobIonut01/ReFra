@@ -21,7 +21,13 @@ import com.dot.gallery.core.Settings.Misc.rememberGridSize
 import com.dot.gallery.core.Settings.Misc.rememberMosaicGridSize
 import com.dot.gallery.core.navigate
 import com.dot.gallery.core.navigateUp
+import com.dot.gallery.core.LocalMediaSelector
+import com.dot.gallery.core.presentation.components.SelectionBarColumn
 import com.dot.gallery.core.presentation.components.SelectionSheet
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.RemoveCircleOutline
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import com.dot.gallery.data.model.MediaMetadataState
 import com.dot.gallery.feature.classifier.ui.CategoryViewActions
 import com.dot.gallery.feature.classifier.ui.CategoryViewState
@@ -29,6 +35,7 @@ import com.dot.gallery.core.presentation.util.Screen
 import com.dot.gallery.feature.classifier.ui.CategoryViewContent
 import com.dot.gallery.injection.injectViewModel
 import com.dot.gallery.feature.classifier.CategoryViewModel
+import com.dot.gallery.feature.classifier.categoryRemoveFromCategoryLabel
 import com.dot.gallery.feature.classifier.CategoriesViewModel
 import com.dot.gallery.domain.model.UriMedia
 import com.dot.gallery.domain.model.definedTimestamp
@@ -149,10 +156,24 @@ fun CategoryViewScreen(
         lastCellIndex = rememberGridSize(),
         lastMosaicCellIndex = rememberMosaicGridSize(),
         selectionSheetContent = { allMedia, selectedMediaList ->
+            val selector = LocalMediaSelector.current
+            val scope = rememberCoroutineScope()
             SelectionSheet(
                 modifier = Modifier.align(Alignment.BottomEnd),
                 allMedia = allMedia,
-                selectedMedia = selectedMediaList
+                selectedMedia = selectedMediaList,
+                extraBottomActions = {
+                    SelectionBarColumn(
+                        imageVector = Icons.Outlined.RemoveCircleOutline,
+                        title = categoryRemoveFromCategoryLabel()
+                    ) {
+                        val mediaIds = selectedMediaList.map { it.id }
+                        scope.launch {
+                            viewModel.removeSelectedFromCategory(mediaIds)
+                            selector.clearSelection()
+                        }
+                    }
+                }
             )
         },
         sharedTransitionScope = sharedTransitionScope,

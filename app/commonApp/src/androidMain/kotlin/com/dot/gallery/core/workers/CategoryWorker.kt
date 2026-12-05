@@ -5,11 +5,8 @@
 
 package com.dot.gallery.core.workers
 
-import com.dot.gallery.domain.util.dot
-
 import android.content.Context
 import android.os.Build
-import androidx.compose.ui.util.fastForEach
 import androidx.compose.ui.util.fastForEachIndexed
 import androidx.compose.ui.util.fastMap
 import com.dot.gallery.core.work.WorkComponentHolder
@@ -23,6 +20,12 @@ import com.dot.gallery.core.work.setProgress
 import com.dot.gallery.core.work.workScheduler
 import com.dot.gallery.core.Settings
 import com.dot.gallery.core.ml.ModelGroup
+import com.dot.gallery.core.ml.classifyWithFeedback
+import com.dot.gallery.core.smart.CategoryAnchorStore
+import com.dot.gallery.core.smart.CategoryScoringSession
+import com.dot.gallery.core.smart.categoryLabels
+import com.dot.gallery.core.smart.logCategoryClassification
+import com.dot.gallery.core.smart.categoryScoringRevision
 import com.dot.gallery.core.util.ProgressThrottler
 import com.dot.gallery.data.InternalDatabase
 import com.dot.gallery.domain.model.Category
@@ -66,6 +69,7 @@ class CategoryWorker @Inject constructor(
     private val database: InternalDatabase,
     private val modelManager: ModelManager,
     private val appContext: Context,
+    private val anchorStore: CategoryAnchorStore,
 ) : GalleryWorker {
 
     private val visionHelper by lazy { SearchVisionHelper(modelManager) }
@@ -112,7 +116,9 @@ class CategoryWorker @Inject constructor(
                 // Get all image embeddings for the active engine. Rows written by the
                 // other search model (different dimension) are excluded — a dot product
                 // across dimensions would corrupt scores and can crash.
-                val dimension = modelManager.activeSearchModel.embeddingDimension
+                val model = modelManager.activeSearchModel
+                val dimension = model.embeddingDimension
+                val revision = categoryScoringRevision(model, modelManager.processorRevision(model))
                 var imageEmbeddings = (embeddingDao.getRecords().firstOrNull() ?: emptyList())
                     .filter { it.embedding.size == dimension }
                 if (imageEmbeddings.isEmpty()) {
@@ -187,7 +193,15 @@ class CategoryWorker @Inject constructor(
                 val throttler = ProgressThrottler()
                 val totalSteps = categories.size
 
+                val library = imageEmbeddings.map { it.id to it.embedding }
                 textSession.use { session ->
+                    val scoring = CategoryScoringSession(
+                        model = model,
+                        revision = revision,
+                        dimension = dimension,
+                        embed = { visionHelper.getTextEmbedding(session, it) },
+                        anchorStore = anchorStore,
+                    )
                     categories.fastForEachIndexed { categoryIndex, category ->
                         if (!currentCoroutineContext().isActive || env.isCancelled()) return@use
 
@@ -200,70 +214,30 @@ class CategoryWorker @Inject constructor(
                             ))
                         }
 
-                        // Generate text embedding for the category's search terms (if any).
-                        // A stored embedding from the other engine (wrong dimension) is
-                        // discarded and recomputed.
-                        val categoryEmbedding = if (category.searchTerms.isNotBlank()) {
-                            category.embedding?.takeIf { it.size == dimension } ?: run {
-                                val embedding = visionHelper.getTextEmbedding(session, category.searchTerms)
-                                categoryDao.updateCategory(category.copy(
-                                    embedding = embedding,
-                                    updatedAt = System.currentTimeMillis()
-                                ))
-                                embedding
-                            }
-                        } else null
-
-                        // Collect reference image embeddings for image-to-image matching
-                        val refIdSet = category.referenceImageIds.toSet()
-                        val refEmbeddings = if (refIdSet.isNotEmpty()) {
-                            imageEmbeddings.filter { it.id in refIdSet }
-                        } else emptyList()
-
-                        if (categoryEmbedding == null && refEmbeddings.isEmpty()) {
+                        // The stored category.embedding is not reused here: it may hold a vector from an
+                        // earlier scoring revision, and this worker has no revision state to validate it.
+                        val rule = scoring.ruleFor(category.searchTerms)
+                        val hasReferences = category.referenceImageIds.any { id -> imageEmbeddings.any { it.id == id } }
+                        if (rule.vector == null && !hasReferences) {
                             printInfo("CategoryWorker: Category '${category.name}' has no text or reference images, skipping")
                             return@fastForEachIndexed
                         }
 
-                        // Find matching media — the stored threshold is a normalized
-                        // sensitivity; map it onto the active engine's cosine band.
-                        val threshold = modelManager.activeSearchModel
-                            .thresholdFromSensitivity(category.threshold)
-                        val matchingMedia = mutableListOf<MediaCategory>()
-
-                        imageEmbeddings.fastForEach { imageEmbedding ->
-                            // Skip reference images themselves
-                            if (imageEmbedding.id in refIdSet) return@fastForEach
-
-                            var bestScore = 0f
-
-                            // Text-to-image similarity
-                            if (categoryEmbedding != null) {
-                                bestScore = maxOf(bestScore, categoryEmbedding.dot(imageEmbedding.embedding))
-                            }
-
-                            // Image-to-image similarity (against each reference)
-                            refEmbeddings.fastForEach { ref ->
-                                bestScore = maxOf(bestScore, ref.embedding.dot(imageEmbedding.embedding))
-                            }
-
-                            if (bestScore >= threshold) {
-                                matchingMedia.add(
-                                    MediaCategory(
-                                        mediaId = imageEmbedding.id,
-                                        categoryId = category.id,
-                                        similarityScore = bestScore
-                                    )
-                                )
-                            }
+                        val feedback = rule.classifyWithFeedback(
+                            category.threshold,
+                            library,
+                            category.referenceImageIds.toSet(),
+                            categoryDao.categoryLabels(category),
+                        )
+                        logCategoryClassification(category, rule, feedback)
+                        val matchingMedia = feedback.matches.map {
+                            MediaCategory(
+                                mediaId = it.mediaId,
+                                categoryId = category.id,
+                                similarityScore = it.similarityScore
+                            )
                         }
-
-                        printInfo("CategoryWorker: Category '${category.name}' matched ${matchingMedia.size} media items")
-
-                        // Update the database with the matches
-                        if (matchingMedia.isNotEmpty()) {
-                            categoryDao.reclassifyMediaForCategory(category.id, matchingMedia)
-                        }
+                        categoryDao.reclassifyMediaForCategory(category.id, matchingMedia)
                     }
                 }
 

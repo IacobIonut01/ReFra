@@ -21,5 +21,7 @@ data class CategoryRecord(
     val isPinned: Boolean,
     val createdAt: Long = 0L,
     val updatedAt: Long = 0L,
-    val memberships: List<CategoryMembershipRecord> = emptyList()
+    val memberships: List<CategoryMembershipRecord> = emptyList(),
+    /** Photos the user removed from this category; absent in older backups. */
+    val excluded: List<MediaRef> = emptyList(),
 )

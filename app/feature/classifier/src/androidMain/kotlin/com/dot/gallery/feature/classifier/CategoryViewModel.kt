@@ -12,6 +12,7 @@ import com.dot.gallery.domain.model.Category
 import com.dot.gallery.domain.model.Media
 import com.dot.gallery.domain.model.MediaState
 import com.dot.gallery.domain.model.Vault
+import com.dot.gallery.data.entity.SmartScanFeature
 import com.dot.gallery.data.repository.MediaRepository
 import com.dot.gallery.domain.date.SystemDateFormatField
 import com.dot.gallery.core.presentation.util.add
@@ -191,14 +192,15 @@ class CategoryViewModel @Inject constructor(
     }
 
     /**
-     * Remove selected media from this category
+     * Removes [mediaIds] from this category. Each removal is recorded, so reclassification does not add the photo back.
      */
-    fun removeSelectedFromCategory() {
+    fun removeSelectedFromCategory(mediaIds: Collection<Long>) {
         val catId = _categoryId.value ?: return
         viewModelScope.launch(Dispatchers.IO) {
-            selectedMedia.value.forEach { mediaId ->
+            mediaIds.forEach { mediaId ->
                 repository.removeMediaFromCategory(mediaId, catId)
             }
+            classifierRuntime.smartScanAutomatic(SmartScanFeature.CATEGORIES.bit)
             selectedMedia.value = emptySet()
             selectionState.update(false)
         }

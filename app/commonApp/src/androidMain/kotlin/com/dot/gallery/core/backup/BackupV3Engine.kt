@@ -457,15 +457,18 @@ internal class BackupV3Engine(
         val categoryDao = database.getCategoryDao()
         val memberships = categoryDao.getAllMediaCategories().groupBy { it.categoryId }
         categoryDao.getAllCategoriesAsync().forEach { category ->
+            val excluded = categoryDao.getExcludedMediaIdsAsync(category.id)
+                .mapNotNull(ctx.mediaRefs::ref)
             writer.write(
                 CategoryRecord.serializer(),
-                category.toRecord(memberships[category.id].orEmpty(), ctx)
+                category.toRecord(memberships[category.id].orEmpty(), excluded, ctx)
             )
         }
     }
 
     private fun Category.toRecord(
         memberships: List<MediaCategory>,
+        excluded: List<MediaRef>,
         ctx: ExportContext
     ): CategoryRecord = CategoryRecord(
         sourceId = id,
@@ -488,7 +491,8 @@ internal class BackupV3Engine(
                     resultRevision = membership.resultRevision
                 )
             }
-        }
+        },
+        excluded = excluded
     )
 
     // ----- METADATA ------------------------------------------------------------------------------
