@@ -10,6 +10,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.provider.MediaStore
 import androidx.core.content.ContextCompat
 import androidx.datastore.core.DataStoreFactory
 import androidx.datastore.preferences.core.Preferences
@@ -29,6 +30,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
@@ -49,8 +51,9 @@ import com.dot.gallery.feature.library.ui.libraryPreviewWindow
 
 
 internal const val MAX_CACHED_MEDIA = 250
-internal const val MAX_CACHED_ALBUMS = 512
+internal const val MAX_CACHED_ALBUMS = 8192
 internal const val MAX_PAYLOAD_CHARS = 1_048_576
+internal const val MAX_ALBUMS_PAYLOAD_CHARS = 4 * 1_048_576
 
 @Serializable
 internal data class CachedStartupAlbum(
@@ -91,6 +94,32 @@ internal fun CachedStartupAlbum.toAlbum(): Album = Album(
 
 internal fun isStampUsable(stored: StartupCacheStamp?, current: StartupCacheStamp?): Boolean =
     stored != null && stored == current
+
+internal fun isStampUsableWhenStale(stored: StartupCacheStamp?, current: StartupCacheStamp?): Boolean =
+    stored != null && current != null && stored.permissionMask == current.permissionMask
+
+private suspend fun queryExistingMediaIds(context: Context, ids: List<Long>): Set<Long>? =
+    withContext(Dispatchers.IO) {
+        try {
+            val existing = HashSet<Long>(ids.size)
+            ids.chunked(500).forEach { chunk ->
+                context.contentResolver.query(
+                    MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL),
+                    arrayOf(MediaStore.Files.FileColumns._ID),
+                    "${MediaStore.Files.FileColumns._ID} IN (${chunk.joinToString(",")})",
+                    null,
+                    null
+                )?.use { cursor ->
+                    while (cursor.moveToNext()) existing.add(cursor.getLong(0))
+                }
+            }
+            existing
+        } catch (t: Throwable) {
+            if (t is CancellationException) throw t
+            printWarning("StartupMediaCache: album cover existence lookup failed (${t.javaClass.simpleName})")
+            null
+        }
+    }
 
 internal suspend fun readStartupCacheStamp(context: Context): StartupCacheStamp? {
     val permissionMask = fullReadPermissionMask(
@@ -137,7 +166,10 @@ class StartupMediaCache internal constructor(
     private val context: Context,
     private val dataStoreFile: File,
     private val scope: CoroutineScope,
-    private val stampProvider: suspend () -> StartupCacheStamp?
+    private val stampProvider: suspend () -> StartupCacheStamp?,
+    private val existingMediaIds: suspend (List<Long>) -> Set<Long>? = { ids ->
+        queryExistingMediaIds(context, ids)
+    }
 ) : LibrarySnapshotCache, StartupMediaSnapshotCache {
 
     @Inject
@@ -145,10 +177,27 @@ class StartupMediaCache internal constructor(
         context,
         File(context.filesDir, "datastore/startup_media_cache.pb"),
         CoroutineScope(SupervisorJob() + Dispatchers.IO),
-        { readStartupCacheStamp(context) }
+        { readStartupCacheStamp(context) },
+        { ids -> queryExistingMediaIds(context, ids) }
     )
 
     private val json = Json { ignoreUnknownKeys = true }
+
+    private val albumsReadMemoLock = Any()
+    private var albumsReadMemoKey: Pair<String, StartupCacheStamp>? = null
+    private var albumsReadMemoDtos: List<CachedStartupAlbum>? = null
+
+    private fun memoizedAlbumsRead(payload: String, stamp: StartupCacheStamp): List<CachedStartupAlbum>? =
+        synchronized(albumsReadMemoLock) {
+            albumsReadMemoDtos?.takeIf { albumsReadMemoKey == (payload to stamp) }
+        }
+
+    private fun memoizeAlbumsRead(payload: String, stamp: StartupCacheStamp, dtos: List<CachedStartupAlbum>) {
+        synchronized(albumsReadMemoLock) {
+            albumsReadMemoKey = payload to stamp
+            albumsReadMemoDtos = dtos
+        }
+    }
 
     internal val store by lazy {
         DataStoreFactory.create(
@@ -184,19 +233,36 @@ class StartupMediaCache internal constructor(
                 json.decodeFromString(ListSerializer(UriMedia.serializer()), it)
             },
             validate = { media -> validateCachedMedia(media) }
-        )
+        )?.value
     }
 
     override suspend fun readAlbums(): List<Album>? = tracedRead("albums") {
-        readEntry(
+        var memoHit = false
+        val read = readEntry(
             payloadKey = ALBUMS_PAYLOAD_KEY,
             stampKey = ALBUMS_STAMP_KEY,
             label = "albums",
+            maxPayloadChars = MAX_ALBUMS_PAYLOAD_CHARS,
+            acceptStaleMediaVersion = true,
+            memo = { payload, stamp ->
+                memoizedAlbumsRead(payload, stamp)?.also { memoHit = true }
+            },
             decode = {
                 json.decodeFromString(ListSerializer(CachedStartupAlbum.serializer()), it)
             },
             validate = { dtos -> validateCachedAlbums(dtos) }
-        )?.map { it.toAlbum() }
+        ) ?: return@tracedRead null
+        if (!read.isStale || memoHit) {
+            if (!memoHit) memoizeAlbumsRead(read.payload, read.stampBefore, read.value)
+            return@tracedRead read.value.map { it.toAlbum() }
+        }
+        if (read.value.isEmpty()) return@tracedRead null
+        val coverIds = read.value.mapNotNull { mediaStoreUriId(it.uri) }
+        val existing = existingMediaIds(coverIds) ?: return@tracedRead null
+        val filtered = read.value.filter { mediaStoreUriId(it.uri) in existing }
+        if (filtered.isEmpty()) return@tracedRead null
+        memoizeAlbumsRead(read.payload, read.stampBefore, filtered)
+        filtered.map { it.toAlbum() }
     }
 
     override suspend fun writeMedia(stamp: StartupCacheStamp?, media: List<UriMedia>) {
@@ -222,14 +288,19 @@ class StartupMediaCache internal constructor(
         }
         val dtos = albums.map { it.toCachedStartupAlbum() }
         if (!validateCachedAlbums(dtos)) return
+        val encoded = json.encodeToString(ListSerializer(CachedStartupAlbum.serializer()), dtos)
+        if (encoded.length > MAX_ALBUMS_PAYLOAD_CHARS) {
+            removeEntry(ALBUMS_PAYLOAD_KEY, ALBUMS_STAMP_KEY, "albums")
+            return
+        }
         writeEntry(
             stamp = stamp,
             payloadKey = ALBUMS_PAYLOAD_KEY,
             stampKey = ALBUMS_STAMP_KEY,
-            encodedPayload = json.encodeToString(
-                ListSerializer(CachedStartupAlbum.serializer()), dtos
-            ),
-            label = "albums"
+            encodedPayload = encoded,
+            label = "albums",
+            maxPayloadChars = MAX_ALBUMS_PAYLOAD_CHARS,
+            allowMovedVersion = true
         )
     }
 
@@ -247,7 +318,7 @@ class StartupMediaCache internal constructor(
                     it.version == 1 && it.privacyFingerprint == privacyFingerprint &&
                         validateLibrarySnapshot(it.snapshot, faceThumbDir)
                 }
-            )?.snapshot
+            )?.value?.snapshot
         }
 
     override suspend fun writeLibrary(
@@ -297,13 +368,23 @@ class StartupMediaCache internal constructor(
         )
     }
 
+    private class EntryRead<T>(
+        val value: T,
+        val isStale: Boolean,
+        val payload: String,
+        val stampBefore: StartupCacheStamp
+    )
+
     private suspend fun <T> readEntry(
         payloadKey: Preferences.Key<String>,
         stampKey: Preferences.Key<String>,
         label: String,
+        maxPayloadChars: Int = MAX_PAYLOAD_CHARS,
+        acceptStaleMediaVersion: Boolean = false,
+        memo: ((String, StartupCacheStamp) -> T?)? = null,
         decode: (String) -> T,
         validate: (T) -> Boolean
-    ): T? {
+    ): EntryRead<T>? {
         val stampBefore = currentStamp() ?: return null
         val prefs = try {
             store.data.first()
@@ -320,24 +401,35 @@ class StartupMediaCache internal constructor(
                 null
             }
         } ?: return null
-        if (!isStampUsable(storedStamp, stampBefore)) return null
+        val usable = if (acceptStaleMediaVersion) {
+            isStampUsableWhenStale(storedStamp, stampBefore)
+        } else {
+            isStampUsable(storedStamp, stampBefore)
+        }
+        if (!usable) return null
         val payload = prefs[payloadKey] ?: return null
-        if (payload.length > MAX_PAYLOAD_CHARS) {
+        if (payload.length > maxPayloadChars) {
             printWarning("StartupMediaCache: $label payload oversized")
             return null
         }
-        val decoded = try {
+        val decoded = memo?.invoke(payload, stampBefore) ?: try {
             decode(payload)
         } catch (e: Exception) {
             printWarning("StartupMediaCache: $label decode failed (${e.javaClass.simpleName})")
             return null
         }
-        if (currentStamp() != stampBefore) return null
+        val stampAfter = currentStamp()
+        val moved = if (acceptStaleMediaVersion) {
+            stampAfter?.permissionMask != stampBefore.permissionMask
+        } else {
+            stampAfter != stampBefore
+        }
+        if (moved) return null
         if (!validate(decoded)) {
             printWarning("StartupMediaCache: $label failed validation")
             return null
         }
-        return decoded
+        return EntryRead(decoded, storedStamp != stampBefore, payload, stampBefore)
     }
 
     private suspend fun writeEntry(
@@ -345,16 +437,23 @@ class StartupMediaCache internal constructor(
         payloadKey: Preferences.Key<String>,
         stampKey: Preferences.Key<String>,
         encodedPayload: String,
-        label: String
+        label: String,
+        maxPayloadChars: Int = MAX_PAYLOAD_CHARS,
+        allowMovedVersion: Boolean = false
     ) {
-        if (encodedPayload.length > MAX_PAYLOAD_CHARS) {
+        if (encodedPayload.length > maxPayloadChars) {
             printWarning("StartupMediaCache: $label payload oversized, skipping write")
             return
         }
         try {
             store.edit { prefs ->
                 val now = currentStamp()
-                if (now != stamp) {
+                val skip = if (allowMovedVersion) {
+                    now == null || now.permissionMask != stamp.permissionMask
+                } else {
+                    now != stamp
+                }
+                if (skip) {
                     printWarning("StartupMediaCache: $label stamp moved $stamp -> $now, skipping write")
                     return@edit
                 }

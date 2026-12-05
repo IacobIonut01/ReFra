@@ -43,6 +43,8 @@ class StartupMediaCacheTest {
     private var scopeJob = SupervisorJob()
     private var stamp: StartupCacheStamp? = StartupCacheStamp("v1", PERMISSION_MASK_FULL_MEDIA)
     private lateinit var cache: StartupMediaCache
+    private var existingIdsCalls = 0
+    private var existingIdsResult: ((List<Long>) -> Set<Long>?) = { ids -> ids.toSet() }
 
     @Before
     fun setUp() {
@@ -64,7 +66,10 @@ class StartupMediaCacheTest {
         testFile,
         CoroutineScope(scopeJob + Dispatchers.IO),
         provider
-    )
+    ) { ids ->
+        existingIdsCalls++
+        existingIdsResult(ids)
+    }
 
     private suspend fun recycle(
         provider: suspend () -> StartupCacheStamp? = { stamp }
@@ -254,7 +259,131 @@ class StartupMediaCacheTest {
         recycle()
         assertNotNull(cache.readAlbums())
 
-        cache.writeAlbums(stamp, (1L..513L).map(::album))
+        cache.writeAlbums(stamp, (1L..(MAX_CACHED_ALBUMS + 1).toLong()).map(::album))
+        recycle()
+        assertNull(cache.readAlbums())
+    }
+
+    @Test
+    fun staleAlbumsAreServedWhenOnlyTheVersionMoved() = runTest {
+        cache.writeAlbums(stamp, listOf(album(1L), album(2L)))
+        stamp = StartupCacheStamp("v2", PERMISSION_MASK_FULL_MEDIA)
+        recycle()
+        val read = cache.readAlbums()
+        assertNotNull(read)
+        assertEquals(listOf(1L, 2L), read!!.map { it.id })
+        assertEquals(1, existingIdsCalls)
+    }
+
+    @Test
+    fun staleReadDropsAlbumsWhoseCoverIsMissing() = runTest {
+        cache.writeAlbums(stamp, listOf(album(1L), album(2L)))
+        existingIdsResult = { ids -> ids.toSet() - 1L }
+        stamp = StartupCacheStamp("v2", PERMISSION_MASK_FULL_MEDIA)
+        recycle()
+        val read = cache.readAlbums()
+        assertNotNull(read)
+        assertEquals(listOf(2L), read!!.map { it.id })
+    }
+
+    @Test
+    fun staleReadIsAMissWhenTheLookupFails() = runTest {
+        cache.writeAlbums(stamp, listOf(album(1L)))
+        existingIdsResult = { null }
+        stamp = StartupCacheStamp("v2", PERMISSION_MASK_FULL_MEDIA)
+        recycle()
+        assertNull(cache.readAlbums())
+    }
+
+    @Test
+    fun staleReadIsAMissWhenEverythingIsFilteredOut() = runTest {
+        cache.writeAlbums(stamp, listOf(album(1L)))
+        existingIdsResult = { emptySet() }
+        stamp = StartupCacheStamp("v2", PERMISSION_MASK_FULL_MEDIA)
+        recycle()
+        assertNull(cache.readAlbums())
+    }
+
+    @Test
+    fun staleEmptyAlbumListIsAMissWhileFreshEmptyStaysEmpty() = runTest {
+        cache.writeAlbums(stamp, emptyList())
+        recycle()
+        assertEquals(emptyList<Album>(), cache.readAlbums())
+        stamp = StartupCacheStamp("v2", PERMISSION_MASK_FULL_MEDIA)
+        recycle()
+        assertNull(cache.readAlbums())
+        assertEquals(0, existingIdsCalls)
+    }
+
+    @Test
+    fun changedPermissionMaskIsAnAlbumsMiss() = runTest {
+        cache.writeAlbums(stamp, listOf(album(1L)))
+        stamp = StartupCacheStamp("v1", PERMISSION_MASK_LEGACY_STORAGE)
+        recycle()
+        assertNull(cache.readAlbums())
+    }
+
+    @Test
+    fun freshReadNeverCallsTheCoverLookup() = runTest {
+        cache.writeAlbums(stamp, listOf(album(1L)))
+        recycle()
+        assertNotNull(cache.readAlbums())
+        assertEquals(0, existingIdsCalls)
+    }
+
+    @Test
+    fun twoConsecutiveStaleReadsShareOneLookup() = runTest {
+        cache.writeAlbums(stamp, listOf(album(1L)))
+        stamp = StartupCacheStamp("v2", PERMISSION_MASK_FULL_MEDIA)
+        recycle()
+        assertNotNull(cache.readAlbums())
+        assertNotNull(cache.readAlbums())
+        assertEquals(1, existingIdsCalls)
+    }
+
+    @Test
+    fun albumWriteWithMovedGenerationIsKept() = runTest {
+        // The generation moved between the snapshot and the write; the older
+        // stamp is stored so the entry is still readable via the stale path.
+        cache.writeAlbums(StartupCacheStamp("v0", PERMISSION_MASK_FULL_MEDIA), listOf(album(1L)))
+        recycle()
+        val read = cache.readAlbums()
+        assertNotNull(read)
+        assertEquals(listOf(1L), read!!.map { it.id })
+    }
+
+    @Test
+    fun albumWriteWithChangedPermissionMaskIsSkipped() = runTest {
+        cache.writeAlbums(StartupCacheStamp("v1", PERMISSION_MASK_LEGACY_STORAGE), listOf(album(1L)))
+        recycle()
+        assertNull(cache.readAlbums())
+    }
+
+    @Test
+    fun threeThousandAlbumsWithRealisticPathsRoundtrip() = runTest {
+        val albums = (1L..3000L).map { i ->
+            album(i).copy(
+                label = "Album g%02d-f%02d".format(i / 50, i % 50),
+                pathToThumbnail = "/storage/emulated/0/Pictures/ReFraPerf/g%02d/Album g%02d-f%02d/IMG_%06d.jpg"
+                    .format(i / 50, i / 50, i % 50, i),
+                relativePath = "Pictures/ReFraPerf/g%02d/Album g%02d-f%02d/".format(i / 50, i / 50, i % 50)
+            )
+        }
+        cache.writeAlbums(stamp, albums)
+        recycle()
+        val read = cache.readAlbums()
+        assertNotNull(read)
+        assertEquals(albums.map { it.id }, read!!.map { it.id })
+    }
+
+    @Test
+    fun oversizedAlbumPayloadRemovesPriorEntry() = runTest {
+        cache.writeAlbums(stamp, listOf(album(1L)))
+        recycle()
+        assertNotNull(cache.readAlbums())
+
+        val huge = (1L..100L).map { album(it).copy(label = "x".repeat(50_000)) }
+        cache.writeAlbums(stamp, huge)
         recycle()
         assertNull(cache.readAlbums())
     }

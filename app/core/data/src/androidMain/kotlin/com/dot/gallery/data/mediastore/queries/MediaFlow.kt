@@ -30,12 +30,13 @@ import com.dot.gallery.domain.model.Media
 import com.dot.gallery.domain.model.MediaType
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import com.dot.gallery.domain.model.UriMedia
 import com.dot.gallery.domain.uri.path
 import com.dot.gallery.domain.util.isFavorite
 import com.dot.gallery.domain.util.isTrashed
+import com.dot.gallery.domain.date.EpochSecFormatter
 import com.dot.gallery.domain.date.parseTimestampFromFilename
-import com.dot.gallery.domain.date.getDate
 
 
 private fun mediaBucketQuery(bucketCount: Int): Query? = List(bucketCount) {
@@ -192,64 +193,67 @@ class MediaFlow(
         )
     }
 
-    override fun flowData() = flowCursor().mapEachRow(
-        when (buckedId) {
-            MediaStoreBuckets.MEDIA_STORE_BUCKET_TRASH.id -> MediaQuery.MediaProjectionTrash
-            else -> MediaQuery.MediaProjection
-        }
-    ) { it, indexCache ->
-        var i = 0
+    override fun flowData() = flowCursor().map { cursor ->
+        val dateFormatter = EpochSecFormatter(FULL_DATE_FORMAT)
+        cursor.mapEachRow(
+            when (buckedId) {
+                MediaStoreBuckets.MEDIA_STORE_BUCKET_TRASH.id -> MediaQuery.MediaProjectionTrash
+                else -> MediaQuery.MediaProjection
+            }
+        ) { it, indexCache ->
+            var i = 0
 
-        val id = it.getLong(indexCache[i++])
-        val volumeName = it.tryGetString(indexCache[i++]).orEmpty()
-            .ifEmpty { MediaStore.VOLUME_EXTERNAL }
-        val path = it.tryGetString(indexCache[i++]).orEmpty()
-        val relativePath = it.tryGetString(indexCache[i++]).orEmpty()
-        val title = it.tryGetString(indexCache[i++]).orEmpty()
-        val albumID = it.getLong(indexCache[i++])
-        val albumLabel = it.tryGetString(indexCache[i++], Build.MODEL)
-        val mediaStoreTakenTimestamp = it.tryGetLong(indexCache[i++])?.takeIf { value -> value != 0L }
-        val filenameTimestamp = if (mediaStoreTakenTimestamp == null) {
-            title.parseTimestampFromFilename()
-        } else null
-        val takenTimestamp = mediaStoreTakenTimestamp ?: filenameTimestamp
-        val captureTimeOrigin = when {
-            mediaStoreTakenTimestamp != null -> CaptureTimeOrigin.MEDIA_STORE
-            filenameTimestamp != null -> CaptureTimeOrigin.FILENAME
-            else -> CaptureTimeOrigin.MODIFIED_FALLBACK
+            val id = it.getLong(indexCache[i++])
+            val volumeName = it.tryGetString(indexCache[i++]).orEmpty()
+                .ifEmpty { MediaStore.VOLUME_EXTERNAL }
+            val path = it.tryGetString(indexCache[i++]).orEmpty()
+            val relativePath = it.tryGetString(indexCache[i++]).orEmpty()
+            val title = it.tryGetString(indexCache[i++]).orEmpty()
+            val albumID = it.getLong(indexCache[i++])
+            val albumLabel = it.tryGetString(indexCache[i++], Build.MODEL)
+            val mediaStoreTakenTimestamp = it.tryGetLong(indexCache[i++])?.takeIf { value -> value != 0L }
+            val filenameTimestamp = if (mediaStoreTakenTimestamp == null) {
+                title.parseTimestampFromFilename()
+            } else null
+            val takenTimestamp = mediaStoreTakenTimestamp ?: filenameTimestamp
+            val captureTimeOrigin = when {
+                mediaStoreTakenTimestamp != null -> CaptureTimeOrigin.MEDIA_STORE
+                filenameTimestamp != null -> CaptureTimeOrigin.FILENAME
+                else -> CaptureTimeOrigin.MODIFIED_FALLBACK
+            }
+            val modifiedTimestamp = it.getLong(indexCache[i++])
+            val duration = it.tryGetString(indexCache[i++])
+            val size = it.getLong(indexCache[i++])
+            val mimeType = MediaQuery.normalizeImageMimeType(
+                path,
+                it.tryGetString(indexCache[i++]).orEmpty()
+            )
+            // IS_FAVORITE and IS_TRASHED are only available on API 30+
+            val isFavorite = if (SdkCompat.supportsFavorites) it.getInt(indexCache[i++]) else 0
+            val isTrashAlbum = buckedId == MediaStoreBuckets.MEDIA_STORE_BUCKET_TRASH.id
+            val isTrashed = if (SdkCompat.supportsTrash) it.getInt(indexCache[if (isTrashAlbum) i++ else i]) else 0
+            val expiryTimestamp = if (isTrashAlbum && SdkCompat.supportsTrash) it.tryGetLong(indexCache[i]) else null
+            val uri = MediaQuery.mediaStoreItemUri(id, mimeType, path, volumeName)
+            val formattedDate = dateFormatter.format(takenTimestamp?.div(1000) ?: modifiedTimestamp)
+            UriMedia(
+                id = id,
+                label = title,
+                uri = uri,
+                path = path,
+                relativePath = relativePath,
+                albumID = albumID,
+                albumLabel = albumLabel ?: Build.MODEL,
+                timestamp = modifiedTimestamp,
+                takenTimestamp = takenTimestamp,
+                captureTimeOrigin = captureTimeOrigin,
+                expiryTimestamp = expiryTimestamp,
+                fullDate = formattedDate,
+                duration = duration,
+                favorite = isFavorite,
+                trashed = isTrashed,
+                size = size,
+                mimeType = mimeType
+            )
         }
-        val modifiedTimestamp = it.getLong(indexCache[i++])
-        val duration = it.tryGetString(indexCache[i++])
-        val size = it.getLong(indexCache[i++])
-        val mimeType = MediaQuery.normalizeImageMimeType(
-            path,
-            it.tryGetString(indexCache[i++]).orEmpty()
-        )
-        // IS_FAVORITE and IS_TRASHED are only available on API 30+
-        val isFavorite = if (SdkCompat.supportsFavorites) it.getInt(indexCache[i++]) else 0
-        val isTrashAlbum = buckedId == MediaStoreBuckets.MEDIA_STORE_BUCKET_TRASH.id
-        val isTrashed = if (SdkCompat.supportsTrash) it.getInt(indexCache[if (isTrashAlbum) i++ else i]) else 0
-        val expiryTimestamp = if (isTrashAlbum && SdkCompat.supportsTrash) it.tryGetLong(indexCache[i]) else null
-        val uri = MediaQuery.mediaStoreItemUri(id, mimeType, path, volumeName)
-        val formattedDate = (takenTimestamp?.div(1000) ?: modifiedTimestamp).getDate(FULL_DATE_FORMAT)
-        UriMedia(
-            id = id,
-            label = title,
-            uri = uri,
-            path = path,
-            relativePath = relativePath,
-            albumID = albumID,
-            albumLabel = albumLabel ?: Build.MODEL,
-            timestamp = modifiedTimestamp,
-            takenTimestamp = takenTimestamp,
-            captureTimeOrigin = captureTimeOrigin,
-            expiryTimestamp = expiryTimestamp,
-            fullDate = formattedDate,
-            duration = duration,
-            favorite = isFavorite,
-            trashed = isTrashed,
-            size = size,
-            mimeType = mimeType
-        )
     }
 }

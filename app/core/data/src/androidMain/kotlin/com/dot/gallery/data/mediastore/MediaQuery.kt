@@ -15,6 +15,7 @@ import com.dot.gallery.core.decoder.SketchJxlDecoder
 import com.dot.gallery.core.decoder.format.Jp2ImageDecoder
 import com.dot.gallery.core.decoder.format.PsdImageDecoder
 import com.dot.gallery.core.AppIdentity
+import java.util.concurrent.ConcurrentHashMap
 
 
 
@@ -165,14 +166,38 @@ object MediaQuery {
         pathOrDisplayName: String,
         volumeName: String = MediaStore.VOLUME_EXTERNAL
     ): Uri {
-        val ext = pathOrDisplayName.substringAfterLast('.', "").lowercase()
-        val base = when {
-            ext in ExtraImageExtensions -> MediaStore.Files.getContentUri(volumeName)
-            mimeType.contains("image") -> MediaStore.Images.Media.getContentUri(volumeName)
-            mimeType.contains("video") -> MediaStore.Video.Media.getContentUri(volumeName)
-            else -> MediaStore.Files.getContentUri(volumeName)
+        val kind = when {
+            hasExtraImageExtension(pathOrDisplayName) -> MediaCollectionKind.FILES
+            mimeType.contains("image") -> MediaCollectionKind.IMAGES
+            mimeType.contains("video") -> MediaCollectionKind.VIDEO
+            else -> MediaCollectionKind.FILES
         }
-        return ContentUris.withAppendedId(base, id)
+        return ContentUris.withAppendedId(collectionUri(kind, volumeName), id)
+    }
+
+    private enum class MediaCollectionKind { FILES, IMAGES, VIDEO }
+
+    private val collectionUriCache = ConcurrentHashMap<Pair<MediaCollectionKind, String>, Uri>()
+
+    private fun collectionUri(kind: MediaCollectionKind, volumeName: String): Uri =
+        collectionUriCache.getOrPut(kind to volumeName) {
+            when (kind) {
+                MediaCollectionKind.FILES -> MediaStore.Files.getContentUri(volumeName)
+                MediaCollectionKind.IMAGES -> MediaStore.Images.Media.getContentUri(volumeName)
+                MediaCollectionKind.VIDEO -> MediaStore.Video.Media.getContentUri(volumeName)
+            }
+        }
+
+    private val dottedExtraImageExtensions = ExtraImageExtensions.map { ".$it" }
+
+    private fun hasExtraImageExtension(pathOrDisplayName: String): Boolean {
+        if (dottedExtraImageExtensions.any { pathOrDisplayName.endsWith(it, ignoreCase = true) }) {
+            return true
+        }
+        // substringAfterLast('.') semantics: a name without a dot matches on the
+        // whole name (e.g. a file literally named "jxl").
+        return '.' !in pathOrDisplayName &&
+                ExtraImageExtensions.any { pathOrDisplayName.equals(it, ignoreCase = true) }
     }
 
     fun isFilesCollectionUri(uri: Uri): Boolean =

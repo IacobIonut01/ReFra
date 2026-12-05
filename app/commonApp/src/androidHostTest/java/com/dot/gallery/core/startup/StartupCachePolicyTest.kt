@@ -51,6 +51,27 @@ class StartupCachePolicyTest {
     }
 
     @Test
+    fun `stale usable when only the version moved`() {
+        assertTrue(
+            isStampUsableWhenStale(stamp, stamp.copy(mediaVersion = "generation-2"))
+        )
+    }
+
+    @Test
+    fun `stale unusable when the permission mask changed`() {
+        assertFalse(
+            isStampUsableWhenStale(stamp, stamp.copy(permissionMask = PERMISSION_MASK_LEGACY_STORAGE))
+        )
+    }
+
+    @Test
+    fun `stale unusable when a stamp is missing`() {
+        assertFalse(isStampUsableWhenStale(null, stamp))
+        assertFalse(isStampUsableWhenStale(stamp, null))
+        assertFalse(isStampUsableWhenStale(null, null))
+    }
+
+    @Test
     fun `api 33 plus requires both media grants`() {
         assertEquals(
             PERMISSION_MASK_FULL_MEDIA,
@@ -192,12 +213,12 @@ class StartupCachePolicyTest {
         }
 
     @Test
-    fun `512 albums fit the bound`() {
+    fun `albums at the bound are accepted`() {
         assertTrue(validateCachedAlbums(albumEntries(MAX_CACHED_ALBUMS)))
     }
 
     @Test
-    fun `513 albums are rejected`() {
+    fun `albums over the bound are rejected`() {
         assertFalse(validateCachedAlbums(albumEntries(MAX_CACHED_ALBUMS + 1)))
     }
 

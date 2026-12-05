@@ -43,6 +43,7 @@ import com.dot.gallery.core.metadata.SanitizationResult
 import com.dot.gallery.core.util.MediaStoreBuckets
 import com.dot.gallery.core.util.ext.captureDateMillis
 import com.dot.gallery.core.util.ext.copyToCancellable
+import com.dot.gallery.core.util.spacedBy
 import com.dot.gallery.core.util.ext.isSupportedFormatForSavingAttributes
 import com.dot.gallery.core.util.ext.isVerifiedMediaCopy
 import com.dot.gallery.core.util.ext.mapAsResource
@@ -250,6 +251,7 @@ class MediaRepositoryImpl(
         startupGate.awaitFirstContent()
         emitAll(
             database.getMediaCaptureTimeDao().observeAll()
+                .spacedBy(CAPTURE_TIME_INDEX_PERIOD_MILLIS)
                 .map { entries -> entries.associateBy(MediaCaptureTimeEntity::mediaId) }
         )
     }.distinctUntilChanged()
@@ -2109,6 +2111,7 @@ class MediaRepositoryImpl(
         private const val TAG = "vault.media"
         private const val SQLITE_BIND_CHUNK_SIZE = 900
         private const val STARTUP_MEDIA_LIMIT = 250
+        private const val CAPTURE_TIME_INDEX_PERIOD_MILLIS = 3_000L
         private const val CATEGORY_THUMBNAIL_MAX_IDS = 100
 
         private fun relativePath(newPath: String) = ContentValues().apply {

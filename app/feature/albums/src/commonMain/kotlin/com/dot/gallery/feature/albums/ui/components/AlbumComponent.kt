@@ -169,32 +169,35 @@ fun AlbumComponent(
     // The "new album" placeholder is an outlined icon, not a photo to lay text over.
     val coverLabel = labelsOnCover && !(album.id == -200L && album.count == 0L)
     val thumbnailInteraction = remember { MutableInteractionSource() }
+    var optionSheetRequested by rememberSaveable { mutableStateOf(false) }
     Column(
         modifier = modifier
             .alpha(if (isEnabled) 1f else 0.4f)
             .padding(horizontal = 8.dp),
     ) {
-        AlbumOptionSheet(
-            album = album,
-            appBottomSheetState = appBottomSheetState,
-            onMoveAlbumToTrash = onMoveAlbumToTrash,
-            onTogglePinClick = onTogglePinClick,
-            onToggleIgnoreClick = onToggleIgnoreClick,
-            onToggleLockClick = onToggleLockClick,
-            onDeleteAlbumThumbnailClick = onDeleteAlbumThumbnailClick,
-            onAddToGroup = onAddToGroup,
-            onAddToCollection = onAddToCollection,
-            onRemoveFromGroup = onRemoveFromGroup,
-            onMoveToSection = onMoveToSection,
-            onToggleMergeSubfolders = onToggleMergeSubfolders,
-            onMergeParentSubfolders = onMergeParentSubfolders,
-            onToggleMergedSubfolderDisplayMode = onToggleMergedSubfolderDisplayMode,
-            onRearrange = onRearrange,
-            isMergedSubfolder = isMergedSubfolder,
-            isSubGallery = isSubGallery,
-            supportsTrash = supportsTrash,
-            thumbnailActions = thumbnailActions,
-        )
+        if (optionSheetRequested) {
+            AlbumOptionSheet(
+                album = album,
+                appBottomSheetState = appBottomSheetState,
+                onMoveAlbumToTrash = onMoveAlbumToTrash,
+                onTogglePinClick = onTogglePinClick,
+                onToggleIgnoreClick = onToggleIgnoreClick,
+                onToggleLockClick = onToggleLockClick,
+                onDeleteAlbumThumbnailClick = onDeleteAlbumThumbnailClick,
+                onAddToGroup = onAddToGroup,
+                onAddToCollection = onAddToCollection,
+                onRemoveFromGroup = onRemoveFromGroup,
+                onMoveToSection = onMoveToSection,
+                onToggleMergeSubfolders = onToggleMergeSubfolders,
+                onMergeParentSubfolders = onMergeParentSubfolders,
+                onToggleMergedSubfolderDisplayMode = onToggleMergedSubfolderDisplayMode,
+                onRearrange = onRearrange,
+                isMergedSubfolder = isMergedSubfolder,
+                isSubGallery = isSubGallery,
+                supportsTrash = supportsTrash,
+                thumbnailActions = thumbnailActions,
+            )
+        }
         BoxWithConstraints(
             modifier = Modifier
                 .aspectRatio(1f)
@@ -207,6 +210,7 @@ fun AlbumComponent(
                 onItemClick = onItemClick,
                 onItemLongClick = if (onTogglePinClick != null) {
                     {
+                        optionSheetRequested = true
                         scope.launch {
                             appBottomSheetState.show()
                         }
@@ -341,6 +345,7 @@ fun AlbumRowComponent(
 ) {
     val scope = rememberCoroutineScope()
     val appBottomSheetState = rememberAppBottomSheetState()
+    var optionSheetRequested by rememberSaveable { mutableStateOf(false) }
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -353,6 +358,7 @@ fun AlbumRowComponent(
                 onClick = { onItemClick(album) },
                 onLongClick = if (onTogglePinClick != null) {
                     {
+                        optionSheetRequested = true
                         scope.launch {
                             appBottomSheetState.show()
                         }
@@ -360,25 +366,27 @@ fun AlbumRowComponent(
                 } else null
             ),
     ) {
-        AlbumOptionSheet(
-            album = album,
-            appBottomSheetState = appBottomSheetState,
-            onMoveAlbumToTrash = onMoveAlbumToTrash,
-            onTogglePinClick = onTogglePinClick,
-            onToggleIgnoreClick = onToggleIgnoreClick,
-            onToggleLockClick = onToggleLockClick,
-            onAddToGroup = onAddToGroup,
-            onAddToCollection = onAddToCollection,
-            onMoveToSection = onMoveToSection,
-            onToggleMergeSubfolders = onToggleMergeSubfolders,
-            onMergeParentSubfolders = onMergeParentSubfolders,
-            onToggleMergedSubfolderDisplayMode = onToggleMergedSubfolderDisplayMode,
-            onRearrange = onRearrange,
-            isMergedSubfolder = isMergedSubfolder,
-            isSubGallery = isSubGallery,
-            supportsTrash = supportsTrash,
-            thumbnailActions = thumbnailActions,
-        )
+        if (optionSheetRequested) {
+            AlbumOptionSheet(
+                album = album,
+                appBottomSheetState = appBottomSheetState,
+                onMoveAlbumToTrash = onMoveAlbumToTrash,
+                onTogglePinClick = onTogglePinClick,
+                onToggleIgnoreClick = onToggleIgnoreClick,
+                onToggleLockClick = onToggleLockClick,
+                onAddToGroup = onAddToGroup,
+                onAddToCollection = onAddToCollection,
+                onMoveToSection = onMoveToSection,
+                onToggleMergeSubfolders = onToggleMergeSubfolders,
+                onMergeParentSubfolders = onMergeParentSubfolders,
+                onToggleMergedSubfolderDisplayMode = onToggleMergedSubfolderDisplayMode,
+                onRearrange = onRearrange,
+                isMergedSubfolder = isMergedSubfolder,
+                isSubGallery = isSubGallery,
+                supportsTrash = supportsTrash,
+                thumbnailActions = thumbnailActions,
+            )
+        }
         Box(
             modifier = Modifier
                 .aspectRatio(1f)
@@ -390,6 +398,7 @@ fun AlbumRowComponent(
                 onItemClick = onItemClick,
                 onItemLongClick = if (onTogglePinClick != null) {
                     {
+                        optionSheetRequested = true
                         scope.launch {
                             appBottomSheetState.show()
                         }

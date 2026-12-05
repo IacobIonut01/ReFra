@@ -104,9 +104,7 @@ import com.dot.gallery.domain.model.AlbumGroupWithAlbums
 import com.dot.gallery.domain.model.AlbumSectionWithAlbums
 import com.dot.gallery.domain.model.AlbumViewType
 import com.dot.gallery.domain.model.CollectionWithCount
-import com.dot.gallery.domain.model.MediaState
 import com.dot.gallery.domain.model.MergedSubfolderAlbum
-import com.dot.gallery.domain.model.UriMedia
 import com.dot.gallery.domain.settings.SettingsKeys
 import com.dot.gallery.domain.util.MediaOrder
 import com.dot.gallery.domain.util.getUri
@@ -138,6 +136,7 @@ import com.dot.gallery.feature.albums.ui.util.albumScreenHorizontalInsets
 import com.dot.gallery.feature.albums.ui.util.rememberBottomBarInset
 import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.withContext
@@ -235,10 +234,6 @@ fun AlbumsContent(
             emitAll(distributor.timelineMediaFlow)
         }
     }
-    val mediaState = timelineForTypeCards.collectAsState(
-        context = Dispatchers.Default,
-        initial = MediaState<UriMedia>()
-    )
     val albumsState = distributor.albumsFlow.collectAsState()
     startupReadyEffect(!albumsState.value.isLoading)
 
@@ -253,26 +248,34 @@ fun AlbumsContent(
     // Derived from the already-collected timeline media; empty types are dropped.
     val mediaTypeLabels = MediaTypeAlbum.entries.associateWith { stringResource(it.labelRes) }
     val showMediaTypeAlbums by rememberPreference(SettingsKeys.showMediaTypeAlbums)
-    val timelineMedia = mediaState.value.media
     // Scans the whole timeline, so it stays off the main thread.
-    val mediaTypeAlbums by produceState(emptyList<Album>(), timelineMedia, showMediaTypeAlbums, mediaTypeLabels) {
-        value = withContext(Dispatchers.Default) {
-        if (!showMediaTypeAlbums) emptyList()
-        else MediaTypeAlbum.entries.mapNotNull { type ->
-            val matches = timelineMedia.filter { type.matches(it) }
-            if (matches.isEmpty()) return@mapNotNull null
-            Album(
-                id = type.albumId,
-                label = mediaTypeLabels.getValue(type),
-                uri = matches.first().getUri(),
-                pathToThumbnail = "",
-                relativePath = "",
-                timestamp = 0,
-                count = matches.size.toLong()
-            )
-        }
+    val typeCards by produceState(
+        TypeCards(emptyList(), 0),
+        timelineForTypeCards, showMediaTypeAlbums, mediaTypeLabels
+    ) {
+        timelineForTypeCards.collectLatest { state ->
+            value = withContext(Dispatchers.Default) {
+                val albums =
+                    if (!showMediaTypeAlbums) emptyList()
+                    else MediaTypeAlbum.entries.mapNotNull { type ->
+                        val matches = state.media.filter { type.matches(it) }
+                        if (matches.isEmpty()) return@mapNotNull null
+                        Album(
+                            id = type.albumId,
+                            label = mediaTypeLabels.getValue(type),
+                            uri = matches.first().getUri(),
+                            pathToThumbnail = "",
+                            relativePath = "",
+                            timestamp = 0,
+                            count = matches.size.toLong()
+                        )
+                    }
+                TypeCards(albums, state.media.size)
+            }
         }
     }
+    val mediaTypeAlbums = typeCards.mediaTypeAlbums
+    val timelineCount = typeCards.timelineCount
 
     val showPinnedAlbums by rememberPreference(SettingsKeys.showPinnedAlbums)
     val visiblePinned = if (showPinnedAlbums) albumsState.value.albumsPinned else emptyList()
@@ -780,7 +783,7 @@ fun AlbumsContent(
                                 key = "albumDetails"
                             ) {
                                 AnimatedVisibility(
-                                    visible = mediaState.value.media.isNotEmpty() && albumsState.value.albums.isNotEmpty(),
+                                    visible = timelineCount > 0 && albumsState.value.albums.isNotEmpty(),
                                     enter = enterAnimation,
                                     exit = exitAnimation
                                 ) {
@@ -792,7 +795,7 @@ fun AlbumsContent(
                                             .padding(vertical = 24.dp),
                                         text = stringResource(
                                             Res.string.images_videos,
-                                            mediaState.value.media.size
+                                            timelineCount
                                         ),
                                         style = MaterialTheme.typography.bodyLarge,
                                         fontWeight = FontWeight.Medium,
@@ -1111,7 +1114,7 @@ fun AlbumsContent(
 
                         item(key = "albumDetails") {
                             AnimatedVisibility(
-                                visible = mediaState.value.media.isNotEmpty() && albumsState.value.albums.isNotEmpty(),
+                                visible = timelineCount > 0 && albumsState.value.albums.isNotEmpty(),
                                 enter = enterAnimation,
                                 exit = exitAnimation
                             ) {
@@ -1122,7 +1125,7 @@ fun AlbumsContent(
                                         .padding(vertical = 24.dp),
                                     text = stringResource(
                                         Res.string.images_videos,
-                                        mediaState.value.media.size
+                                        timelineCount
                                     ),
                                     style = MaterialTheme.typography.bodyLarge,
                                     fontWeight = FontWeight.Medium,
@@ -1409,4 +1412,9 @@ private fun LoadingAlbum(
     grid = grid,
     canShimmer = supportsLoadingShimmer,
     modifier = modifier,
+)
+
+private data class TypeCards(
+    val mediaTypeAlbums: List<Album>,
+    val timelineCount: Int
 )

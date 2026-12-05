@@ -42,33 +42,63 @@ private val HDR_SUFFIX_REGEX = Regex("_HDR$", RegexOption.IGNORE_CASE)
  * RAW+JPG pairs, edited copies, and burst photos share the same group key.
  */
 val Media.groupBaseName: String
-    get() {
-        // Strip the file extension
-        val nameWithoutExt = label.substringBeforeLast(".")
-        // Try manufacturer-specific burst patterns first
-        for (pattern in BURST_PATTERNS) {
-            val match = pattern.matchEntire(nameWithoutExt)
-            if (match != null) {
-                return match.groups["key"]?.value ?: nameWithoutExt
-            }
+    get() = groupBaseNameOf(label)
+
+/**
+ * Same transform as [Media.groupBaseName], callable on a bare label. Each
+ * regex is skipped when a cheap necessary condition fails, which removes most
+ * of the matching cost on ordinary filenames.
+ */
+fun groupBaseNameOf(label: String): String {
+    // Strip the file extension
+    val nameWithoutExt = label.substringBeforeLast(".")
+    // Try manufacturer-specific burst patterns first, gated by cheap
+    // necessary conditions (the regexes are case-sensitive).
+    if (nameWithoutExt.startsWith("IMG_") && nameWithoutExt.contains("_BURST")) {
+        val match = BURST_PATTERNS[0].matchEntire(nameWithoutExt)
+        if (match != null) {
+            return match.groups["key"]?.value ?: nameWithoutExt
         }
-        // Fall back to generic suffix stripping for RAW pairs, edits, etc.
-        return nameWithoutExt
-            // Pixel-style dot-separated suffixes
-            .replace(PIXEL_SUFFIX_REGEX, "")
-            // Copy / duplicate suffixes
-            .replace(COPY_PARENS_REGEX, "")           // (1), (2), etc.
-            .replace(COPY_TILDE_REGEX, "")                 // ~2, ~3, etc.
-            // Edit suffixes
-            .replace(EDITED_UNDERSCORE_REGEX, "")
-            .replace(EDITED_DASH_REGEX, "")
-            // Burst / cover suffixes (generic, after manufacturer-specific failed)
-            .replace(COVER_SUFFIX_REGEX, "")
-            .replace(BURST_SUFFIX_REGEX, "")
-            // HDR suffix
-            .replace(HDR_SUFFIX_REGEX, "")
-            .trim()
     }
+    if (nameWithoutExt.firstOrNull() in '0'..'9') {
+        val match = BURST_PATTERNS[1].matchEntire(nameWithoutExt)
+        if (match != null) {
+            return match.groups["key"]?.value ?: nameWithoutExt
+        }
+    }
+    if (nameWithoutExt.startsWith("DSC")) {
+        val match = BURST_PATTERNS[2].matchEntire(nameWithoutExt)
+        if (match != null) {
+            return match.groups["key"]?.value ?: nameWithoutExt
+        }
+    }
+    // Fall back to generic suffix stripping for RAW pairs, edits, etc.
+    var result = nameWithoutExt
+    // Pixel-style dot-separated suffixes
+    if (result.contains('.')) result = result.replace(PIXEL_SUFFIX_REGEX, "")
+    // Copy / duplicate suffixes
+    if (result.endsWith(')')) result = result.replace(COPY_PARENS_REGEX, "") // (1), (2), etc.
+    if (result.contains('~')) result = result.replace(COPY_TILDE_REGEX, "") // ~2, ~3, etc.
+    // Edit suffixes
+    if (result.endsWith("_edited", ignoreCase = true)) {
+        result = result.replace(EDITED_UNDERSCORE_REGEX, "")
+    }
+    if (result.endsWith("-edited", ignoreCase = true)) {
+        result = result.replace(EDITED_DASH_REGEX, "")
+    }
+    // Burst / cover suffixes (generic, after manufacturer-specific failed)
+    if (result.endsWith("_cover", ignoreCase = true)) {
+        result = result.replace(COVER_SUFFIX_REGEX, "")
+    }
+    if (result.contains("_burst", ignoreCase = true)) {
+        result = result.replace(BURST_SUFFIX_REGEX, "")
+    }
+    // HDR suffix
+    if (result.endsWith("_hdr", ignoreCase = true)) {
+        result = result.replace(HDR_SUFFIX_REGEX, "")
+    }
+    return result.trim()
+}
 
 /**
  * Group key combines the base filename with the relative path
