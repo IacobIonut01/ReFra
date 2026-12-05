@@ -74,7 +74,7 @@ fun VaultPasswordUnlockDialog(
             .background(MaterialTheme.colorScheme.surface)
             .statusBarsPadding()
             .navigationBarsPadding()
-            .imePadding(),
+            .then(if (type == VaultAuthType.PASSWORD) Modifier.imePadding() else Modifier),
     ) {
         Row(
             modifier = Modifier
