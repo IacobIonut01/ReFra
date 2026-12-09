@@ -68,9 +68,12 @@ class NetworkFileSystemSupportTest {
         // own-library cache can never contain) — intersecting it with the Room
         // cache emptied albums; it now takes the same live path as NAS folders.
         assertTrue(usesLiveCloudAlbumMembership(ProviderType.IMMICH))
-        assertFalse(usesLiveCloudAlbumMembership(ProviderType.WEBDAV))
-        assertFalse(usesLiveCloudAlbumMembership(ProviderType.OWNCLOUD))
-        assertFalse(usesLiveCloudAlbumMembership(ProviderType.NEXTCLOUD))
+        // WebDAV-family albums are plain folders: the opened album is already
+        // re-scanned live, so intersecting with the Room cache only hid remote
+        // additions until the next full-library index.
+        assertTrue(usesLiveCloudAlbumMembership(ProviderType.WEBDAV))
+        assertTrue(usesLiveCloudAlbumMembership(ProviderType.OWNCLOUD))
+        assertTrue(usesLiveCloudAlbumMembership(ProviderType.NEXTCLOUD))
     }
 
     @Test

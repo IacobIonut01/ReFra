@@ -167,6 +167,7 @@ open class WebDavMediaProvider(
     private val checksumMutex = Mutex()
     private val copyMutex = Mutex()
     private val remoteChecksumCache = ConcurrentHashMap<String, CachedRemoteChecksum>()
+    private val indexScanCache = WebDavIndexScanCache<WebDavMediaScan>()
 
     // Locally-decoded video posters, keyed by remoteId + remote size so a
     // re-uploaded file re-extracts. Byte-sized LRU plus a per-key mutex: a second
@@ -201,11 +202,13 @@ open class WebDavMediaProvider(
         currentConfig = null
         session = null
         remoteChecksumCache.clear()
+        indexScanCache.invalidate()
     }
 
     override fun configure(config: CloudServerConfig) {
         currentConfig = config
         remoteChecksumCache.clear()
+        indexScanCache.invalidate()
         val baseUrl = config.serverUrl.trimEnd('/')
         val username = config.username ?: ""
         val password = config.password ?: ""
@@ -274,7 +277,7 @@ open class WebDavMediaProvider(
             val configId = currentConfig?.id ?: 0L
             val roots = libraryRoots(configId)
             if (page == 0) pruneOutsideLibrary(configId, roots)
-            val scan = scanLibrary(client, roots)
+            val scan = indexScanCache.scanForPage(page, roots) { scanLibrary(client, roots) }
             if (shouldReconcileWebDavScan(page, configId, scan.complete)) {
                 val pruned = cloudMediaDao.deleteMissingRemoteMedia(
                     configId,

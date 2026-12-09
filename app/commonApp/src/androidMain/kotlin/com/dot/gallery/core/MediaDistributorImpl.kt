@@ -163,7 +163,8 @@ internal fun matchingLocationMediaIds(
 
 internal fun usesLiveCloudAlbumMembership(providerType: ProviderType): Boolean =
     providerType == ProviderType.SMB || providerType == ProviderType.NFS ||
-        providerType == ProviderType.IMMICH
+        providerType == ProviderType.IMMICH || providerType == ProviderType.WEBDAV ||
+        providerType == ProviderType.NEXTCLOUD || providerType == ProviderType.OWNCLOUD
 
 /**
  * Album members that should render in the album view. Album endpoints (Immich
@@ -1164,10 +1165,12 @@ class MediaDistributorImpl @Inject constructor(
                             is Resource.Success -> resource.data ?: emptyList()
                             is Resource.Error -> resource.data ?: emptyList()
                         }
-                        // Authoritative membership comes from the live fetch: the NAS
-                        // folder index for SMB/NFS, `GET /api/albums/{id}` for Immich —
-                        // which also covers shared/archived assets the own-library Room
-                        // cache never holds. Other providers stay cache-filtered.
+                        // Authoritative membership comes from the live fetch: the folder
+                        // listing for SMB/NFS/WebDAV-family providers, `GET /api/albums/{id}`
+                        // for Immich — which also covers shared/archived assets the
+                        // own-library Room cache never holds, and picks up folder changes
+                        // without waiting for the next full-library index. The cache
+                        // fallback is only for providers with no live membership listing.
                         val media = if (usesLiveCloudAlbumMembership(cloudAlbum.providerType)) {
                             entities.excludingTrashedAlbumMembers().map { it.toUriMedia() }
                         } else {

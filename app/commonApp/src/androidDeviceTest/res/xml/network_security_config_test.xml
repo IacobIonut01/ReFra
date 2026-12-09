@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    MockWebServer-based device tests talk plain HTTP to the loopback interface.
+    Library test APKs do not inherit the app's networkSecurityConfig, and the
+    default for targetSdk 28+ denies cleartext — the system then resets the
+    socket before a byte is written, surfacing as MockWebServer "unexpected end
+    of stream" failures. Cleartext stays limited to localhost; everything else
+    keeps the platform default.
+-->
+<network-security-config>
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">localhost</domain>
+        <domain includeSubdomains="false">127.0.0.1</domain>
+    </domain-config>
+</network-security-config>
