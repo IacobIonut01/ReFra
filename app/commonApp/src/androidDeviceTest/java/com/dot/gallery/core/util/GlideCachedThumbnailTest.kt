@@ -8,6 +8,7 @@ package com.dot.gallery.core.util
 import android.content.Context
 import android.graphics.Bitmap
 import android.net.Uri
+import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.CompositionLocalProvider
@@ -20,22 +21,28 @@ import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.captureToImage
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.MediumTest
 import androidx.test.platform.app.InstrumentationRegistry
 import com.bumptech.glide.Glide
+import com.bumptech.glide.load.DataSource
+import com.bumptech.glide.load.engine.GlideException
+import com.bumptech.glide.request.RequestListener
+import com.bumptech.glide.request.target.Target
 import com.dot.gallery.core.image.thumbnail.LocalThumbnailMotion
 import com.dot.gallery.core.ui.settings.LocalSettingsStore
 import com.dot.gallery.domain.settings.MapSettingsStore
 import com.dot.gallery.ui.theme.GalleryTheme
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
+import java.util.Collections
 
 /**
  * The cached-only thumbnail peek must draw what the grid's MOTION request already cached and nothing
@@ -46,7 +53,7 @@ import java.io.File
 class GlideCachedThumbnailTest {
 
     @get:Rule
-    val rule = createComposeRule()
+    val rule = createAndroidComposeRule<ComponentActivity>()
 
     private val context: Context = InstrumentationRegistry.getInstrumentation().targetContext
     private val run = System.nanoTime()
@@ -113,9 +120,13 @@ class GlideCachedThumbnailTest {
         setGridAndCachedContent()
         rule.waitUntil(10_000) { centerIsGreen("grid") }
 
+        rule.mainClock.autoAdvance = false
         rule.runOnUiThread { showCached = true }
-        rule.waitUntil(5_000) { centerIsGreen("cached") }
+        rule.mainClock.advanceTimeByFrame()
+        assertTrue("a thumbnail in memory must be drawn in the cell's first frame", centerIsGreen("cached"))
 
+        rule.mainClock.autoAdvance = true
+        rule.mainClock.advanceTimeBy(500)
         Thread.sleep(500)
         rule.waitForIdle()
         assertFalse(
@@ -136,6 +147,59 @@ class GlideCachedThumbnailTest {
         rule.runOnUiThread { Glide.get(context).clearMemory() }
 
         rule.runOnUiThread { showCached = true }
+        rule.mainClock.advanceTimeBy(500)
         rule.waitUntil(5_000) { centerIsGreen("cached") }
+    }
+
+    @Test
+    fun cellLeavingBeforeDwellNeverReadsDisk() {
+        setGridAndCachedContent()
+        rule.waitUntil(10_000) { centerIsGreen("grid") }
+
+        rule.runOnUiThread { showGrid = false }
+        rule.waitForIdle()
+        Thread.sleep(500)
+        rule.runOnUiThread { Glide.get(context).clearMemory() }
+
+        val loads = Collections.synchronizedList(mutableListOf<Pair<Any, DataSource>>())
+        rule.runOnUiThread {
+            Glide.with(rule.activity).addDefaultRequestListener(object : RequestListener<Any> {
+                override fun onLoadFailed(e: GlideException?, model: Any?, target: Target<Any>, isFirstResource: Boolean) = false
+
+                override fun onResourceReady(
+                    resource: Any,
+                    model: Any,
+                    target: Target<Any>?,
+                    dataSource: DataSource,
+                    isFirstResource: Boolean,
+                ): Boolean {
+                    loads += model to dataSource
+                    return false
+                }
+            })
+        }
+
+        rule.mainClock.autoAdvance = false
+        rule.runOnUiThread { showCached = true }
+        rule.mainClock.advanceTimeByFrame()
+        assertFalse(centerIsGreen("cached"))
+
+        rule.runOnUiThread { showCached = false }
+        rule.mainClock.advanceTimeByFrame()
+        rule.mainClock.autoAdvance = true
+        Thread.sleep(500)
+        rule.waitForIdle()
+        assertFalse(
+            "a cell gone before the dwell must not read the disk cache",
+            loads.any { it.first == seen && it.second == DataSource.RESOURCE_DISK_CACHE }
+        )
+
+        rule.runOnUiThread { showCached = true }
+        rule.mainClock.advanceTimeBy(500)
+        rule.waitUntil(5_000) { centerIsGreen("cached") }
+        assertTrue(
+            "a cell that stays reads the disk cache",
+            loads.any { it.first == seen && it.second == DataSource.RESOURCE_DISK_CACHE }
+        )
     }
 }
