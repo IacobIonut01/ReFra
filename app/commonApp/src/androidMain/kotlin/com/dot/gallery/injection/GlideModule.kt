@@ -67,6 +67,11 @@ class GlideModule: AppGlideModule() {
      * the source pool to the core count (bounded to [4,6]) leaves spare workers for fast visible
      * local loads. Kept conservative so it does not steal memory the Sketch full-image viewer
      * needs; memory cache and bitmap pool remain at Glide's memory-class-derived defaults.
+     *
+     * Every local request starts on the disk-cache executor, and a cache hit is decoded there too,
+     * so Glide's single default disk-cache thread decodes cached thumbnails one at a time. Half the
+     * cores (bounded to [2,4]) lets a settling grid, or the cached-only cells of a timeline scrub,
+     * fill several cells at once.
      */
     override fun applyOptions(context: Context, builder: GlideBuilder) {
         val cores = Runtime.getRuntime().availableProcessors()
@@ -75,6 +80,11 @@ class GlideModule: AppGlideModule() {
             GlideExecutor.newSourceBuilder()
                 .setThreadCount(sourceThreads)
                 .setName("glide-source")
+                .build()
+        )
+        builder.setDiskCacheExecutor(
+            GlideExecutor.newDiskCacheBuilder()
+                .setThreadCount((cores / 2).coerceIn(2, 4))
                 .build()
         )
         // Bounded on-disk thumbnail cache (default is 250MB; make it explicit and stable).
