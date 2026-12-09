@@ -25,14 +25,19 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -63,10 +68,59 @@ import org.jetbrains.compose.resources.painterResource
 import com.dot.gallery.scrollbar.ScrollbarSelectionActionable
 import com.dot.gallery.scrollbar.ScrollbarSelectionMode
 import com.dot.gallery.scrollbar.ScrollbarSettings
+import com.dot.gallery.core.image.thumbnail.DEFAULT_IDLE_DEBOUNCE_MS
 import com.dot.gallery.core.ui.generated.resources.Res
 import com.dot.gallery.core.ui.generated.resources.ic_scroll_arrow
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 
 
+
+@Stable
+class TimelineScrubState {
+    /** True while the user holds the scroller handle. */
+    var held by mutableStateOf(false)
+        internal set
+    /** True while a held handle keeps moving the grid; false once it rests for [DEFAULT_IDLE_DEBOUNCE_MS] or is released. */
+    var moving by mutableStateOf(false)
+        internal set
+}
+
+/**
+ * The [TimelineScrubState] of the enclosing [TimelineScroller], or null outside one.
+ * The scroller's jumps never keep [LazyGridState.isScrollInProgress] set, so grids read it
+ * through [rememberGridInMotion] and cells draw only cached images through [rememberScrubImageGate].
+ */
+val LocalTimelineScrub = staticCompositionLocalOf<TimelineScrubState?> { null }
+
+/**
+ * The grid is moving — a scroll, a fling or a held scroller. Grids use it to skip
+ * shared-element registration, item fade-outs and full-size thumbnails while moving.
+ */
+@Composable
+fun rememberGridInMotion(state: LazyGridState): State<Boolean> {
+    val scrub = LocalTimelineScrub.current
+    return remember(state, scrub) {
+        derivedStateOf { state.isScrollInProgress || scrub?.held == true }
+    }
+}
+
+/**
+ * Whether a grid cell should compose its image now. A cell first composed while the scroller is moving
+ * draws only an already-cached image ([MediaImageRenderer.RenderCachedImage]) until the handle rests, so
+ * cells that live for one scrub frame never start an image request; once shown, an image stays (no
+ * flicker when the handle moves again).
+ */
+@Composable
+fun rememberScrubImageGate(): Boolean {
+    val scrub = LocalTimelineScrub.current
+    val gate = remember(scrub) { ScrubImageGate(Snapshot.withoutReadObservation { scrub?.moving == true }) }
+    val show = !gate.deferred || scrub?.moving != true   // only deferred cells read (and subscribe to) moving
+    if (show) gate.deferred = false
+    return show
+}
+
+private class ScrubImageGate(var deferred: Boolean)
 
 /**
  * Precomputed, binary-searchable mapping from a [androidx.compose.foundation.lazy.grid.LazyGridState]
@@ -278,17 +332,36 @@ fun <T : Media> TimelineScroller(
         segments.startOf(key)?.let { state.scrollToItem(it) }
         signals.pendingMonthJump = null
     }
+    val scrub = remember { TimelineScrubState() }
     if (!settings.enabled) content()
     else Box {
-        content()
+        CompositionLocalProvider(LocalTimelineScrub provides scrub) { content() }
         val feedbackManager = rememberFeedbackManager()
-        var held by remember { mutableStateOf(false) }
         DisposableEffect(signals) {
-            onDispose { signals?.isScrubbing = false }
+            onDispose {
+                signals?.isScrubbing = false
+                scrub.held = false
+                scrub.moving = false
+            }
+        }
+        LaunchedEffect(state, scrub) {
+            var lastIndex = -1
+            snapshotFlow { if (scrub.held) state.firstVisibleItemIndex else -1 }.collectLatest { index ->
+                when {
+                    index < 0 -> { lastIndex = -1; scrub.moving = false }
+                    lastIndex < 0 -> lastIndex = index          // the grab itself is not movement
+                    index != lastIndex -> {
+                        lastIndex = index
+                        scrub.moving = true
+                        delay(DEFAULT_IDLE_DEBOUNCE_MS)
+                        scrub.moving = false
+                    }
+                }
+            }
         }
         val yearStarts = remember(segments) { segments.yearStarts() }
         AnimatedVisibility(
-            visible = held && yearStarts.size > 1,
+            visible = scrub.held && yearStarts.size > 1,
             modifier = Modifier.matchParentSize().then(modifier),
             enter = fadeIn(),
             exit = fadeOut(),
@@ -304,7 +377,7 @@ fun <T : Media> TimelineScroller(
             onSnap = { feedbackManager.vibrate() },
             indicatorContent = { index, isSelected ->
                 LaunchedEffect(isSelected) {
-                    held = isSelected
+                    scrub.held = isSelected
                     signals?.isScrubbing = isSelected
                 }
                 // Resolved via a precomputed binary-searchable segment table, so there is no

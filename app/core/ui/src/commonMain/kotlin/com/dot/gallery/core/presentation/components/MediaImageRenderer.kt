@@ -5,11 +5,16 @@
 
 package com.dot.gallery.core.presentation.components
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 
+/** Tint drawn while a thumbnail has no image; matches the Glide renderer's loading placeholder. */
+val ThumbnailLoadingTint = Color(0x4D444444)
 
 /**
  * Abstraction for rendering media/album thumbnails.
@@ -30,6 +35,16 @@ interface MediaImageRenderer {
         contentDescription: String?,
         signature: Any? = null
     )
+
+    /**
+     * Draws [model] center-cropped only if it is already cached, never decoding the source, and
+     * [ThumbnailLoadingTint] otherwise. The timeline uses it for cells that appear while its scroller
+     * is dragged, which may live for a single frame. Renderers without such a cache draw only the tint.
+     */
+    @Composable
+    fun RenderCachedImage(modifier: Modifier, model: Any?, signature: Any?) {
+        Box(modifier.background(ThumbnailLoadingTint))
+    }
 }
 
 val LocalMediaImageRenderer = staticCompositionLocalOf<MediaImageRenderer> {

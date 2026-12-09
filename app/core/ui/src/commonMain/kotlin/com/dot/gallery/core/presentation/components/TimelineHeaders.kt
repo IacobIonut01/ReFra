@@ -267,13 +267,21 @@ fun TimelineMonthCard(
                     onLongClick = onToggleSelection,
                 )
         ) {
-            renderer.RenderImage(
-                modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainerHighest),
-                model = media.getUri(),
-                contentScale = ContentScale.Crop,
-                contentDescription = media.label,
-                signature = media.thumbnailSignature(),
-            )
+            if (rememberScrubImageGate()) {
+                renderer.RenderImage(
+                    modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainerHighest),
+                    model = media.getUri(),
+                    contentScale = ContentScale.Crop,
+                    contentDescription = media.label,
+                    signature = media.thumbnailSignature(),
+                )
+            } else {
+                renderer.RenderCachedImage(
+                    modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainerHighest),
+                    model = media.getUri(),
+                    signature = media.thumbnailSignature(),
+                )
+            }
         }
     }
 

@@ -297,7 +297,8 @@ fun <T : Media> MosaicMediaGrid(
     }
 
     val feedbackManager = rememberFeedbackManager()
-    val scrolling by rememberedDerivedState { gridState.isScrollInProgress }
+    val inMotion = rememberGridInMotion(gridState)
+    val scrolling by inMotion
     var canAnimate by rememberSaveable { mutableStateOf(!scrolling) }
     LaunchedEffect(scrolling) {
         if (!canAnimate) delay(500)
@@ -429,7 +430,7 @@ fun <T : Media> MosaicMediaGrid(
             MediaCellState(isSelectionActive, selectedMedia.value, favoriteIconPosition, cloudSyncStates, resolutionBadges = resolutionBadges, resolutionBadgeMinMp = resolutionBadgeMinMp, showFavoriteIcon = showFavoriteIcon)
         }
         // publish debounced scroll-motion for the mosaic grid too.
-        val thumbnailMotion = rememberThumbnailMotionState({ gridState.isScrollInProgress })
+        val thumbnailMotion = rememberThumbnailMotionState({ inMotion.value })
         key(safeColumns) {
         CompositionLocalProvider(
             LocalMediaCellState provides cellState,

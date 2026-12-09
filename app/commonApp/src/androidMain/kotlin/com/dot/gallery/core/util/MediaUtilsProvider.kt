@@ -2,6 +2,7 @@ package com.dot.gallery.core.util
 
 import com.dot.gallery.core.presentation.components.LocalFloatingProgressRegistry
 import com.dot.gallery.core.presentation.components.LocalMediaRotationTracker
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -12,6 +13,8 @@ import androidx.compose.ui.layout.ContentScale
 import com.dot.gallery.core.Settings
 import android.graphics.drawable.Drawable
 import androidx.core.graphics.drawable.toDrawable
+import com.bumptech.glide.Glide
+import com.bumptech.glide.RequestBuilder
 import com.bumptech.glide.integration.compose.ExperimentalGlideComposeApi
 import com.bumptech.glide.integration.compose.GlideImage
 import com.bumptech.glide.integration.compose.placeholder
@@ -79,6 +82,23 @@ private val HEAVY_CODEC_EXTENSIONS = listOf(
  */
 private const val THUMBNAIL_MOTION_PX = 256
 private val refinedThumbnailLoadTracker = SynchronizedRefinedThumbnailLoadTracker(capacity = 2_048)
+
+/**
+ * Base of every grid thumbnail request. [glideCachedThumbnail] rebuilds it for the cached-only peek,
+ * so the cache keys must stay identical to the grid's.
+ */
+internal fun RequestBuilder<Drawable>.gridBase(): RequestBuilder<Drawable> =
+    centerCrop().diskCacheStrategy(DiskCacheStrategy.AUTOMATIC)
+
+/**
+ * The cheap MOTION-tier request layered on [gridBase]. The cached-only peek rebuilds it, so the
+ * cache keys must stay identical to the grid's.
+ */
+internal fun RequestBuilder<Drawable>.motionTier(signature: String?): RequestBuilder<Drawable> {
+    val motion = override(THUMBNAIL_MOTION_PX)
+        .set(MediaStoreThumbnailModelLoader.ThumbnailOptions.ALLOW_UPSCALE, true)
+    return if (signature != null) motion.signature(ObjectKey(signature)) else motion
+}
 
 /**
  * Glide Compose delivers [RequestListener] callbacks on its decode threads while composition
@@ -179,15 +199,13 @@ val GlideMediaImageRenderer = object : MediaImageRenderer {
                 // AUTOMATIC, not ALL — ALL also source-caches the fetched InputStream for
                 // LOCAL fetchers, copying each multi-MB original into the bounded disk cache and
                 // evicting the decoded thumbnails it just wrote. Remote models still cache source.
-                val base = it.centerCrop().diskCacheStrategy(DiskCacheStrategy.AUTOMATIC)
+                val base = it.gridBase()
                 // Cheap MOTION-tier sub-request: small, static, stable key. It is used both as the
                 // standalone request during a fling and as the idle refined request's thumbnail
                 // placeholder, so the same bitmap is decoded once and reused (no flicker/re-decode).
                 // The platform thumbnail may be stretched here: speed matters more than sharpness
                 // mid-fling, and the refined request replaces it once the grid settles.
-                var motion = base.clone().override(THUMBNAIL_MOTION_PX)
-                    .set(MediaStoreThumbnailModelLoader.ThumbnailOptions.ALLOW_UPSCALE, true)
-                if (signature != null) motion = motion.signature(ObjectKey(signatureStr))
+                val motion = base.clone().motionTier(signature?.toString())
 
                 var request = if (useMotionThumbnail) {
                     // Moving and not yet refined: load only the cheap tier.
@@ -218,6 +236,13 @@ val GlideMediaImageRenderer = object : MediaImageRenderer {
                 request
             }
         )
+    }
+
+    @Composable
+    override fun RenderCachedImage(modifier: Modifier, model: Any?, signature: Any?) {
+        val context = LocalContext.current
+        val requestManager = remember(context) { Glide.with(context) }
+        Box(modifier.glideCachedThumbnail(requestManager, model, signature?.toString()))
     }
 }
 

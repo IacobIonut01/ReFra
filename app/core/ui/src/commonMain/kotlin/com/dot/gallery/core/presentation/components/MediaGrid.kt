@@ -306,9 +306,8 @@ private fun <T : Media> GridPinchZoomScope.MediaGridContentWithHeaders(
         val allKeys by rememberedDerivedState(mappedData) {
             mappedData.fastFilter { it is MediaItem.MediaViewItem<T> }.fastMap { it.key }
         }
-        val isScrolling by rememberedDerivedState {
-            gridState.isScrollInProgress
-        }
+        val inMotion = rememberGridInMotion(gridState)
+        val isScrolling by inMotion
         var canAnimate by rememberSaveable {
             mutableStateOf(!isScrolling)
         }
@@ -393,7 +392,7 @@ private fun <T : Media> GridPinchZoomScope.MediaGridContentWithHeaders(
         }
         // publish debounced scroll-motion so cells load the cheap MOTION tier
         // during a fling and refine only once the grid settles.
-        val thumbnailMotion = rememberThumbnailMotionState({ gridState.isScrollInProgress })
+        val thumbnailMotion = rememberThumbnailMotionState({ inMotion.value })
         key(gridCells) {
         CompositionLocalProvider(
             LocalMediaCellState provides cellState,
@@ -529,9 +528,8 @@ private fun <T : Media> GridPinchZoomScope.MediaGridContent(
     val allKeys by rememberedDerivedState {
         mediaState.value.media.map { it.key }
     }
-    val isScrolling by rememberedDerivedState {
-        gridState.isScrollInProgress
-    }
+    val inMotion = rememberGridInMotion(gridState)
+    val isScrolling by inMotion
     var canAnimate by rememberSaveable {
         mutableStateOf(!isScrolling)
     }
@@ -577,7 +575,7 @@ private fun <T : Media> GridPinchZoomScope.MediaGridContent(
         MediaCellState(selectionActive, selectedMedia.value, favoriteIconPosition, cloudSyncStates, resolutionBadges = resolutionBadges, resolutionBadgeMinMp = resolutionBadgeMinMp, showFavoriteIcon = showFavoriteIcon)
     }
     // publish debounced scroll-motion for the header-less media grid too.
-    val thumbnailMotion = rememberThumbnailMotionState({ gridState.isScrollInProgress })
+    val thumbnailMotion = rememberThumbnailMotionState({ inMotion.value })
 
     key(gridCells) {
     CompositionLocalProvider(

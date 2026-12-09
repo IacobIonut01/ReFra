@@ -233,43 +233,54 @@ fun <T : Media> MediaImage(
             rememberCellRotation(media.id, pendingRotation, thumbnailSignature, rotationTracker)
         } else null
         val rotationDone = pendingRotation?.phase == PendingMediaRotation.Phase.Done
-        renderer.RenderImage(
-            modifier = Modifier
-                .fillMaxSize()
-                .align(Alignment.Center)
-                .aspectRatio(aspectRatio)
-                // Shrink the thumbnail visually (GPU scale) instead of padding its layout.
-                // Padding changes the measured size, forcing the image loader to re-request a
-                // smaller bitmap on selection (visible flash). Scaling keeps the layout size
-                // constant so the already-decoded painter is simply resized on screen.
-                .graphicsLayer {
-                    val insetPx = selectedSize.toPx()
-                    val min = size.minDimension
-                    val s = if (min > 0f && insetPx > 0f) ((min - insetPx * 2f) / min).coerceIn(0f, 1f) else 1f
-                    if (rotation != null) {
-                        // Once done the new bytes are already rotated, so the base layer stays upright.
-                        val angle = if (rotationDone) 0f else rotation.turn.value
-                        applyRotationTurn(angle, rotation.lift.value * s, rotation.cornerFraction() * RotationCorner.toPx())
-                    } else if (s != 1f) {
-                        scaleX = s
-                        scaleY = s
-                    }
+        val imageModifier = Modifier
+            .fillMaxSize()
+            .align(Alignment.Center)
+            .aspectRatio(aspectRatio)
+            // Shrink the thumbnail visually (GPU scale) instead of padding its layout.
+            // Padding changes the measured size, forcing the image loader to re-request a
+            // smaller bitmap on selection (visible flash). Scaling keeps the layout size
+            // constant so the already-decoded painter is simply resized on screen.
+            .graphicsLayer {
+                val insetPx = selectedSize.toPx()
+                val min = size.minDimension
+                val s = if (min > 0f && insetPx > 0f) ((min - insetPx * 2f) / min).coerceIn(0f, 1f) else 1f
+                if (rotation != null) {
+                    // Once done the new bytes are already rotated, so the base layer stays upright.
+                    val angle = if (rotationDone) 0f else rotation.turn.value
+                    applyRotationTurn(angle, rotation.lift.value * s, rotation.cornerFraction() * RotationCorner.toPx())
+                } else if (s != 1f) {
+                    scaleX = s
+                    scaleY = s
                 }
-                .clip(roundedShape)
-                .background(
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    shape = roundedShape
-                )
-                .border(
-                    width = strokeSize,
-                    shape = roundedShape,
-                    color = strokeColor
-                ),
-            model = media.getUri(),
-            contentDescription = media.label,
-            contentScale = ContentScale.Crop,
-            signature = thumbnailSignature
-        )
+            }
+            .clip(roundedShape)
+            .background(
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                shape = roundedShape
+            )
+            .border(
+                width = strokeSize,
+                shape = roundedShape,
+                color = strokeColor
+            )
+        // Cells first composed mid-scrub only draw an already-cached thumbnail instead of starting
+        // an image request they would cancel one frame later.
+        if (rememberScrubImageGate()) {
+            renderer.RenderImage(
+                modifier = imageModifier,
+                model = media.getUri(),
+                contentDescription = media.label,
+                contentScale = ContentScale.Crop,
+                signature = thumbnailSignature
+            )
+        } else {
+            renderer.RenderCachedImage(
+                modifier = imageModifier,
+                model = media.getUri(),
+                signature = thumbnailSignature
+            )
+        }
         if (rotation != null && rotationDone) {
             renderer.RenderImage(
                 modifier = Modifier
