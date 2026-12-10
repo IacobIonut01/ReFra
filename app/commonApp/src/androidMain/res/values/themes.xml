@@ -5,6 +5,15 @@
         <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
     </style>
 
+    <style name="Theme.Gallery.TransferOverlay" parent="Theme.Gallery">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowContentOverlay">@null</item>
+        <item name="android:windowDisablePreview">true</item>
+        <item name="android:windowAnimationStyle">@null</item>
+        <item name="android:backgroundDimEnabled">false</item>
+    </style>
+
     <!-- windowSplashScreenBehavior=icon_preferred keeps the icon on every cold
          start: without it, launches not initiated by a system surface (the app's
          own restart after an icon change, notifications, deep links) get a

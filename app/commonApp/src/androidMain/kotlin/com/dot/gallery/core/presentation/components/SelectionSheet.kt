@@ -5,6 +5,8 @@
 
 package com.dot.gallery.core.presentation.components
 
+import com.dot.gallery.core.ui.generated.resources.profile_move_to_another
+
 import com.dot.gallery.ui.theme.GalleryChrome
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.DisposableEffect
@@ -439,6 +441,13 @@ fun <T : Media> BoxScope.SelectionSheet(
     fun logSelectionAction(name: String) =
         logEvent("selection.$name", selectionActionCtx, scope = "media-ops")
 
+    val profileTransfersEnabled by com.dot.gallery.core.ui.settings.rememberPreference(
+        key = com.dot.gallery.domain.settings.SettingsKeys.profileTransfersEnabled)
+    val moveToProfile = com.dot.gallery.profiletransfer.rememberProfileTransferActions(
+        onDeleted = { selector.clearSelection() }).move
+    val canMoveToProfile = SdkCompat.supportsMediaStoreRequests && profileTransfersEnabled && !isInVault && !isInPrivateFolder &&
+        selectedSnapshot.isNotEmpty() && selectedSnapshot.size <= 200 &&
+        selectedSnapshot.all { !it.isCloud && it.getUri().authority == android.provider.MediaStore.AUTHORITY }
     // Shared by the bottom bar and the wide-window rail panel, so both offer identical actions.
     val bottomActionItems: @Composable RowScope.() -> Unit = {
         extraBottomActions?.invoke(this)
@@ -1118,6 +1127,17 @@ fun <T : Media> BoxScope.SelectionSheet(
             sheetState = moveSheetState,
             mediaList = selectedMedia,
             albumState = albumsState,
+            profileDestination = if (canMoveToProfile) ({
+                SheetOptionRow(
+                    title = resStringResource(ResCoreUi.string.profile_move_to_another),
+                    icon = SelectionAction.MOVE.icon,
+                    trailing = SheetRowTrailing.Chevron,
+                    onClick = {
+                        val sources = selectedSnapshot.map { it.getUri() }
+                        scope.launch { moveSheetState.hide(); moveToProfile(sources) }
+                    },
+                )
+            }) else null,
             onFinish = selector::clearSelection
         )
 

@@ -1,0 +1,33 @@
+<resources>
+    <string name="profile_transfer_import_target">ReFra: import in this profile</string>
+    <string name="profile_transfer_progress_channel">Local profile transfers</string>
+    <string name="profile_transfer_results_channel">Profile transfer results</string>
+    <string name="profile_transfer_importing">Importing local media</string>
+    <string name="profile_transfer_import_success">Import successful</string>
+    <string name="profile_transfer_import_partial">Import incomplete — keep originals</string>
+    <string name="profile_transfer_import_failed">Import failed — keep originals</string>
+    <string name="profile_transfer_import_result">%1$d of %2$d files saved and verified. Return to the source ReFra to confirm cleanup.</string>
+    <string name="profile_transfer_import_unavailable">Import unavailable</string>
+    <string name="profile_transfer_import_unavailable_keep">Import unavailable — keep originals</string>
+    <string name="profile_transfer_reshare">Unlock the destination profile and share this transfer again.</string>
+    <string name="profile_transfer_android_required">Cross-profile transfers require Android 11 or newer.</string>
+    <string name="profile_transfer_notifications_off">Notifications are off. Check saved copies before deleting originals.</string>
+    <string name="profile_transfer_disabled">Transfers are disabled in this installation.</string>
+    <string name="profile_transfer_start_failed">Import could not start. Originals retained.</string>
+    <string name="profile_transfer_choose_album">Choose the destination album.</string>
+    <string name="profile_transfer_unavailable_originals">Import unavailable. Originals retained.</string>
+    <string name="profile_transfer_panel_title">Profile transfer</string>
+    <string name="profile_transfer_destination_album">Destination album</string>
+    <string name="profile_transfer_album">Album</string>
+    <string name="profile_transfer_keep">Keep originals</string>
+    <string name="profile_transfer_retry">Try again</string>
+    <string name="profile_transfer_import">Import</string>
+    <string name="profile_transfer_valid_album">Choose a valid album under Pictures or DCIM.</string>
+    <string name="profile_transfer_load_error">Unable to load transfer settings.</string>
+    <string name="profile_transfer_save_error">Unable to save transfer settings.</string>
+    <string name="profile_transfer_history_error">Unable to load recent transfers.</string>
+    <string name="profile_transfer_saved_copies">Saved copies</string>
+    <string name="profile_transfer_verified">Verified</string>
+    <string name="profile_transfer_not_verified">Not verified</string>
+    <string name="profile_transfer_close">Close</string>
+</resources>

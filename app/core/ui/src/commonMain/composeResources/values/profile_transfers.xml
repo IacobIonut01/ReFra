@@ -1,0 +1,20 @@
+<resources>
+    <string name="profile_move_to_another">Move to another profile</string>
+    <string name="profile_transfer_done">All done?</string>
+    <string name="profile_transfer_check">Check the other profile’s “Import successful” notification or saved files. Confirm the imports, then delete originals.</string>
+    <string name="profile_transfer_choose">Select ReFra in the other profile</string>
+    <string name="profile_transfer_preparing">Preparing original files…</string>
+    <string name="profile_transfer_failed">Couldn’t prepare this transfer. Your originals are safe.</string>
+    <string name="profile_transfer_permission">Allow access to original photo metadata to move files without removing embedded locations.</string>
+    <string name="profile_transfer_permission_denied">Original media access was not allowed. Your originals are safe.</string>
+    <string name="profile_transfer_kept">Some originals were kept. Check the destination copies before trying again.</string>
+    <string name="profile_transfer_attention">Transfer needs attention</string>
+    <string name="profile_transfer_retry">Try again</string>
+    <string name="profile_transfer_delete">Delete originals</string>
+    <string name="profile_transfer_keep">Keep originals</string>
+    <string name="profile_transfer_confirm_all">Confirm all imports</string>
+    <string name="profile_transfer_file_count">%1$d files</string>
+    <string name="profile_transfer_review_files">Review files</string>
+    <string name="profile_transfer_hide_files">Hide files</string>
+    <string name="profile_transfer_app_permissions">App permissions</string>
+</resources>

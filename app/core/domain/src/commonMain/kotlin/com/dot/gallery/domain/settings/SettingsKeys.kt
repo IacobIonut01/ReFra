@@ -22,6 +22,9 @@ import kotlinx.serialization.builtins.serializer
  * the same underlying store rows.
  */
 object SettingsKeys {
+    val profileTransfersEnabled = PrefKey.bool("profile_transfers_enabled", default = false)
+    val profileTransferAlbumPolicy = PrefKey.int("profile_transfer_album_policy", default = 0)
+    val profileTransferAlbum = PrefKey.string("profile_transfer_album", default = "Pictures/ReFra imports/")
     val forceTheme = PrefKey.bool("force_theme", default = false)
     val darkMode = PrefKey.bool("dark_mode", default = false)
     val amoledMode = PrefKey.bool("amoled_mode", default = false)
