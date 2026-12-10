@@ -59,6 +59,10 @@ import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.InputStream
 import java.io.OutputStream
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import com.dot.gallery.cloud.webdav.WebDavDialect
 import com.dot.gallery.cloud.webdav.WebDavMediaProvider
 import com.dot.gallery.core.util.or
@@ -86,6 +90,132 @@ internal class NetFsThumbnailSingleFlight {
                 entry.users--
                 if (entry.users == 0 && entries[key] === entry) entries.remove(key)
             }
+        }
+    }
+}
+
+internal class NetFsOriginalFills {
+    private val fills = ConcurrentHashMap<String, CountDownLatch>()
+
+    /** Claims [key] for one whole-file read; returns its release callback, or null when another read already fills it. */
+    fun claim(key: String): (() -> Unit)? {
+        val latch = CountDownLatch(1)
+        if (fills.putIfAbsent(key, latch) != null) return null
+        val released = AtomicBoolean(false)
+        return {
+            if (released.compareAndSet(false, true)) {
+                fills.remove(key, latch)
+                latch.countDown()
+            }
+        }
+    }
+
+    /** Waits up to [timeoutMillis] for an in-flight fill of [key]. False when none was in flight or it timed out. */
+    fun await(key: String, timeoutMillis: Long): Boolean {
+        val latch = fills[key] ?: return false
+        return try {
+            latch.await(timeoutMillis, TimeUnit.MILLISECONDS)
+        } catch (_: InterruptedException) {
+            Thread.currentThread().interrupt()
+            false
+        }
+    }
+}
+
+/**
+ * Tees a network stream to a temp file as it is read, then atomically promotes it to [target]
+ * once the full [expectedSize] has been read (EOF or exact count). A partial/cancelled read
+ * discards the temp file, so only complete originals are cached. [onStored] runs after a
+ * successful store (used to trim the cache). [onRelease] runs once when the fill ends, so a
+ * waiting read can take the promoted cache file.
+ */
+internal class NetFsCachingInputStream(
+    private val delegate: InputStream,
+    private val target: File,
+    private val tmp: File,
+    private val expectedSize: Long,
+    private val onRelease: (() -> Unit)?,
+    private val onStored: () -> Unit
+) : InputStream() {
+    private var out: OutputStream? = runCatching { FileOutputStream(tmp) }.getOrNull()
+    private var written = 0L
+    private var done = false
+    private var released = false
+
+    override fun read(): Int {
+        val b = delegate.read()
+        if (b >= 0) writeByte(b) else finishIfComplete()
+        return b
+    }
+
+    override fun read(b: ByteArray, off: Int, len: Int): Int {
+        val n = delegate.read(b, off, len)
+        if (n > 0) write(b, off, n) else if (n < 0) finishIfComplete()
+        return n
+    }
+
+    override fun available(): Int = delegate.available()
+
+    private val one = ByteArray(1)
+    private fun writeByte(v: Int) { one[0] = v.toByte(); write(one, 0, 1) }
+
+    private fun write(b: ByteArray, off: Int, n: Int) {
+        val o = out ?: return
+        try {
+            o.write(b, off, n)
+            written += n
+            if (written >= expectedSize) finishIfComplete()
+        } catch (_: Exception) { abort() }
+    }
+
+    private fun finishIfComplete() {
+        if (done) return
+        val o = out ?: return
+        out = null
+        done = true
+        try {
+            o.close()
+            if (written == expectedSize) {
+                when {
+                    target.exists() -> tmp.delete()        // another stream already cached it
+                    tmp.renameTo(target) -> {}             // promoted
+                    else -> tmp.delete()                   // lost the race / rename failed
+                }
+                release()
+                onStored()
+            } else {
+                tmp.delete()
+                release()
+            }
+        } catch (_: Exception) {
+            tmp.delete()
+            release()
+        }
+    }
+
+    private fun abort() {
+        done = true
+        runCatching { out?.close() }
+        out = null
+        tmp.delete()
+        release()
+    }
+
+    private fun release() {
+        if (released) return
+        released = true
+        onRelease?.invoke()
+    }
+
+    override fun close() {
+        // Cached only if the whole file was read; partial (cancelled/range) reads are discarded.
+        try {
+            if (!done) {
+                if (written == expectedSize) finishIfComplete() else abort()
+            }
+            delegate.close()
+        } finally {
+            release()
         }
     }
 }
@@ -490,9 +620,18 @@ open class NetworkFileSystemProvider(
     override fun loopbackSize(path: String): Long =
         withReconnectOnFailure { backend.fileSize(requireConnection(), path) }
 
-    override fun loopbackOpen(path: String, offset: Long): InputStream = withReconnectOnFailure {
+    override fun loopbackOpen(path: String, offset: Long, wholeFile: Boolean): InputStream = withReconnectOnFailure {
         val fileSize = runCatching { backend.fileSize(requireConnection(), path) }.getOrDefault(-1L)
         val cacheFile = if (fileSize > 0) originalCacheFile(path, fileSize) else null
+
+        // A whole-file read joins a fill of the same file that is already in flight, so the file is
+        // read over the network once and the cache is served below.
+        if (cacheFile != null && wholeFile && offset == 0L && fileSize in 1..ORIGINAL_CACHE_MAX_FILE_BYTES) {
+            val waitStart = System.nanoTime()
+            if (originalFills.await(cacheFile.name, ORIGINAL_FILL_WAIT_MILLIS)) {
+                CloudTrace.d("NetFs original fill JOIN '$path' waited ${(System.nanoTime() - waitStart) / 1_000_000}ms")
+            }
+        }
 
         // Serve from the on-disk original cache when we already have the complete file: avoids
         // re-downloading the whole multi-MB original on every zoom/range request (traces showed the
@@ -515,7 +654,8 @@ open class NetworkFileSystemProvider(
             // Unique temp per stream so concurrent tees of the same file (e.g. thumbnail gen + zoom)
             // don't clobber one another; the first to complete wins the rename, the rest discard.
             val tmp = File(originalCacheDir, "${cacheFile.name}.${System.nanoTime()}.tmp")
-            CachingInputStream(raw, cacheFile, tmp, fileSize) { trimOriginalCache() }
+            val release = if (wholeFile) originalFills.claim(cacheFile.name) else null
+            NetFsCachingInputStream(raw, cacheFile, tmp, fileSize, release) { trimOriginalCache() }
         } else raw
     }
 
@@ -548,7 +688,7 @@ open class NetworkFileSystemProvider(
                 NetFsThumbnailer.fromVideoUrl(context, getOriginalUrl(path), size)
             } else {
                 NetFsThumbnailer.fromImage(
-                    open = { loopbackOpen(path, 0L) },
+                    open = { whole -> loopbackOpen(path, 0L, whole) },
                     declaredSize = fileSize,
                     size = size
                 )
@@ -573,6 +713,9 @@ open class NetworkFileSystemProvider(
 
     /** Exact-key single-flight entries are removed as soon as their callers finish. */
     private val thumbnailFlights = NetFsThumbnailSingleFlight()
+
+    /** Whole-file reads that are filling the original cache, so later whole-file reads can join them. */
+    private val originalFills = NetFsOriginalFills()
 
     /** Cache file keyed by account + path + size + file size (so edits/replacements invalidate). */
     private fun thumbnailCacheFile(path: String, size: ThumbnailSize, fileSize: Long): File {
@@ -607,85 +750,6 @@ open class NetworkFileSystemProvider(
                 total -= f.length()
                 f.delete()
             }
-        }
-    }
-
-    /**
-     * Tees a network stream to a temp file as it is read, then atomically promotes it to [target]
-     * once the full [expectedSize] has been read (EOF or exact count). A partial/cancelled read
-     * discards the temp file, so only complete originals are cached. [onStored] runs after a
-     * successful store (used to trim the cache).
-     */
-    private class CachingInputStream(
-        private val delegate: InputStream,
-        private val target: File,
-        private val tmp: File,
-        private val expectedSize: Long,
-        private val onStored: () -> Unit
-    ) : InputStream() {
-        private var out: OutputStream? = runCatching { FileOutputStream(tmp) }.getOrNull()
-        private var written = 0L
-        private var done = false
-
-        override fun read(): Int {
-            val b = delegate.read()
-            if (b >= 0) writeByte(b) else finishIfComplete()
-            return b
-        }
-
-        override fun read(b: ByteArray, off: Int, len: Int): Int {
-            val n = delegate.read(b, off, len)
-            if (n > 0) write(b, off, n) else if (n < 0) finishIfComplete()
-            return n
-        }
-
-        override fun available(): Int = delegate.available()
-
-        private val one = ByteArray(1)
-        private fun writeByte(v: Int) { one[0] = v.toByte(); write(one, 0, 1) }
-
-        private fun write(b: ByteArray, off: Int, n: Int) {
-            val o = out ?: return
-            try {
-                o.write(b, off, n)
-                written += n
-                if (written >= expectedSize) finishIfComplete()
-            } catch (_: Exception) { abort() }
-        }
-
-        private fun finishIfComplete() {
-            if (done) return
-            val o = out ?: return
-            out = null
-            done = true
-            try {
-                o.close()
-                if (written == expectedSize) {
-                    when {
-                        target.exists() -> tmp.delete()        // another stream already cached it
-                        tmp.renameTo(target) -> {}             // promoted
-                        else -> tmp.delete()                   // lost the race / rename failed
-                    }
-                    onStored()
-                } else {
-                    tmp.delete()
-                }
-            } catch (_: Exception) { tmp.delete() }
-        }
-
-        private fun abort() {
-            done = true
-            runCatching { out?.close() }
-            out = null
-            tmp.delete()
-        }
-
-        override fun close() {
-            // Cached only if the whole file was read; partial (cancelled/range) reads are discarded.
-            if (!done) {
-                if (written == expectedSize) finishIfComplete() else abort()
-            }
-            delegate.close()
         }
     }
 
@@ -1133,6 +1197,8 @@ open class NetworkFileSystemProvider(
         const val ORIGINAL_CACHE_MAX_FILE_BYTES = 256L * 1024 * 1024
         // Total on-disk budget for cached originals; oldest are evicted past this.
         const val ORIGINAL_CACHE_DIR_CAP_BYTES = 1024L * 1024 * 1024
+        // Longest a whole-file read waits for an in-flight fill of the same original before reading itself.
+        const val ORIGINAL_FILL_WAIT_MILLIS = 30_000L
     }
 
     private fun NetFsEntry.toEntity(configId: Long): CloudMediaEntity {

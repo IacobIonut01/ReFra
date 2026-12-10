@@ -77,7 +77,11 @@ class CloudCacheInterceptor(
         // Write-through: tee the streamed body into a temp file, promoted to the auto cache on EOF.
         val tmp = cache.newAutoTemp(key)
         val contentType = body.contentType()?.toString()
-        val tee = TeeSource(body.source(), tmp, key, contentType)
+        val tee = CacheTeeSource(body.source(), tmp) {
+            cache.promoteAuto(tmp, key)
+            cache.writeAutoType(key, contentType)
+            cache.trimAuto(manager.budgetBytesNow)
+        }
         val newBody = tee.buffer().let { buffered ->
             object : ResponseBody() {
                 override fun contentType(): MediaType? = body.contentType()
@@ -99,56 +103,6 @@ class CloudCacheInterceptor(
             .body(FileResponseBody(file, contentType))
             .build()
 
-    /** Copies every byte read by the consumer into [tmp]; promotes to cache on clean EOF. */
-    private inner class TeeSource(
-        source: Source,
-        private val tmp: File,
-        private val key: String,
-        private val contentType: String?
-    ) : ForwardingSource(source) {
-        private val sink = runCatching { tmp.sink().buffer() }.getOrNull()
-        private var done = false
-
-        override fun read(sink: Buffer, byteCount: Long): Long {
-            val n = super.read(sink, byteCount)
-            val out = this.sink
-            if (out != null) {
-                if (n > 0) {
-                    runCatching {
-                        // Copy just-read bytes without consuming them from the consumer's buffer.
-                        sink.copyTo(out.buffer, sink.size - n, n)
-                    }.onFailure { abort() }
-                } else if (n < 0) {
-                    finish()
-                }
-            }
-            return n
-        }
-
-        private fun finish() {
-            if (done) return
-            done = true
-            runCatching {
-                sink?.flush()
-                sink?.close()
-                cache.promoteAuto(tmp, key)
-                cache.writeAutoType(key, contentType)
-                cache.trimAuto(manager.budgetBytesNow)
-            }.onFailure { abort() }
-        }
-
-        private fun abort() {
-            done = true
-            runCatching { sink?.close() }
-            tmp.delete()
-        }
-
-        override fun close() {
-            if (!done) abort()
-            super.close()
-        }
-    }
-
     /** Streams a cache file back as a response body without loading it fully into memory. */
     private class FileResponseBody(
         private val file: File,
@@ -158,5 +112,53 @@ class CloudCacheInterceptor(
             (contentType ?: "application/octet-stream").toMediaTypeOrNull()
         override fun contentLength(): Long = file.length()
         override fun source(): BufferedSource = file.source().buffer()
+    }
+}
+
+/** Copies every byte read by the consumer into [tmp] as it streams; calls [onComplete] on clean EOF. */
+internal class CacheTeeSource(
+    source: Source,
+    private val tmp: File,
+    private val onComplete: () -> Unit
+) : ForwardingSource(source) {
+    private val sink = runCatching { tmp.sink().buffer() }.getOrNull()
+    private var done = false
+
+    override fun read(sink: Buffer, byteCount: Long): Long {
+        val n = super.read(sink, byteCount)
+        val out = this.sink
+        if (out != null) {
+            if (n > 0) {
+                runCatching {
+                    // Copy just-read bytes without consuming them from the consumer's buffer.
+                    sink.copyTo(out.buffer, sink.size - n, n)
+                    out.emitCompleteSegments()
+                }.onFailure { abort() }
+            } else if (n < 0) {
+                finish()
+            }
+        }
+        return n
+    }
+
+    private fun finish() {
+        if (done) return
+        done = true
+        runCatching {
+            sink?.flush()
+            sink?.close()
+            onComplete()
+        }.onFailure { abort() }
+    }
+
+    private fun abort() {
+        done = true
+        runCatching { sink?.close() }
+        tmp.delete()
+    }
+
+    override fun close() {
+        if (!done) abort()
+        super.close()
     }
 }

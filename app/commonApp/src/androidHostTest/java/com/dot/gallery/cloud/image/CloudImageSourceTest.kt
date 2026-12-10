@@ -13,16 +13,113 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.runBlocking
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.SocketPolicy
+import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertThrows
+import org.junit.Before
 import org.junit.Test
 import com.dot.gallery.domain.util.isHeif
 import com.dot.gallery.domain.util.isJxl
 
 
 class CloudImageSourceTest {
+    private lateinit var server: MockWebServer
+
+    @Before
+    fun setUp() {
+        server = MockWebServer()
+        server.start()
+    }
+
+    @After
+    fun tearDown() {
+        server.shutdown()
+    }
+
+    @Test
+    fun originalDownloadRetriesATruncatedBody() = runBlocking {
+        val payload = ByteArray(64 * 1024) { (it % 253).toByte() }
+        server.enqueue(
+            MockResponse()
+                .setBody(okio.Buffer().write(payload))
+                .setSocketPolicy(SocketPolicy.DISCONNECT_DURING_RESPONSE_BODY)
+        )
+        server.enqueue(MockResponse().setBody(okio.Buffer().write(payload)))
+        val target = Files.createTempFile("cloud-original-retry", ".img").toFile()
+
+        try {
+            downloadCloudOriginal(
+                client = OkHttpClient(),
+                request = Request.Builder().url(server.url("/original.jpg")).build(),
+                target = target,
+                logLabel = "test",
+                backoffMillis = 1L,
+            )
+
+            assertArrayEquals(payload, target.readBytes())
+            assertEquals(2, server.requestCount)
+        } finally {
+            target.delete()
+        }
+    }
+
+    @Test
+    fun originalDownloadDoesNotRetryNotFound() = runBlocking {
+        server.enqueue(MockResponse().setResponseCode(404).setBody("gone"))
+        val target = Files.createTempFile("cloud-original-404", ".img").toFile()
+
+        try {
+            val error = assertThrows(CloudOriginalHttpException::class.java) {
+                runBlocking {
+                    downloadCloudOriginal(
+                        client = OkHttpClient(),
+                        request = Request.Builder().url(server.url("/original.jpg")).build(),
+                        target = target,
+                        logLabel = "test",
+                        backoffMillis = 1L,
+                    )
+                }
+            }
+
+            assertEquals(404, error.code)
+            assertEquals(1, server.requestCount)
+        } finally {
+            target.delete()
+        }
+    }
+
+    @Test
+    fun originalDownloadGivesUpAfterThreeServerErrors() = runBlocking {
+        repeat(3) { server.enqueue(MockResponse().setResponseCode(500).setBody("boom")) }
+        val target = Files.createTempFile("cloud-original-500", ".img").toFile()
+
+        try {
+            val error = assertThrows(CloudOriginalHttpException::class.java) {
+                runBlocking {
+                    downloadCloudOriginal(
+                        client = OkHttpClient(),
+                        request = Request.Builder().url(server.url("/original.jpg")).build(),
+                        target = target,
+                        logLabel = "test",
+                        backoffMillis = 1L,
+                    )
+                }
+            }
+
+            assertEquals(500, error.code)
+            assertEquals(3, server.requestCount)
+        } finally {
+            target.delete()
+        }
+    }
 
     @Test
     fun cloudSubsamplingUsesFormatSpecificDecoder() {

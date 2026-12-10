@@ -11,12 +11,14 @@ import com.dot.gallery.cloud.core.ProviderType
 import com.dot.gallery.cloud.core.resolveRemote
 import com.github.panpf.zoomimage.subsampling.ImageSource
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import okhttp3.Call
 import okhttp3.Callback
+import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
 import okio.Source
@@ -53,6 +55,35 @@ internal suspend fun storeCloudOriginal(target: File, write: suspend (File) -> U
         }
     }
 }
+
+private const val ORIGINAL_DOWNLOAD_ATTEMPTS = 3
+private const val ORIGINAL_DOWNLOAD_BACKOFF_MILLIS = 1_000L
+
+internal class CloudOriginalHttpException(val code: Int, message: String) : IOException(message)
+
+internal suspend fun downloadCloudOriginal(
+    client: OkHttpClient,
+    request: Request,
+    target: File,
+    logLabel: String,
+    attempts: Int = ORIGINAL_DOWNLOAD_ATTEMPTS,
+    backoffMillis: Long = ORIGINAL_DOWNLOAD_BACKOFF_MILLIS,
+) {
+    for (attempt in 1..attempts) {
+        try {
+            CloudImageSource.downloadToFile(client.newCall(request), target)
+            return
+        } catch (e: IOException) {
+            if (attempt == attempts || !e.isRetryableOriginalFailure()) throw e
+            val waitMillis = backoffMillis * attempt
+            CloudTrace.w("$logLabel attempt $attempt/$attempts failed; retrying in ${waitMillis}ms", e)
+            delay(waitMillis)
+        }
+    }
+}
+
+private fun IOException.isRetryableOriginalFailure(): Boolean =
+    this !is CloudOriginalHttpException || code >= 500 || code == 408 || code == 429
 
 /**
  * [ImageSource] for cloud media that serves the **original** image to ZoomImage's subsampling
@@ -156,7 +187,12 @@ class CloudImageSource private constructor(
                 CloudTrace.d("ZoomSource[$providerType] original '$remoteId' -> GET $url")
                 val start = System.nanoTime()
                 try {
-                    downloadToFile(client.newCall(requestBuilder.build()), temporaryFile)
+                    downloadCloudOriginal(
+                        client,
+                        requestBuilder.build(),
+                        temporaryFile,
+                        "ZoomSource[$providerType] original '$remoteId'",
+                    )
                     CloudTrace.d(
                         "ZoomSource[$providerType] original '$remoteId' download took " +
                             "${(System.nanoTime() - start) / 1_000_000}ms"
@@ -172,7 +208,7 @@ class CloudImageSource private constructor(
             }
         }
 
-        private suspend fun downloadToFile(call: Call, target: File) {
+        internal suspend fun downloadToFile(call: Call, target: File) {
             suspendCancellableCoroutine<Unit> { continuation ->
                 continuation.invokeOnCancellation { call.cancel() }
                 call.enqueue(object : Callback {
@@ -185,7 +221,7 @@ class CloudImageSource private constructor(
                         response.use {
                             try {
                                 if (!it.isSuccessful) {
-                                    throw IOException("HTTP ${it.code}: ${it.message}")
+                                    throw CloudOriginalHttpException(it.code, "HTTP ${it.code}: ${it.message}")
                                 }
                                 it.body.source().use { source ->
                                     target.sink().buffer().use { sink -> sink.writeAll(source) }

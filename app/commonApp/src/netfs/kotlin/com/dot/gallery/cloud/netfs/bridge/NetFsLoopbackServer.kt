@@ -26,7 +26,7 @@ import com.dot.gallery.core.logging.printError
  */
 interface NetFsLoopbackSource {
     fun loopbackSize(path: String): Long
-    fun loopbackOpen(path: String, offset: Long): InputStream
+    fun loopbackOpen(path: String, offset: Long, wholeFile: Boolean = false): InputStream
     fun loopbackMime(path: String): String
     fun loopbackThumbnail(path: String, size: ThumbnailSize): ByteArray?
 }
@@ -172,7 +172,10 @@ internal class NetFsLoopbackServer : NanoHTTPD(LOOPBACK_HOST, 0) {
         }
 
         CloudTrace.d("Loopback original '$path' full (${CloudTrace.bytes(total)}, $mime)")
-        val stream = TracingInputStream("Loopback original '$path' full", source.loopbackOpen(path, 0L))
+        val stream = TracingInputStream(
+            "Loopback original '$path' full",
+            source.loopbackOpen(path, 0L, wholeFile = true)
+        )
         return newFixedLengthResponse(Response.Status.OK, mime, stream, total).apply {
             addHeader("Accept-Ranges", "bytes")
         }

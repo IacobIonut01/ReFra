@@ -51,7 +51,7 @@ internal object NetFsThumbnailer {
     fun targetDimension(size: ThumbnailSize): Int =
         if (size == ThumbnailSize.THUMBNAIL) 256 else 1024
 
-    fun fromImage(open: () -> InputStream, declaredSize: Long, size: ThumbnailSize): ByteArray? {
+    fun fromImage(open: (wholeFile: Boolean) -> InputStream, declaredSize: Long, size: ThumbnailSize): ByteArray? {
         val target = targetDimension(size)
         // Fast path (grid thumbnails only): an embedded EXIF thumbnail (present in most camera
         // JPEGs) is decoded from just the file header, so we avoid streaming the entire multi-MB
@@ -60,7 +60,7 @@ internal object NetFsThumbnailer {
         // its target and would only waste an extra network file-open.
         if (size == ThumbnailSize.THUMBNAIL) {
             runCatching {
-                open().use { input ->
+                open(false).use { input ->
                     val exif = ExifInterface(input)
                     val thumb = if (exif.hasThumbnail()) exif.thumbnailBitmap else null
                     if (thumb != null && maxOf(thumb.width, thumb.height) >= target / 2) {
@@ -74,7 +74,7 @@ internal object NetFsThumbnailer {
         if (declaredSize in 1..MAX_IMAGE_BYTES || declaredSize <= 0L) {
             CloudTrace.d("NetFsThumbnailer full-read fallback for $size (declared ${CloudTrace.bytes(declaredSize)})")
             val bytes = CloudTrace.time("NetFsThumbnailer read+decode $size") {
-                val raw = open().use { readAll(it) }
+                val raw = open(true).use { readAll(it) }
                 CloudTrace.d("NetFsThumbnailer read ${CloudTrace.bytes(raw.size.toLong())} from network")
                 downscale(raw, target)
             }
