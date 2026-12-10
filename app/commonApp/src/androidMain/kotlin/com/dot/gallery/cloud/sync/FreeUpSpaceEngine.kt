@@ -193,8 +193,9 @@ class FreeUpSpaceEngine @Inject constructor(
         val hashCache = mutableMapOf<Long, String?>()
         val verifiedHashes = mutableMapOf<Long, String>()
         val verified = candidates.filterIndexed { index, media ->
-            val checksum = hashCache.getOrPut(media.id) { computeSha1(media) }
             val destinations = preferencesByAlbum[media.albumID].orEmpty()
+            val checksum = if (destinations.isEmpty()) null
+            else hashCache.getOrPut(media.id) { computeSha1(media) }
             val presentEverywhere = checksum != null && destinations.isNotEmpty() &&
                     destinations.all { preference ->
                         val provider = registry.getByConfigId(preference.serverConfigId)

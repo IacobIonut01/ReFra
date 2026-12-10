@@ -126,6 +126,13 @@ class WebDavClient(
         }
     }
 
+    fun findResource(remotePath: String): WebDavResource? =
+        try {
+            propFind(remotePath, depth = 0).firstOrNull()
+        } catch (e: WebDavException) {
+            if (e.statusCode == 404) null else throw e
+        }
+
     fun download(remotePath: String): ByteArray {
         val request = Request.Builder()
             .url(buildUrl(remotePath))

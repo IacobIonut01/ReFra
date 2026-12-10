@@ -864,7 +864,7 @@ open class WebDavMediaProvider(
             val client = webDavClient ?: throw IllegalStateException("Not configured")
             val configId = currentConfig?.id ?: throw IllegalStateException("Not configured")
             val remotePath = deterministicRemoteId(localMedia, targetPath)
-            val resource = client.propFind(remotePath, depth = 0).firstOrNull()
+            val resource = client.findResource(remotePath)
                 ?.takeUnless { it.isCollection }
                 ?: return@withContext Result.success(false)
             currentCoroutineContext().ensureActive()

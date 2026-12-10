@@ -17,6 +17,8 @@ import com.dot.gallery.cloud.core.capabilities.SyncCapableProvider
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import me.tatarka.inject.annotations.Inject
 import com.dot.gallery.core.injection.Singleton
 import com.dot.gallery.domain.annotation.Synchronized
@@ -108,3 +110,13 @@ class ProviderRegistry @Inject constructor() {
  */
 fun ProviderRegistry.resolveRemote(providerType: ProviderType, configId: Long): RemoteMediaProvider? =
     ((if (configId > 0L) getByConfigId(configId) else null) ?: get(providerType)) as? RemoteMediaProvider
+
+suspend fun ProviderRegistry.awaitSettledProvider(configId: Long, timeoutMillis: Long): MediaCapabilityProvider? {
+    withTimeoutOrNull(timeoutMillis) {
+        connectionStates.first { states ->
+            val state = states[configId]
+            state == ConnectionState.CONNECTED || state == ConnectionState.ERROR
+        }
+    }
+    return getByConfigId(configId)
+}
