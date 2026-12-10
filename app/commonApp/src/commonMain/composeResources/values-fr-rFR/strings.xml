@@ -19,7 +19,7 @@
     <string name="nav_timeline">Chronologie</string>
     <string name="location_map_cd">Carte de localisation</string>
     <string name="no_map_app">Aucune application disponible pour afficher la localisation</string>
-    <string name="set_as">"Définir comme : "</string>
+    <string name="set_as">Définir comme :</string>
     <string name="action_cancel">Annuler</string>
     <string name="action_confirm">Confirmer</string>
     <string name="image_add_description">Ajouter une description</string>
@@ -99,8 +99,8 @@
     <string name="resolution_with_mp">%1$d × %2$d • %3$s MP</string>
     <string name="ppi">PPP</string>
     <string name="ppcm">PPCM</string>
-    <string name="at_kbps">" à %1$s"</string>
-    <string name="video_fps">%.1f ips</string>
+    <string name="at_kbps">à %1$s</string>
+    <string name="video_fps">%1$s ips</string>
     <!-- Settings Overhaul: New Section Names & Summaries -->
     <!-- Settings Overhaul: Extended Descriptions -->
     <!-- Group similar: sub-type toggles -->
@@ -644,7 +644,7 @@
     <string name="cloud_nfs_uid_gid">ID utilisateur (uid:gid)</string>
     <string name="cloud_nfs_uid_gid_hint">par ex. 1000:1000 (optionnel, AUTH_SYS)</string>
     <string name="cloud_backed_up_title">Sauvegardé</string>
-    <string name="cloud_backed_up_summary">Sauvegardé sur %d fournisseur(s) de cloud</string>
+    <string name="cloud_backed_up_summary">Sauvegardé sur %1$d fournisseur(s) de cloud</string>
     <string name="cloud_backed_up_tap_hint">Appuyez pour gérer les sauvegardes</string>
     <string name="cloud_backup_delete">Supprimer de ce fournisseur</string>
     <string name="cloud_http_warning_title">Connexion non sécurisée</string>

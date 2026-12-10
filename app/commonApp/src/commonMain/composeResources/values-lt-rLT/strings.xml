@@ -19,7 +19,7 @@
     <string name="nav_timeline">Išklotinė</string>
     <string name="location_map_cd">Vietovės žemėlapis</string>
     <string name="no_map_app">No app available to show the location</string>
-    <string name="set_as">"Nustatyti kaip: "</string>
+    <string name="set_as">Nustatyti kaip:</string>
     <string name="action_cancel">Atšaukti</string>
     <string name="action_confirm">Patvirtinti</string>
     <string name="image_add_description">Pridėti aprašymą</string>
@@ -99,8 +99,8 @@
     <string name="resolution_with_mp">%1$d × %2$d • %3$s MP</string>
     <string name="ppi">PPI</string>
     <string name="ppcm">PPCM</string>
-    <string name="at_kbps">" at %1$s"</string>
-    <string name="video_fps">%.1f fps</string>
+    <string name="at_kbps">at %1$s</string>
+    <string name="video_fps">%1$s fps</string>
     <!-- Settings Overhaul: New Section Names & Summaries -->
     <!-- Settings Overhaul: Extended Descriptions -->
     <!-- Group similar: sub-type toggles -->
@@ -645,7 +645,7 @@
     <string name="cloud_nfs_uid_gid">Vartotojo ID (uid:gid)</string>
     <string name="cloud_nfs_uid_gid_hint">pvz. 1000:1000 (neprivaloma, AUTH_SYS)</string>
     <string name="cloud_backed_up_title">Sukurta atsarginė kopija</string>
-    <string name="cloud_backed_up_summary">Sukurta %d debesies teikėjo (-ų) atsarginė kopija</string>
+    <string name="cloud_backed_up_summary">Sukurta %1$d debesies teikėjo (-ų) atsarginė kopija</string>
     <string name="cloud_backed_up_tap_hint">Palieskite norėdami tvarkyti atsargines kopijas</string>
     <string name="cloud_backup_delete">Ištrinti iš šio teikėjo</string>
     <string name="cloud_http_warning_title">Nesaugus ryšys</string>

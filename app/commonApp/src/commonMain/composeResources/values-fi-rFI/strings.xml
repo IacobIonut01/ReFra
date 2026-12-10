@@ -19,7 +19,7 @@
     <string name="nav_timeline">Aikajana</string>
     <string name="location_map_cd">Sijaintikartta</string>
     <string name="no_map_app">No app available to show the location</string>
-    <string name="set_as">"Aseta: "</string>
+    <string name="set_as">Aseta:</string>
     <string name="action_cancel">Peru</string>
     <string name="action_confirm">Vahvista</string>
     <string name="image_add_description">Lisää kuvaus</string>
@@ -99,8 +99,8 @@
     <string name="resolution_with_mp">%1$d × %2$d • %3$s MP</string>
     <string name="ppi">PPI</string>
     <string name="ppcm">PPCM</string>
-    <string name="at_kbps">" at %1$s"</string>
-    <string name="video_fps">%.1f fps</string>
+    <string name="at_kbps">at %1$s</string>
+    <string name="video_fps">%1$s fps</string>
     <!-- Settings Overhaul: New Section Names & Summaries -->
     <!-- Settings Overhaul: Extended Descriptions -->
     <!-- Group similar: sub-type toggles -->
@@ -644,7 +644,7 @@
     <string name="cloud_nfs_uid_gid">Käyttäjä ID (uid:gid)</string>
     <string name="cloud_nfs_uid_gid_hint">esim. 1000:1000 (valinnainen, AUTH_SYS)</string>
     <string name="cloud_backed_up_title">Varastoitu varmuuskopiona</string>
-    <string name="cloud_backed_up_summary">Varastoitu varmuuskopiona %d pilvipalveluntarjoajassa(t)</string>
+    <string name="cloud_backed_up_summary">Varastoitu varmuuskopiona %1$d pilvipalveluntarjoajassa(t)</string>
     <string name="cloud_backed_up_tap_hint">Napauta hallitaksesi varmuuskopioita</string>
     <string name="cloud_backup_delete">Poista tästä palveluntarjoajasta</string>
     <string name="cloud_http_warning_title">Epävarma yhteys</string>

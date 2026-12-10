@@ -19,7 +19,7 @@
     <string name="nav_timeline">Cronologie</string>
     <string name="location_map_cd">Harta de amplasare</string>
     <string name="no_map_app">No app available to show the location</string>
-    <string name="set_as">"Setează ca: "</string>
+    <string name="set_as">Setează ca:</string>
     <string name="action_cancel">Anulează</string>
     <string name="action_confirm">Confirmă</string>
     <string name="image_add_description">Adaugă o descriere</string>
@@ -99,8 +99,8 @@
     <string name="resolution_with_mp">%1$d × %2$d • %3$s MP</string>
     <string name="ppi">PPI</string>
     <string name="ppcm">PPCM</string>
-    <string name="at_kbps">" at %1$s"</string>
-    <string name="video_fps">%.1f fps</string>
+    <string name="at_kbps">at %1$s</string>
+    <string name="video_fps">%1$s fps</string>
     <!-- Settings Overhaul: New Section Names & Summaries -->
     <!-- Settings Overhaul: Extended Descriptions -->
     <!-- Group similar: sub-type toggles -->
@@ -644,7 +644,7 @@
     <string name="cloud_nfs_uid_gid">ID utilizator (uid:gid)</string>
     <string name="cloud_nfs_uid_gid_hint">de ex. 1000:1000 (opțional, AUTH_SYS)</string>
     <string name="cloud_backed_up_title">Salvat</string>
-    <string name="cloud_backed_up_summary">Salvat pe %d furnizor(i) de cloud</string>
+    <string name="cloud_backed_up_summary">Salvat pe %1$d furnizor(i) de cloud</string>
     <string name="cloud_backed_up_tap_hint">Apăsați pentru a gestiona copiile de rezervă</string>
     <string name="cloud_backup_delete">Șterge de la acest furnizor</string>
     <string name="cloud_http_warning_title">Conexiune nesigură</string>

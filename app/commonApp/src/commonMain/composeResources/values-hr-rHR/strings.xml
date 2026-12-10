@@ -19,7 +19,7 @@
     <string name="nav_timeline">Vremenska crta</string>
     <string name="location_map_cd">Karta lokacija</string>
     <string name="no_map_app">Nema dostupne aplikacije za prikaz lokacije</string>
-    <string name="set_as">"Postavi kao: "</string>
+    <string name="set_as">Postavi kao:</string>
     <string name="action_cancel">Odustani</string>
     <string name="action_confirm">Potvrdi</string>
     <string name="image_add_description">Dodaj opis</string>
@@ -99,8 +99,8 @@
     <string name="resolution_with_mp">%1$d × %2$d • %3$s MP</string>
     <string name="ppi">PPI</string>
     <string name="ppcm">PPCM</string>
-    <string name="at_kbps">" u %1$s"</string>
-    <string name="video_fps">%.1f sl/s</string>
+    <string name="at_kbps">u %1$s</string>
+    <string name="video_fps">%1$s sl/s</string>
     <!-- Settings Overhaul: New Section Names & Summaries -->
     <!-- Settings Overhaul: Extended Descriptions -->
     <!-- Group similar: sub-type toggles -->
@@ -644,7 +644,7 @@
     <string name="cloud_nfs_uid_gid">ID korisnika (uid:gid)</string>
     <string name="cloud_nfs_uid_gid_hint">npr. 1000:1000 (opcionalno, AUTH_SYS)</string>
     <string name="cloud_backed_up_title">Sigurnosna kopija napravljena</string>
-    <string name="cloud_backed_up_summary">Sigurnosna kopija napravljena na %d pružatelju oblaka</string>
+    <string name="cloud_backed_up_summary">Sigurnosna kopija napravljena na %1$d pružatelju oblaka</string>
     <string name="cloud_backed_up_tap_hint">Dodirnite za upravljanje sigurnosnim kopijama</string>
     <string name="cloud_backup_delete">Izbriši s ovog pružatelja</string>
     <string name="cloud_http_warning_title">Nesigurna veza</string>

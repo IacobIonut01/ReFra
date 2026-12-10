@@ -19,7 +19,7 @@
     <string name="nav_timeline">Timeline</string>
     <string name="location_map_cd">Standortkarte</string>
     <string name="no_map_app">Keine App zum Anzeigen des Standorts verfügbar</string>
-    <string name="set_as">"Setzen als: "</string>
+    <string name="set_as">Setzen als:</string>
     <string name="action_cancel">Abbrechen</string>
     <string name="action_confirm">Bestätigen</string>
     <string name="image_add_description">Beschreibung hinzufügen</string>
@@ -99,8 +99,8 @@
     <string name="resolution_with_mp">%1$d × %2$d • %3$s MP</string>
     <string name="ppi">PPI</string>
     <string name="ppcm">PPCM</string>
-    <string name="at_kbps">" bei %1$s"</string>
-    <string name="video_fps">%.1f fps</string>
+    <string name="at_kbps">bei %1$s</string>
+    <string name="video_fps">%1$s fps</string>
     <!-- Settings Overhaul: New Section Names & Summaries -->
     <!-- Settings Overhaul: Extended Descriptions -->
     <!-- Group similar: sub-type toggles -->
@@ -644,7 +644,7 @@
     <string name="cloud_nfs_uid_gid">Benutzer-ID (uid:gid)</string>
     <string name="cloud_nfs_uid_gid_hint">z. B. 1000:1000 (optional, AUTH_SYS)</string>
     <string name="cloud_backed_up_title">Gesichert</string>
-    <string name="cloud_backed_up_summary">Auf %d Cloud-Anbieter gesichert</string>
+    <string name="cloud_backed_up_summary">Auf %1$d Cloud-Anbieter gesichert</string>
     <string name="cloud_backed_up_tap_hint">Tippen, um Backups zu verwalten</string>
     <string name="cloud_backup_delete">Von diesem Anbieter löschen</string>
     <string name="cloud_http_warning_title">Unsichere Verbindung</string>

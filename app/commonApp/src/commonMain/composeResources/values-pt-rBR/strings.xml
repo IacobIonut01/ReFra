@@ -19,7 +19,7 @@
     <string name="nav_timeline">Linha do tempo</string>
     <string name="location_map_cd">Mapa de localização</string>
     <string name="no_map_app">Nenhum app está disponível para mostrar a localização</string>
-    <string name="set_as">"Definir como: "</string>
+    <string name="set_as">Definir como:</string>
     <string name="action_cancel">Cancelar</string>
     <string name="action_confirm">Confirmar</string>
     <string name="image_add_description">Adicionar uma descrição</string>
@@ -99,8 +99,8 @@
     <string name="resolution_with_mp">%1$d × %2$d • %3$s MP</string>
     <string name="ppi">PPI</string>
     <string name="ppcm">PPCM</string>
-    <string name="at_kbps">" at %1$s"</string>
-    <string name="video_fps">%.1f fps</string>
+    <string name="at_kbps">at %1$s</string>
+    <string name="video_fps">%1$s fps</string>
     <!-- Settings Overhaul: New Section Names & Summaries -->
     <!-- Settings Overhaul: Extended Descriptions -->
     <!-- Group similar: sub-type toggles -->
@@ -644,7 +644,7 @@
     <string name="cloud_nfs_uid_gid">ID do usuário (uid:gid)</string>
     <string name="cloud_nfs_uid_gid_hint">ex.: 1000:1000 (opcional, AUTH_SYS)</string>
     <string name="cloud_backed_up_title">Backup concluído</string>
-    <string name="cloud_backed_up_summary">Backup concluído em %d provedor(es) de nuvem</string>
+    <string name="cloud_backed_up_summary">Backup concluído em %1$d provedor(es) de nuvem</string>
     <string name="cloud_backed_up_tap_hint">Toque para gerenciar backups</string>
     <string name="cloud_backup_delete">Excluir deste provedor</string>
     <string name="cloud_http_warning_title">Conexão insegura</string>

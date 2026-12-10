@@ -19,7 +19,7 @@
     <string name="nav_timeline">الخط الزمني</string>
     <string name="location_map_cd">خريطة الموقع</string>
     <string name="no_map_app">لا يوجد تطبيق متاح لإظهار الموقع</string>
-    <string name="set_as">"تعيين كـ: "</string>
+    <string name="set_as">تعيين كـ:</string>
     <string name="action_cancel">إلغاء</string>
     <string name="action_confirm">تأكيد</string>
     <string name="image_add_description">إضافة وصف</string>
@@ -99,8 +99,8 @@
     <string name="resolution_with_mp">%1$d × %2$d • %3$s MP</string>
     <string name="ppi">PPI</string>
     <string name="ppcm">PPCM</string>
-    <string name="at_kbps">" على %1$s"</string>
-    <string name="video_fps">%.1f fps</string>
+    <string name="at_kbps">على %1$s</string>
+    <string name="video_fps">%1$s fps</string>
     <!-- Settings Overhaul: New Section Names & Summaries -->
     <!-- Settings Overhaul: Extended Descriptions -->
     <!-- Group similar: sub-type toggles -->
@@ -644,7 +644,7 @@
     <string name="cloud_nfs_uid_gid">معرف المستخدم (uid:gid)</string>
     <string name="cloud_nfs_uid_gid_hint">على سبيل المثال 1000:1000 (اختياري، AUTH_SYS)</string>
     <string name="cloud_backed_up_title">تم الاحتفاظ بنسخة احتياطية</string>
-    <string name="cloud_backed_up_summary">تم النسخ الاحتياطي على موفر (مزودي) السحابة %d</string>
+    <string name="cloud_backed_up_summary">تم النسخ الاحتياطي على موفر (مزودي) السحابة %1$d</string>
     <string name="cloud_backed_up_tap_hint">انقر لإدارة النسخ الاحتياطية</string>
     <string name="cloud_backup_delete">حذف من هذا الموفر</string>
     <string name="cloud_http_warning_title">اتصال غير آمن</string>

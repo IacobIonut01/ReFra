@@ -19,7 +19,7 @@
     <string name="nav_timeline">Dòng thời gian</string>
     <string name="location_map_cd">Bản đồ</string>
     <string name="no_map_app">Không có ứng dụng nào để xem vị trí</string>
-    <string name="set_as">"Đặt làm: "</string>
+    <string name="set_as">Đặt làm:</string>
     <string name="action_cancel">Hủy</string>
     <string name="action_confirm">Xác nhận</string>
     <string name="image_add_description">Thêm miêu tả</string>
@@ -99,8 +99,8 @@
     <string name="resolution_with_mp">%1$d × %2$d • %3$s MP</string>
     <string name="ppi">PPI</string>
     <string name="ppcm">PPCM</string>
-    <string name="at_kbps">" tại %1$s"</string>
-    <string name="video_fps">%.1f khung hình trên giây</string>
+    <string name="at_kbps">tại %1$s</string>
+    <string name="video_fps">%1$s khung hình trên giây</string>
     <!-- Settings Overhaul: New Section Names & Summaries -->
     <!-- Settings Overhaul: Extended Descriptions -->
     <!-- Group similar: sub-type toggles -->
@@ -644,7 +644,7 @@
     <string name="cloud_nfs_uid_gid">ID người dùng (uid:gid)</string>
     <string name="cloud_nfs_uid_gid_hint">ví dụ 1000:1000 (tùy chọn, AUTH_SYS)</string>
     <string name="cloud_backed_up_title">Đã sao lưu</string>
-    <string name="cloud_backed_up_summary">Đã sao lưu trên %d nhà cung cấp dịch vụ đám mây</string>
+    <string name="cloud_backed_up_summary">Đã sao lưu trên %1$d nhà cung cấp dịch vụ đám mây</string>
     <string name="cloud_backed_up_tap_hint">Chạm để quản lý bản sao lưu</string>
     <string name="cloud_backup_delete">Xóa khỏi nhà cung cấp này</string>
     <string name="cloud_http_warning_title">Kết nối không an toàn</string>

@@ -19,7 +19,7 @@
     <string name="nav_timeline">Tidslinje</string>
     <string name="location_map_cd">Placeringskort</string>
     <string name="no_map_app">No app available to show the location</string>
-    <string name="set_as">"Indstil som: "</string>
+    <string name="set_as">Indstil som:</string>
     <string name="action_cancel">Annuller</string>
     <string name="action_confirm">Bekræft</string>
     <string name="image_add_description">Tilføj beskrivelse</string>
@@ -99,8 +99,8 @@
     <string name="resolution_with_mp">%1$d × %2$d - %3$s MP</string>
     <string name="ppi">PPI</string>
     <string name="ppcm">PPCM</string>
-    <string name="at_kbps">" ved %1$s"</string>
-    <string name="video_fps">%.1f fps</string>
+    <string name="at_kbps">ved %1$s</string>
+    <string name="video_fps">%1$s fps</string>
     <!-- Settings Overhaul: New Section Names & Summaries -->
     <!-- Settings Overhaul: Extended Descriptions -->
     <!-- Group similar: sub-type toggles -->
@@ -644,7 +644,7 @@
     <string name="cloud_nfs_uid_gid">Bruger-ID (uid:gid)</string>
     <string name="cloud_nfs_uid_gid_hint">f.eks. 1000:1000 (valgfrit, AUTH_SYS)</string>
     <string name="cloud_backed_up_title">Sikret</string>
-    <string name="cloud_backed_up_summary">Sikkerhedskopieret på %d cloud-udbyder(e)</string>
+    <string name="cloud_backed_up_summary">Sikkerhedskopieret på %1$d cloud-udbyder(e)</string>
     <string name="cloud_backed_up_tap_hint">Tryk for at administrere sikkerhedskopier</string>
     <string name="cloud_backup_delete">Slet fra denne udbyder</string>
     <string name="cloud_http_warning_title">Usikker forbindelse</string>

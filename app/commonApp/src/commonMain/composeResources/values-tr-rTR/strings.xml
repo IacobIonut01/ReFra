@@ -19,7 +19,7 @@
     <string name="nav_timeline">Zaman Çizelgesi</string>
     <string name="location_map_cd">Konum Haritası</string>
     <string name="no_map_app">Konumu gösteren bir uygulama bulunmuyor</string>
-    <string name="set_as">"Şunun olarak ayarla: "</string>
+    <string name="set_as">Şunun olarak ayarla:</string>
     <string name="action_cancel">İptal</string>
     <string name="action_confirm">Onayla</string>
     <string name="image_add_description">Açıklama ekle</string>
@@ -99,8 +99,8 @@
     <string name="resolution_with_mp">%1$d × %2$d • %3$s MP</string>
     <string name="ppi">PPI</string>
     <string name="ppcm">PPCM</string>
-    <string name="at_kbps">" %1$s'de"</string>
-    <string name="video_fps">%.1f fps</string>
+    <string name="at_kbps">%1$s'de</string>
+    <string name="video_fps">%1$s fps</string>
     <!-- Settings Overhaul: New Section Names & Summaries -->
     <!-- Settings Overhaul: Extended Descriptions -->
     <!-- Group similar: sub-type toggles -->
@@ -644,7 +644,7 @@
     <string name="cloud_nfs_uid_gid">Kullanıcı ID'si (uid:gid)</string>
     <string name="cloud_nfs_uid_gid_hint">örn. 1000:1000 (isteğe bağlı, AUTH_SYS)</string>
     <string name="cloud_backed_up_title">Yedeklendi</string>
-    <string name="cloud_backed_up_summary">%d bulut sağlayıcısında yedeklendi</string>
+    <string name="cloud_backed_up_summary">%1$d bulut sağlayıcısında yedeklendi</string>
     <string name="cloud_backed_up_tap_hint">Yedekleri yönetmek için dokunun</string>
     <string name="cloud_backup_delete">Bu sağlayıcıdan sil</string>
     <string name="cloud_http_warning_title">Güvensiz bağlantı</string>

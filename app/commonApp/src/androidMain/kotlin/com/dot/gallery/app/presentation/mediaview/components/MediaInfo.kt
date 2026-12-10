@@ -200,9 +200,9 @@ fun Media.retrieveMetadata(
                 )
             }
             md.frameRate?.let {
-                var content = context.getString(Res.string.video_fps, it)
+                var content = context.getString(Res.string.video_fps, "%.1f".format(it))
                 md.bitRate?.let {
-                    content += context.getString(Res.string.at_kbps, it.toBitrateString())
+                    content += " " + context.getString(Res.string.at_kbps, it.toBitrateString())
                 }
                 info += InfoRow(
                     icon = Icons.Outlined.Info,

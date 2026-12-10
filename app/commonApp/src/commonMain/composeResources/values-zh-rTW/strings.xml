@@ -19,7 +19,7 @@
     <string name="nav_timeline">時間軸</string>
     <string name="location_map_cd">位置地圖</string>
     <string name="no_map_app">沒有可顯示該位置的應用程式</string>
-    <string name="set_as">"設定為： "</string>
+    <string name="set_as">設定為：</string>
     <string name="action_cancel">取消</string>
     <string name="action_confirm">確認</string>
     <string name="image_add_description">新增描述</string>
@@ -99,8 +99,8 @@
     <string name="resolution_with_mp">%1$d × %2$d • %3$s 百萬畫素</string>
     <string name="ppi">PPI</string>
     <string name="ppcm">PPCM</string>
-    <string name="at_kbps">" 在 %1$s"</string>
-    <string name="video_fps">%.1f fps</string>
+    <string name="at_kbps">在 %1$s</string>
+    <string name="video_fps">%1$s fps</string>
     <!-- Settings Overhaul: New Section Names & Summaries -->
     <!-- Settings Overhaul: Extended Descriptions -->
     <!-- Group similar: sub-type toggles -->
@@ -644,7 +644,7 @@
     <string name="cloud_nfs_uid_gid">使用者 ID (uid:gid)</string>
     <string name="cloud_nfs_uid_gid_hint">例如 1000:1000（可選，AUTH_SYS）</string>
     <string name="cloud_backed_up_title">已備份</string>
-    <string name="cloud_backed_up_summary">已在 %d 個雲端服務提供者備份</string>
+    <string name="cloud_backed_up_summary">已在 %1$d 個雲端服務提供者備份</string>
     <string name="cloud_backed_up_tap_hint">點擊以管理備份</string>
     <string name="cloud_backup_delete">從此提供者刪除</string>
     <string name="cloud_http_warning_title">不安全的連線</string>

@@ -19,7 +19,7 @@
     <string name="nav_timeline">Хронологія</string>
     <string name="location_map_cd">Мапа розташування</string>
     <string name="no_map_app">Немає доступних програм для показу розташування</string>
-    <string name="set_as">"Встановити як: "</string>
+    <string name="set_as">Встановити як:</string>
     <string name="action_cancel">Скасувати</string>
     <string name="action_confirm">Підтвердити</string>
     <string name="image_add_description">Додати опис</string>
@@ -99,8 +99,8 @@
     <string name="resolution_with_mp">%1$d × %2$d • %3$s МП</string>
     <string name="ppi">пк / дюйм</string>
     <string name="ppcm">пк / см</string>
-    <string name="at_kbps">"зі швидкістю %1$s"</string>
-    <string name="video_fps">%.1f к / с</string>
+    <string name="at_kbps">зі швидкістю %1$s</string>
+    <string name="video_fps">%1$s к / с</string>
     <!-- Settings Overhaul: New Section Names & Summaries -->
     <!-- Settings Overhaul: Extended Descriptions -->
     <!-- Group similar: sub-type toggles -->
@@ -644,7 +644,7 @@
     <string name="cloud_nfs_uid_gid">Ідентифікатор користувача (uid:gid)</string>
     <string name="cloud_nfs_uid_gid_hint">наприклад, 1000:1000 (необов'язково, AUTH_SYS)</string>
     <string name="cloud_backed_up_title">Резервне копіювання виконано</string>
-    <string name="cloud_backed_up_summary">Резервне копіювання виконано на %d постачальниках хмари</string>
+    <string name="cloud_backed_up_summary">Резервне копіювання виконано на %1$d постачальниках хмари</string>
     <string name="cloud_backed_up_tap_hint">Натисніть, щоб керувати резервними копіями</string>
     <string name="cloud_backup_delete">Видалити у цього постачальника</string>
     <string name="cloud_http_warning_title">Ненадійне з'єднання</string>

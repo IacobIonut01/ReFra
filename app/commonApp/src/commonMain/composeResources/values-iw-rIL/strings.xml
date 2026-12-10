@@ -19,7 +19,7 @@
     <string name="nav_timeline">ציר הזמן</string>
     <string name="location_map_cd">מפת מיקום</string>
     <string name="no_map_app">אין אפליקציה זמינה להצגת המיקום</string>
-    <string name="set_as">"הגדרה כ: "</string>
+    <string name="set_as">הגדרה כ:</string>
     <string name="action_cancel">ביטול</string>
     <string name="action_confirm">אישור</string>
     <string name="image_add_description">הוספת תיאור</string>
@@ -99,8 +99,8 @@
     <string name="resolution_with_mp">%1$d × %2$d • %3$s מ״פ</string>
     <string name="ppi">PPI</string>
     <string name="ppcm">PPCM</string>
-    <string name="at_kbps">" ב-%1$s"</string>
-    <string name="video_fps">%.1f fps</string>
+    <string name="at_kbps">ב-%1$s</string>
+    <string name="video_fps">%1$s fps</string>
     <!-- Settings Overhaul: New Section Names & Summaries -->
     <!-- Settings Overhaul: Extended Descriptions -->
     <!-- Group similar: sub-type toggles -->
@@ -645,7 +645,7 @@
     <string name="cloud_nfs_uid_gid">מזהה משתמש (uid:gid)</string>
     <string name="cloud_nfs_uid_gid_hint">למשל 1000:1000 (אופציונלי, AUTH_SYS)</string>
     <string name="cloud_backed_up_title">מגובה</string>
-    <string name="cloud_backed_up_summary">מגובה בספקי ענן %d</string>
+    <string name="cloud_backed_up_summary">מגובה בספקי ענן %1$d</string>
     <string name="cloud_backed_up_tap_hint">הקש כדי לנהל גיבויים</string>
     <string name="cloud_backup_delete">מחק מספק זה</string>
     <string name="cloud_http_warning_title">חיבור לא בטוח</string>

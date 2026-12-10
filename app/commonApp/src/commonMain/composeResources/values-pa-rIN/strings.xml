@@ -19,7 +19,7 @@
     <string name="nav_timeline">Timeline</string>
     <string name="location_map_cd">Location Map</string>
     <string name="no_map_app">No app available to show the location</string>
-    <string name="set_as">"Set as: "</string>
+    <string name="set_as">Set as:</string>
     <string name="action_cancel">Cancel</string>
     <string name="action_confirm">Confirm</string>
     <string name="image_add_description">Add a description</string>
@@ -99,8 +99,8 @@
     <string name="resolution_with_mp">%1$d × %2$d • %3$s MP</string>
     <string name="ppi">PPI</string>
     <string name="ppcm">PPCM</string>
-    <string name="at_kbps">" at %1$s"</string>
-    <string name="video_fps">%.1f fps</string>
+    <string name="at_kbps">at %1$s</string>
+    <string name="video_fps">%1$s fps</string>
     <!-- Settings Overhaul: New Section Names & Summaries -->
     <!-- Settings Overhaul: Extended Descriptions -->
     <!-- Group similar: sub-type toggles -->
@@ -644,7 +644,7 @@
     <string name="cloud_nfs_uid_gid">ਯੂਜ਼ਰ ID (uid:gid)</string>
     <string name="cloud_nfs_uid_gid_hint">ਜਿਵੇਂ ਕਿ 1000:1000 (ਛੋਟਾ ਵਿਕਲਪਕ, AUTH_SYS)</string>
     <string name="cloud_backed_up_title">ਬੈਕਅੱਪ ਕੀਤਾ ਗਿਆ</string>
-    <string name="cloud_backed_up_summary">ਬੈਕਅੱਪ %d ਕਲਾਉਡ ਪ੍ਰਦਾਤਾ
+    <string name="cloud_backed_up_summary">ਬੈਕਅੱਪ %1$d ਕਲਾਉਡ ਪ੍ਰਦਾਤਾ
 de(s) 'ਤੇ ਕੀਤਾ ਗਿਆ</string>
     <string name="cloud_backed_up_tap_hint">ਬੈਕਅੱਪਪ ਕਰ ਰਹੇ ਮੈਨੇਜ ਕਰਨ ਲਈ ਟੈਪ ਕਰੋ</string>
     <string name="cloud_backup_delete">ਇਸ ਪ੍ਰਦਾਤਾ ਤੋਂ ਮਿਟਾਓ</string>

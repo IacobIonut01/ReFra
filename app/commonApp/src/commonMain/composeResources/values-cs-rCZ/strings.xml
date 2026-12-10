@@ -19,7 +19,7 @@
     <string name="nav_timeline">Časová osa</string>
     <string name="location_map_cd">Mapa polohy</string>
     <string name="no_map_app">No app available to show the location</string>
-    <string name="set_as">"Nastavit jako: "</string>
+    <string name="set_as">Nastavit jako:</string>
     <string name="action_cancel">Zrušit</string>
     <string name="action_confirm">Potvrdit</string>
     <string name="image_add_description">Přidat popis</string>
@@ -99,8 +99,8 @@
     <string name="resolution_with_mp">%1$d × %2$d • %3$s MP</string>
     <string name="ppi">PPI</string>
     <string name="ppcm">PPCM</string>
-    <string name="at_kbps">" at %1$s"</string>
-    <string name="video_fps">%.1f fps</string>
+    <string name="at_kbps">at %1$s</string>
+    <string name="video_fps">%1$s fps</string>
     <!-- Settings Overhaul: New Section Names & Summaries -->
     <!-- Settings Overhaul: Extended Descriptions -->
     <!-- Group similar: sub-type toggles -->
@@ -644,7 +644,7 @@
     <string name="cloud_nfs_uid_gid">ID uživatele (uid:gid)</string>
     <string name="cloud_nfs_uid_gid_hint">např. 1000:1000 (volitelné, AUTH_SYS)</string>
     <string name="cloud_backed_up_title">Zálohováno</string>
-    <string name="cloud_backed_up_summary">Zálohováno u poskytovatelů cloudu %d</string>
+    <string name="cloud_backed_up_summary">Zálohováno u poskytovatelů cloudu %1$d</string>
     <string name="cloud_backed_up_tap_hint">Klepnutím můžete spravovat zálohy</string>
     <string name="cloud_backup_delete">Smazat od tohoto poskytovatele</string>
     <string name="cloud_http_warning_title">Nezabezpečené připojení</string>
