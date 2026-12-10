@@ -30,6 +30,7 @@ import com.dot.gallery.cloud.core.CloudTrace
 import com.dot.gallery.cloud.util.CloudMediaDownloadHook
 import com.dot.gallery.cloud.util.CloudMediaDownloader
 import com.dot.gallery.cloud.image.CloudFetcherRegistryHolder
+import com.dot.gallery.cloud.image.LoopbackProxySelector
 import com.dot.gallery.cloud.image.fetchHttpRange
 import com.dot.gallery.cloud.image.supportCloudMedia
 import com.dot.gallery.cloud.network.LanBindingSocketFactory
@@ -346,6 +347,7 @@ class GalleryApp : Application(), SingletonSketch.Factory, ComponentOwner {
                 // Bind LAN-destined image/video sockets to Wi-Fi so thumbnails load from a
                 // local server even when that Wi-Fi has no internet (default net = mobile data).
                 .socketFactory(LanBindingSocketFactory(this))
+                .proxySelector(LoopbackProxySelector())
                 .connectTimeout(30, TimeUnit.SECONDS)
                 .readTimeout(60, TimeUnit.SECONDS)
             if (BuildConfig.ALLOW_INSECURE_TLS) {
