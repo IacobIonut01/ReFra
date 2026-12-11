@@ -98,6 +98,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -621,6 +622,12 @@ fun <T : Media> ZoomablePagerImage(
 
     // Full-res painter with state tracking
     val fullImageState = rememberAsyncImageState()
+    // Sketch's AsyncImagePainter takes its request size on draw, and the viewer only draws this
+    // painter after it loads. Without an explicit size the request never starts, so an image that
+    // fits in one zoomimage tile gets no tiles and stays on the 600x600 preview, such as a 690x533
+    // JPEG at half resolution. LESS_PIXELS never upscales, so small images decode at native size
+    // and large ones decode at about window size. Zoom detail still comes from tiles.
+    val windowSize = LocalWindowInfo.current.containerSize
     val fullPainter = rememberAsyncImagePainter(
         request = ComposableImageRequest(mediaUri) {
             if (isEncrypted || isAnimated || isAnimatedRaster) {
@@ -632,6 +639,8 @@ fun <T : Media> ZoomablePagerImage(
             // small GIFs still decode at native size and only oversized ones are downsampled.
             if (isAnimatedRaster) {
                 resize(width = ANIMATED_MAX_DIM, height = ANIMATED_MAX_DIM, precision = Precision.LESS_PIXELS)
+            } else if (windowSize.width > 0 && windowSize.height > 0) {
+                resize(width = windowSize.width, height = windowSize.height, precision = Precision.LESS_PIXELS)
             }
             if (!isCloudMedia) {
                 setExtra("realMimeType", media.mimeType)
