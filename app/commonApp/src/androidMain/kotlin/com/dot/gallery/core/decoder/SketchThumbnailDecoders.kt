@@ -140,7 +140,7 @@ private class MediaStoreThumbnailDecoder(
                 val mime = resolver.getType(uri) ?: fetchedMime
                 when {
                     // The platform thumbnailer has no decoder for software-only formats
-                    // (JXL/PSD/JP2/TIFF/RAW, >10-bit HEIF) — claimed by the persistent decoder.
+                    // (JXL/PSD/JP2/TIFF/RAW, platform-undecodable HEIF) — claimed by the persistent decoder.
                     HeavyThumbnailClassifier.classify(resolver, uri) != null -> true
                     mime == "image/jpeg" -> {
                         resolver.openFileDescriptor(uri, "r")?.use { descriptor ->
@@ -151,7 +151,7 @@ private class MediaStoreThumbnailDecoder(
                             )
                         } ?: false
                     }
-                    // >10-bit HEIF/AVIF is already classified HEIF_SW above; no second probe.
+                    // Platform-undecodable HEIF/AVIF is already classified HEIF_SW above; no second probe.
                     else -> false
                 }
             }.getOrDefault(false)

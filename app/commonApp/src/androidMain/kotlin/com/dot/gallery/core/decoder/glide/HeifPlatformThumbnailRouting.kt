@@ -21,8 +21,8 @@ import com.dot.gallery.core.logging.printWarn
  * the MediaStore loader.
  *
  * Only grid-sized requests on `content://media` URIs that the platform decodes correctly defer.
- * Over-10-bit HEIF ([HeavyThumbFormat.HEIF_SW]) keeps the software decode, because the platform
- * thumbnailer corrupts it.
+ * Platform-undecodable HEIF/AVIF ([HeavyThumbFormat.HEIF_SW]) keeps the software decode, because
+ * the platform thumbnailer corrupts or fails on it.
  */
 internal fun shouldDeferHeifToPlatformThumbnail(
     isMediaStoreUri: Boolean,

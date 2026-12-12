@@ -72,10 +72,138 @@ class HeifBitstreamProbeTest {
 
     @Test
     fun needsSoftwareDecodeOnlyAboveTenBit() {
-        assertFalse(HeifBitstreamProbe.needsSoftwareDecode(avifFile(av1c = av1c(0x24, 0x00))))
-        assertFalse(HeifBitstreamProbe.needsSoftwareDecode(avifFile(av1c = av1c(0x24, 0x40))))
+        // Profile byte 0x04 is seq_profile 0 (Main); 0x24 would be High, which is now unsupported.
+        assertFalse(HeifBitstreamProbe.needsSoftwareDecode(avifFile(av1c = av1c(0x04, 0x00))))
+        assertFalse(HeifBitstreamProbe.needsSoftwareDecode(avifFile(av1c = av1c(0x04, 0x40))))
         assertTrue(HeifBitstreamProbe.needsSoftwareDecode(avifFile(av1c = av1c(0x44, 0x60))))
         assertFalse(HeifBitstreamProbe.needsSoftwareDecode(ByteArray(0)))
+    }
+
+    @Test
+    fun hevcMain420IsPlatformDecodable() {
+        val file = itemFile(
+            props = listOf(hvcc(profile = 1, chroma = 1, depth = 8), ispe(64, 64)),
+            associations = listOf(listOf(1, 2)),
+        )
+        val coding = HeifBitstreamProbe.coding(file)
+        assertEquals(HeifCodec.HEVC, coding.codec)
+        assertEquals(8, coding.maxBitDepth)
+        assertFalse(coding.unsupportedProfile)
+        assertEquals(64, coding.maxCodedWidth)
+        assertEquals(64, coding.maxCodedHeight)
+        assertTrue(HeifBitstreamProbe.platformDecodes(coding) { _, _, _ -> true })
+    }
+
+    @Test
+    fun hevc422TenBitRangeExtensionIsNotPlatformDecodable() {
+        // The 4:2:2 10-bit Fujifilm HEIC: profile 4 (RExt), chroma_format_idc 2.
+        val file = itemFile(
+            props = listOf(hvcc(profile = 4, chroma = 2, depth = 10), ispe(3936, 2592)),
+            associations = listOf(listOf(1, 2)),
+        )
+        val coding = HeifBitstreamProbe.coding(file)
+        assertEquals(HeifCodec.HEVC, coding.codec)
+        assertEquals(10, coding.maxBitDepth)
+        assertTrue(coding.unsupportedProfile)
+        assertFalse(HeifBitstreamProbe.platformDecodes(coding) { _, _, _ -> true })
+        assertTrue(HeifBitstreamProbe.needsSoftwareDecode(file))
+    }
+
+    @Test
+    fun hevcChromaOtherThan420IsNotPlatformDecodableEvenInMain() {
+        val file = itemFile(
+            props = listOf(hvcc(profile = 1, chroma = 3, depth = 8), ispe(64, 64)),
+            associations = listOf(listOf(1, 2)),
+        )
+        assertFalse(HeifBitstreamProbe.platformDecodes(HeifBitstreamProbe.coding(file)) { _, _, _ -> true })
+    }
+
+    @Test
+    fun av1HighProfileIsNotPlatformDecodable() {
+        // seq_profile 1 (High, 4:4:4) — the platform AV1 decoders implement Main only.
+        val file = itemFile(
+            props = listOf(av1c(0x24, 0x00), ispe(64, 64)),
+            associations = listOf(listOf(1, 2)),
+        )
+        val coding = HeifBitstreamProbe.coding(file)
+        assertEquals(HeifCodec.AV1, coding.codec)
+        assertTrue(coding.unsupportedProfile)
+        assertFalse(HeifBitstreamProbe.platformDecodes(coding) { _, _, _ -> true })
+    }
+
+    @Test
+    fun gridItemsAreIgnoredForCodedSize() {
+        // Grid (item 1) carries the 7728x5152 ispe but no codec config; the tiles are 3936x2592.
+        val file = itemFile(
+            props = listOf(
+                ispe(7728, 5152),
+                av1c(0x04, 0x00),
+                ispe(3936, 2592),
+            ),
+            associations = listOf(listOf(1), listOf(2, 3), listOf(2, 3)),
+        )
+        val coding = HeifBitstreamProbe.coding(file)
+        assertEquals(3936, coding.maxCodedWidth)
+        assertEquals(2592, coding.maxCodedHeight)
+        assertTrue(HeifBitstreamProbe.platformDecodes(coding) { _, w, h -> w <= 4096 && h <= 4096 })
+    }
+
+    @Test
+    fun singleAv1ItemBeyondDecoderSizeIsNotPlatformDecodable() {
+        val file = itemFile(
+            props = listOf(av1c(0x04, 0x00), ispe(7728, 5152)),
+            associations = listOf(listOf(1, 2)),
+        )
+        val coding = HeifBitstreamProbe.coding(file)
+        assertEquals(7728, coding.maxCodedWidth)
+        assertEquals(5152, coding.maxCodedHeight)
+        assertFalse(HeifBitstreamProbe.platformDecodes(coding) { _, w, h -> w <= 4096 && h <= 2304 })
+        assertTrue(HeifBitstreamProbe.platformDecodes(coding) { _, _, _ -> true })
+    }
+
+    @Test
+    fun codedSizeCheckIsPerCodec() {
+        val file = itemFile(
+            props = listOf(hvcc(profile = 1, chroma = 1, depth = 8), ispe(7728, 5152)),
+            associations = listOf(listOf(1, 2)),
+        )
+        val seen = mutableListOf<Triple<HeifCodec, Int, Int>>()
+        HeifBitstreamProbe.platformDecodes(HeifBitstreamProbe.coding(file)) { codec, w, h ->
+            seen += Triple(codec, w, h)
+            true
+        }
+        assertEquals(listOf(Triple(HeifCodec.HEVC, 7728, 5152)), seen)
+    }
+
+    @Test
+    fun ipmaVersionOneWideIndicesAreRead() {
+        // ipma version 1 (32-bit item ids) with flags&1 (16-bit property indices, 15-bit values).
+        val file = itemFile(
+            props = listOf(av1c(0x04, 0x00), ispe(1280, 720)),
+            associations = listOf(listOf(1, 2)),
+            ipmaVersion = 1,
+            wideIndices = true,
+        )
+        val coding = HeifBitstreamProbe.coding(file)
+        assertEquals(1280, coding.maxCodedWidth)
+        assertEquals(720, coding.maxCodedHeight)
+    }
+
+    @Test
+    fun malformedIpmaNeverThrows() {
+        val valid = itemFile(
+            props = listOf(av1c(0x44, 0x60), ispe(64, 64), pixi(12, 12, 12)),
+            associations = listOf(listOf(1, 2)),
+        )
+        for (cut in 0 until valid.size) {
+            HeifBitstreamProbe.coding(valid.copyOf(cut))
+        }
+        // Entry count far beyond the box: the reader stops at the bytes it has.
+        val hugeCount = valid.copyOf()
+        val ipmaAt = indexOf(valid, "ipma".toByteArray())
+        System.arraycopy(u32(Int.MAX_VALUE), 0, hugeCount, ipmaAt + 8, 4)
+        HeifBitstreamProbe.coding(hugeCount)
+        assertEquals(12, HeifBitstreamProbe.maxBitDepth(valid))
     }
 
     @Test
@@ -195,6 +323,57 @@ class HeifBitstreamProbeTest {
         val props = listOfNotNull(box("ispe", ByteArray(12)), av1c, pixi).toTypedArray()
         return concat(ftyp(), metaBox(*props), box("mdat", ByteArray(32) { 0x11 }))
     }
+
+    /** 'hvcC' record with the fields the probe reads: profile, chroma_format_idc, luma depth. */
+    private fun hvcc(profile: Int, chroma: Int, depth: Int): ByteArray {
+        val record = ByteArray(23)
+        record[0] = 1
+        record[1] = profile.toByte()
+        record[16] = (0xFC or chroma).toByte()
+        record[17] = (0xF8 or (depth - 8)).toByte()
+        return box("hvcC", record)
+    }
+
+    /** 'ispe' FullBox with the coded width and height. */
+    private fun ispe(width: Int, height: Int): ByteArray =
+        box("ispe", byteArrayOf(0, 0, 0, 0) + u32(width) + u32(height))
+
+    /**
+     * 'meta' with iprp(ipco(props), ipma(associations)) followed by an mdat. Each association lists
+     * the 1-based ipco indices of one item's properties.
+     */
+    private fun itemFile(
+        props: List<ByteArray>,
+        associations: List<List<Int>>,
+        ipmaVersion: Int = 0,
+        wideIndices: Boolean = false,
+    ): ByteArray {
+        val ipco = box("ipco", concat(*props.toTypedArray()))
+        val ipma = box("ipma", ipmaContent(associations, ipmaVersion, wideIndices))
+        val meta = box("meta", byteArrayOf(0, 0, 0, 0) + box("iprp", ipco + ipma))
+        return concat(ftyp(), meta, box("mdat", ByteArray(32) { 0x11 }))
+    }
+
+    private fun ipmaContent(associations: List<List<Int>>, version: Int, wideIndices: Boolean): ByteArray {
+        val out = ByteArrayOutputStream()
+        out.write(byteArrayOf(version.toByte(), 0, 0, if (wideIndices) 1 else 0))
+        out.write(u32(associations.size))
+        associations.forEachIndexed { i, indices ->
+            out.write(if (version < 1) u16(i + 1) else u32(i + 1))
+            out.write(indices.size)
+            for (index in indices) {
+                out.write(if (wideIndices) u16(0x8000 or index) else byteArrayOf((0x80 or index).toByte()))
+            }
+        }
+        return out.toByteArray()
+    }
+
+    private fun u16(v: Int) = byteArrayOf((v ushr 8).toByte(), v.toByte())
+
+    private fun indexOf(haystack: ByteArray, needle: ByteArray): Int =
+        (0..haystack.size - needle.size).first { start ->
+            needle.indices.all { haystack[start + it] == needle[it] }
+        }
 
     private fun box(type: String, content: ByteArray): ByteArray {
         val out = ByteArrayOutputStream()

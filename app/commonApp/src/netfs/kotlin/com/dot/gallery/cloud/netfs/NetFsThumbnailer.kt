@@ -18,12 +18,15 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.inspector.frame.FrameExtractor
 import com.dot.gallery.cloud.core.CloudTrace
 import com.dot.gallery.cloud.core.ThumbnailSize
+import com.dot.gallery.core.decoder.SketchHeifDecoder
+import com.dot.gallery.core.decoder.format.HeifDecodeEngine
 import com.google.common.util.concurrent.ListenableFuture
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executor
+import java.util.concurrent.Semaphore
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
 import com.dot.gallery.domain.uri.path
@@ -44,6 +47,8 @@ internal object NetFsThumbnailer {
     // round-trips per file — slow enough that OkHttp timed out and thumbnails came back blank.
     private const val READ_BUFFER_BYTES = 1024 * 1024
     private const val MEDIA3_FRAME_TIMEOUT_SECONDS = 15L
+    private const val HEIF_CONCURRENT_DECODES = 2
+    private val heifPermits = Semaphore(HEIF_CONCURRENT_DECODES)
     private val media3Thread by lazy { HandlerThread("NetFsMedia3Frame").apply { start() } }
     private val media3Handler by lazy { Handler(media3Thread.looper) }
     private val media3Executor by lazy { Executor { command -> media3Handler.post(command) } }
@@ -158,6 +163,7 @@ internal object NetFsThumbnailer {
     }
 
     private fun downscale(bytes: ByteArray, target: Int): ByteArray? {
+        if (SketchHeifDecoder.Factory.sniffHeifMimeType(bytes) != null) return downscaleHeif(bytes, target)
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeStream(ByteArrayInputStream(bytes), null, bounds)
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
@@ -168,6 +174,28 @@ internal object NetFsThumbnailer {
         val decoded = BitmapFactory.decodeStream(ByteArrayInputStream(bytes), null, opts) ?: return null
         val scaled = scaleBitmap(decoded, target)
         return encode(scaled)
+    }
+
+    /**
+     * HEIF/AVIF originals go through [HeifDecodeEngine], which uses the platform only when it can
+     * decode the file and otherwise the bundled software coder. Each software decode of a
+     * multi-megapixel file holds hundreds of MB of native memory, so at most [HEIF_CONCURRENT_DECODES]
+     * run at once; the loopback server handles each request on its own thread.
+     */
+    private fun downscaleHeif(bytes: ByteArray, target: Int): ByteArray? {
+        val decoded = runCatching {
+            heifPermits.acquire()
+            try {
+                HeifDecodeEngine.decode(bytes, target, target)
+            } finally {
+                heifPermits.release()
+            }
+        }.onFailure { CloudTrace.w("NetFsThumbnailer HEIF decode failed", it) }.getOrNull()
+        if (decoded == null) {
+            CloudTrace.d("NetFsThumbnailer HEIF decode returned no bitmap for ${CloudTrace.bytes(bytes.size.toLong())}")
+            return null
+        }
+        return encode(scaleBitmap(decoded, target))
     }
 
     private fun sampleSize(width: Int, height: Int, target: Int): Int {

@@ -173,8 +173,8 @@ class SketchHeifDecoder(
     /**
      * Platform-thumbnail fast path for preview requests (see [Factory.PLATFORM_PREVIEW_EXTRA]).
      * Returns null, so the regular decode runs, for anything it does not cover: non-MediaStore
-     * URIs, unbounded sizes, over-10-bit HEIF (the platform thumbnailer corrupts it) and platform
-     * failures.
+     * URIs, unbounded sizes, platform-undecodable HEIF/AVIF (the platform thumbnailer corrupts or
+     * fails on it) and platform failures.
      */
     private suspend fun decodePlatformPreview(): ImageData? {
         if (!allowPlatformPreview) return null

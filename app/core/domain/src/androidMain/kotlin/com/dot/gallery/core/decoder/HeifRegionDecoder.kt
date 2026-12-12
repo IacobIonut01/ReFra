@@ -19,6 +19,7 @@ import android.util.Size as AndroidSize
 import androidx.annotation.RequiresApi
 import androidx.exifinterface.media.ExifInterface
 import com.dot.gallery.core.decoder.format.HeifBitstreamProbe
+import com.dot.gallery.core.decoder.format.HeifCodec
 import com.dot.gallery.core.decoder.format.HeifDecodeEngine
 import com.github.panpf.zoomimage.subsampling.BitmapTileImage
 import com.github.panpf.zoomimage.subsampling.ImageInfo
@@ -45,15 +46,18 @@ import com.dot.gallery.core.util.ext.getAttributeInt
  * Three decode modes, chosen once per shared source in [SharedHeifRegion.ensureProbed]:
  *  1. **Native tiled** — libheif's per-tile decode ([NativeHeifTiler]) reads only the grid tiles
  *     overlapping the requested region, each at native resolution, and assembles them into a
- *     bounded output. This is the guaranteed path for very large (e.g. 100MP) and 10-bit HDR grid
- *     HEICs: memory stays small and detail is pixel-crisp. Preferred when the image is large
- *     (> [NATIVE_PIXEL_THRESHOLD]) or >8-bit; requires the prebuilt native library for the ABI.
+ *     bounded output. Decoded HEVC grid tiles are cached per shared source, so each tile is decoded
+ *     once while the viewer is open. Preferred when the image is large (> [NATIVE_PIXEL_THRESHOLD]),
+ *     >8-bit, or the platform cannot decode it; requires the prebuilt native library for the ABI and
+ *     is HEVC-only (the bundled libheif has no AV1 decoder).
  *  2. **Hardware tiled** — the platform [BitmapRegionDecoder] (API 28+, minSdk here is 29) routes
  *     to the device HEVC/AV1 codec and decodes only the requested rectangle. Preferred for small
- *     SDR images (faster than the software libde265 tiler) and used whenever native is unavailable.
+ *     SDR images (faster than the software libde265 tiler) and used whenever native is unavailable
+ *     and the platform can decode the file.
  *  3. **Software full-crop fallback** — last resort when neither above works: the image is decoded
  *     once via [HeifDecodeEngine], capped to [MAX_FALLBACK_DIM] on the long edge to bound RAM, and
  *     each tile is cropped from that shared bitmap (region coordinates scaled to the capped size).
+ *     Each tile is returned at exactly [regionTileSize], which zoomimage requires.
  *
  * [getImageInfo] always reports the true original pixel size so zoomimage's tile math is correct
  * in both modes. The shared native decoder / bitmap is reference-counted across pooled [copy]
@@ -183,6 +187,7 @@ class HeifRegionDecoder(
         fun release() = synchronized(lock) {
             refCount--
             if (refCount <= 0) {
+                nativeTileCache.removeAll { it.owner === this }
                 if (nativeHandle != 0L) {
                     NativeHeifTiler.close(nativeHandle)
                     nativeHandle = 0L
@@ -217,16 +222,13 @@ class HeifRegionDecoder(
                 origHeight = it.height
             }
 
-            // >10-bit (12-bit) sources: the platform region decoder silently corrupts them and the
-            // bundled libheif tiler has no AV1 decoder, so the only correct path is the capped
-            // software decode — select it directly instead of arriving via per-tile failures.
-            if (HeifBitstreamProbe.needsSoftwareDecode(bytes)) {
-                probed = true
-                HeifDebug.d("mode=SOFTWARE (>10-bit declared) ${origWidth}x${origHeight}")
-                return
-            }
+            val coding = HeifBitstreamProbe.coding(bytes)
+            val platformOk = HeifBitstreamProbe.platformDecodes(coding)
+            // The bundled libheif is built with libde265 only (scripts/native/build-heif.sh), so the
+            // native tiler cannot decode AV1: AV1 files never take that path.
+            val nativeUsable = NativeHeifTiler.isAvailable && coding.codec != HeifCodec.AV1
 
-            if (NativeHeifTiler.isAvailable) {
+            if (nativeUsable) {
                 val handle = NativeHeifTiler.open(bytes)
                 val info = if (handle != 0L) NativeHeifTiler.getInfo(handle) else null
                 if (handle != 0L && info != null && info.size >= 6 &&
@@ -240,13 +242,14 @@ class HeifRegionDecoder(
                     val megapixels = iw.toLong() * ih.toLong()
                     // The native libde265 tiler is slower per tile than the hardware
                     // BitmapRegionDecoder, so reserve it for the cases that actually need it:
-                    // very large images (memory-bounded tiling) and >8-bit / HDR images (correct
-                    // color). Small SDR images use the faster hardware path when it works.
-                    val preferNative = lumaBits > 8 || megapixels > NATIVE_PIXEL_THRESHOLD
+                    // very large images (memory-bounded tiling), >8-bit / HDR images (correct
+                    // color), and files the platform cannot decode. Small SDR images use the
+                    // faster hardware path when it works.
+                    val preferNative = lumaBits > 8 || megapixels > NATIVE_PIXEL_THRESHOLD || !platformOk
                     HeifDebug.d(
                         "ensureProbed native-open ok: ${iw}x${ih} tile=${info[2]}x${info[3]} " +
                             "grid=${info[4]}x${info[5]} luma=$lumaBits mp=$megapixels " +
-                            "threshold=$NATIVE_PIXEL_THRESHOLD preferNative=$preferNative"
+                            "threshold=$NATIVE_PIXEL_THRESHOLD platformOk=$platformOk preferNative=$preferNative"
                     )
                     if (!preferNative) {
                         val decoder = runCatching { newRegionDecoder(bytes) }.getOrNull()
@@ -322,23 +325,27 @@ class HeifRegionDecoder(
                 if (handle != 0L) NativeHeifTiler.close(handle)
             }
 
-            val decoder = runCatching { newRegionDecoder(bytes) }.getOrNull()
-            if (decoder != null) {
-                val dw = decoder.width
-                val dh = decoder.height
-                if (dw > 0 && dh > 0 && probe(decoder, dw, dh)) {
-                    regionDecoder = decoder
-                    origWidth = dw
-                    origHeight = dh
-                    probed = true
-                    return
+            if (platformOk) {
+                val decoder = runCatching { newRegionDecoder(bytes) }.getOrNull()
+                if (decoder != null) {
+                    val dw = decoder.width
+                    val dh = decoder.height
+                    if (dw > 0 && dh > 0 && probe(decoder, dw, dh)) {
+                        regionDecoder = decoder
+                        origWidth = dw
+                        origHeight = dh
+                        probed = true
+                        HeifDebug.d("mode=HARDWARE (native unavailable) ${origWidth}x${origHeight}")
+                        return
+                    }
+                    runCatching { decoder.recycle() }
                 }
-                runCatching { decoder.recycle() }
             }
             probed = true
             HeifDebug.d(
-                if (regionDecoder != null) "mode=HARDWARE (native unavailable) ${origWidth}x${origHeight}"
-                else "mode=SOFTWARE (capped) ${origWidth}x${origHeight}"
+                "mode=SOFTWARE platformOk=$platformOk codec=${coding.codec} depth=${coding.maxBitDepth} " +
+                    "unsupportedProfile=${coding.unsupportedProfile} " +
+                    "coded=${coding.maxCodedWidth}x${coding.maxCodedHeight} ${origWidth}x${origHeight}"
             )
         }
 
@@ -442,8 +449,9 @@ class HeifRegionDecoder(
          */
         private fun loadSourceGainmap(): Gainmap? {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return null
-            // >10-bit sources decode through the software base painter, which carries no gain map
-            // — and probing with the platform decoder would return corrupt pixels anyway.
+            // Platform-undecodable sources (see HeifBitstreamProbe.platformDecodes) decode through the
+            // software base painter, which carries no gain map; probing with the platform decoder
+            // would fail or return corrupt pixels.
             if (HeifBitstreamProbe.needsSoftwareDecode(bytes)) return null
             return runCatching {
                 val maxEdge = GAINMAP_DECODE_MAX_EDGE
@@ -509,10 +517,9 @@ class HeifRegionDecoder(
             val bottom = region.bottom.coerceIn(top, origHeight)
             if (right <= left || bottom <= top || tileWidth <= 0 || tileHeight <= 0) return null
 
-            val outW = ((right - left) / step).coerceAtLeast(1)
-            val outH = ((bottom - top) / step).coerceAtLeast(1)
+            val size = regionTileSize(region.left, region.top, region.right, region.bottom, step, origWidth, origHeight)
             val out = runCatching {
-                Bitmap.createBitmap(outW, outH, Bitmap.Config.ARGB_8888)
+                Bitmap.createBitmap(size.width, size.height, Bitmap.Config.ARGB_8888)
             }.getOrNull() ?: return null
             val canvas = Canvas(out)
             val paint = Paint(Paint.FILTER_BITMAP_FLAG)
@@ -525,14 +532,9 @@ class HeifRegionDecoder(
             var anyDrawn = false
             for (ty in row0..row1) {
                 for (tx in col0..col1) {
-                    val px = NativeHeifTiler.decodeTile(nativeHandle, tx, ty) ?: continue
-                    if (px.size < 2) continue
-                    val tw = px[0]
-                    val th = px[1]
-                    if (tw <= 0 || th <= 0 || px.size < tw * th + 2) continue
-                    val tileBmp = runCatching {
-                        Bitmap.createBitmap(px, 2, tw, tw, th, Bitmap.Config.ARGB_8888)
-                    }.getOrNull() ?: continue
+                    val tileBmp = nativeTile(tx, ty) ?: continue
+                    val tw = tileBmp.width
+                    val th = tileBmp.height
 
                     val tileLeft = tx * tileWidth
                     val tileTop = ty * tileHeight
@@ -551,7 +553,6 @@ class HeifRegionDecoder(
                         canvas.drawBitmap(tileBmp, src, dst, paint)
                         anyDrawn = true
                     }
-                    tileBmp.recycle()
                 }
             }
 
@@ -560,6 +561,22 @@ class HeifRegionDecoder(
                 return null
             }
             return out
+        }
+
+        /** Decoded native grid tile ([tx], [ty]), served from the shared cache when present. */
+        private fun nativeTile(tx: Int, ty: Int): Bitmap? {
+            val key = NativeTileKey(this, tx, ty)
+            nativeTileCache.get(key)?.let { return it }
+            val px = NativeHeifTiler.decodeTile(nativeHandle, tx, ty) ?: return null
+            if (px.size < 2) return null
+            val tw = px[0]
+            val th = px[1]
+            if (tw <= 0 || th <= 0 || px.size < tw * th + 2) return null
+            val bitmap = runCatching {
+                Bitmap.createBitmap(px, 2, tw, tw, th, Bitmap.Config.ARGB_8888)
+            }.getOrNull() ?: return null
+            nativeTileCache.put(key, bitmap)
+            return bitmap
         }
 
         /** Lazily runs the capped full-decode on first software tile request. */
@@ -616,14 +633,17 @@ class HeifRegionDecoder(
             val bottom = (region.bottom * sy).roundToInt().coerceIn(top, full.height)
             val width = (right - left).coerceAtLeast(1)
             val height = (bottom - top).coerceAtLeast(1)
+            val target = regionTileSize(
+                region.left, region.top, region.right, region.bottom, sampleSize, origWidth, origHeight,
+            )
 
             val regionBitmap = Bitmap.createBitmap(full, left, top, width, height)
-            if (sampleSize <= 1) return regionBitmap
-
-            val scaledWidth = (width / sampleSize).coerceAtLeast(1)
-            val scaledHeight = (height / sampleSize).coerceAtLeast(1)
-            val scaled = Bitmap.createScaledBitmap(regionBitmap, scaledWidth, scaledHeight, true)
-            if (scaled != regionBitmap) regionBitmap.recycle()
+            if (regionBitmap.width == target.width && regionBitmap.height == target.height) {
+                // createBitmap returns [full] itself for a whole-image crop; the tile must not alias it.
+                return if (regionBitmap === full) full.copy(Bitmap.Config.ARGB_8888, false) else regionBitmap
+            }
+            val scaled = Bitmap.createScaledBitmap(regionBitmap, target.width, target.height, true)
+            if (regionBitmap !== full && regionBitmap !== scaled) regionBitmap.recycle()
             return scaled
         }
 
@@ -687,6 +707,42 @@ class HeifRegionDecoder(
          * peak RAM bounded.
          */
         const val GAINMAP_DECODE_MAX_EDGE = 2048
+
+        private const val MIB = 1L shl 20
+
+        /** Byte budget of the process-wide native tile cache: a third of the heap, clamped. */
+        private val NATIVE_TILE_CACHE_BUDGET_BYTES =
+            (Runtime.getRuntime().maxMemory() / 3).coerceIn(48 * MIB, 192 * MIB)
+
+        private val nativeTileCache = ByteBudgetLruCache<NativeTileKey, Bitmap>(
+            budgetBytes = NATIVE_TILE_CACHE_BUDGET_BYTES,
+            sizeOf = { it.allocationByteCount.toLong() },
+        )
+
+        private data class NativeTileKey(val owner: SharedHeifRegion, val column: Int, val row: Int)
+
+        /**
+         * Size of the tile [HeifRegionDecoder] returns for [left]..[right] x [top]..[bottom] at
+         * [sampleSize]: the region clamped to the image, divided by the step, at least 1x1. zoomimage
+         * rejects a sampleSize-1 tile whose size differs from its source rect, so every mode must
+         * return exactly this size.
+         */
+        fun regionTileSize(
+            left: Int,
+            top: Int,
+            right: Int,
+            bottom: Int,
+            sampleSize: Int,
+            origWidth: Int,
+            origHeight: Int,
+        ): IntSizeCompat {
+            val step = sampleSize.coerceAtLeast(1)
+            val l = left.coerceIn(0, origWidth)
+            val t = top.coerceIn(0, origHeight)
+            val r = right.coerceIn(l, origWidth)
+            val b = bottom.coerceIn(t, origHeight)
+            return IntSizeCompat(((r - l) / step).coerceAtLeast(1), ((b - t) / step).coerceAtLeast(1))
+        }
 
         private val SUPPORTED_MIMETYPES = setOf(
             "image/heif",

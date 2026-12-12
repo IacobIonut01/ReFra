@@ -14,9 +14,10 @@ import com.dot.gallery.core.util.or
 
 
 /**
- * Shared ">10-bit HEIF/AVIF" decision for Glide fetchers that sit in front of platform decode
- * paths. The platform thumbnailer and ImageDecoder corrupt >10-bit streams instead of failing,
- * so a confident probe must reroute those URIs before a platform path can claim them.
+ * Shared "platform-undecodable HEIF/AVIF" decision for Glide fetchers that sit in front of platform
+ * decode paths (HEVC range extensions or non-4:2:0 chroma, AV1 non-Main, >10-bit, or a coded size
+ * beyond the platform decoders). The platform thumbnailer and ImageDecoder corrupt or fail on such
+ * streams, so a confident probe must reroute those URIs before a platform path can claim them.
  *
  * Provider-reported MIME is unreliable for AVIF (MediaStore may file it under `MEDIA_TYPE_NONE`
  * or serve a `file/` collection URI with a generic/null MIME), so the decision sniffs the
@@ -62,7 +63,7 @@ object HeifUriProbe {
                 lower.substringAfter('/') !in setOf("octet-stream", "binary", "x-binary", "unknown")
     }
 
-    /** Streams [uri]'s box headers up to `meta` and reports whether the declared depth is >10-bit. */
+    /** Streams [uri]'s box headers up to `meta` and reports whether the platform cannot decode it. */
     private fun probesAboveSafeDepth(resolver: ContentResolver, uri: Uri): Boolean =
         resolver.openInputStream(uri)?.use { stream -> metaDeclaresUnsafeDepth(stream) } ?: false
 

@@ -44,7 +44,7 @@ class SmartThumbnailLoader @Inject constructor(
                 DecodeResult(
                     withContext(Dispatchers.IO) {
                         val cloud = media.isCloud
-                        // The platform thumbnailer corrupts >10-bit HEIF/AVIF instead of failing, so those
+                        // The platform thumbnailer corrupts or fails on platform-undecodable HEIF/AVIF, so those
                         // files go through the Sketch decode path (HeifDecodeEngine → software) instead.
                         val viaPlatformThumbnailer = !cloud && !runCatching {
                             HeifUriProbe.needsSoftwareDecode(context.contentResolver, media.uri)

@@ -75,7 +75,7 @@ object HeavyThumbnailClassifier {
     private fun classifyUncached(resolver: ContentResolver, uri: Uri): HeavyThumbFormat? {
         val mime = resolver.getType(uri)
         classifyMime(mime)?.let { return it }
-        // HEIF-family MIME: only >10-bit streams are heavy — the platform corrupts them.
+        // HEIF-family MIME: only platform-undecodable streams are heavy (see HeifBitstreamProbe).
         if (mime?.lowercase()?.substringBefore(';')?.trim() in HEIF_MIMES) {
             return if (HeifUriProbe.needsSoftwareDecode(resolver, uri, mime)) {
                 HeavyThumbFormat.HEIF_SW
@@ -127,7 +127,7 @@ object HeavyThumbnailClassifier {
     /**
      * Magic bytes → format, for unusable/missing MIMEs. [HeavyThumbFormat.HEIF_SW] is a
      * *candidate* marker here: an ftyp brand proves HEIF-family but not bit depth, so the caller
-     * must still run the >10-bit probe before treating it as heavy.
+     * must still run the platform-decodability probe before treating it as heavy.
      */
     fun sniffKind(head: ByteArray, length: Int): HeavyThumbFormat? = when {
         length < 4 -> null

@@ -17,15 +17,16 @@ import java.io.IOException
 import java.io.InputStream
 
 /**
- * supplies the raw file stream for MediaStore image URIs that declare >10-bit depth.
+ * supplies the raw file stream for MediaStore image URIs the platform cannot decode (see
+ * [HeifBitstreamProbe.platformDecodes]).
  *
  * Glide resolves `Uri -> InputStream` through its built-in loaders first: at grid sizes
  * `MediaStoreThumbFetcher` re-encodes the platform thumbnail (which MediaProvider generates by
  * platform-decoding the file), and at larger sizes `UriLoader` streams the raw bytes into
- * `StreamBitmapDecoder` (platform decode). Both corrupt >10-bit HEIF/AVIF rather than failing.
+ * `StreamBitmapDecoder` (platform decode). Both corrupt or fail on such HEIF/AVIF.
  *
- * This loader is prepended ahead of those built-ins: when [HeifUriProbe] reports a depth the
- * platform can't decode safely, it returns the untouched stream so the depth-gated
+ * This loader is prepended ahead of those built-ins: when [HeifUriProbe] reports the file is one
+ * the platform can't decode, it returns the untouched stream so the depth-gated
  * [HeifBitmapDecoder] claims it for a software decode. Every other URI fails fast and falls
  * through to the built-in loaders unchanged.
  */
@@ -72,7 +73,7 @@ class HeifInputStreamModelLoader(
 
         override fun loadData(priority: Priority, callback: DataFetcher.DataCallback<in InputStream>) {
             if (!needsSoftwareDecode(uri)) {
-                callback.onLoadFailed(IOException("Not a >10-bit HEIF/AVIF: $uri"))
+                callback.onLoadFailed(IOException("Platform decodes this HEIF/AVIF: $uri"))
                 return
             }
             val s = contentResolver.openInputStream(uri)

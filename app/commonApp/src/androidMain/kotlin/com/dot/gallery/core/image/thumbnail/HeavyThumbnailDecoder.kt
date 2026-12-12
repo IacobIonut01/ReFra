@@ -23,7 +23,7 @@ import com.dot.gallery.core.logging.printWarn
 /**
  * canonical-size decode dispatch for [HeavyThumbFormat]s, feeding [LocalThumbnailStore].
  * Runs on Glide's source executor (a background thread). All decoders are synchronous; JXL and
- * >10-bit HEIF bridge to the isolated decoder service via runBlocking when the user's sandboxed
+ * platform-undecodable HEIF/AVIF bridge to the isolated decoder service via runBlocking when the user's sandboxed
  * decode preference is enabled — the same pattern as `SandboxedSketchJxlDecoder`.
  *
  * Every failure path returns null so the Glide fetcher can fail the request and let the normal
@@ -84,7 +84,7 @@ internal object HeavyThumbnailDecoder {
     }
 
     /**
-     * Only >10-bit HEIF/AVIF lands here. Sandboxed decode when enabled; otherwise
+     * Only platform-undecodable HEIF/AVIF lands here. Sandboxed decode when enabled; otherwise
      * [HeifDecodeEngine.decodeCapped] — the pure software path, since the hardware
      * `ImageDecoder` corrupts these streams.
      */

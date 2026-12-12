@@ -91,7 +91,7 @@ class MediaStoreThumbnailModelLoader(
             val mime = contentResolver.getType(uri)
             when {
                 // the platform thumbnailer has no decoder for software-only formats
-                // (JXL/PSD/JP2/TIFF/RAW, >10-bit HEIF) — attempting it is a guaranteed
+                // (JXL/PSD/JP2/TIFF/RAW, platform-undecodable HEIF/AVIF) — attempting it is a guaranteed
                 // IOException plus a per-cell error log, once per miss forever. classify() is
                 // memoized per Uri, so URIs already claimed by the persistent thumbnail loader
                 // cost a map hit; unusable-MIME formats get sniffed once per process.
@@ -105,7 +105,7 @@ class MediaStoreThumbnailModelLoader(
                         )
                     } ?: false
                 }
-                // >10-bit HEIF/AVIF (which the platform thumbnailer corrupts) is already
+                // Platform-undecodable HEIF/AVIF (which the platform thumbnailer corrupts or fails on) is already
                 // classified HEIF_SW above — re-probing here doubled the header read per file.
                 else -> false
             }

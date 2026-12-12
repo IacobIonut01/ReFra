@@ -1069,7 +1069,7 @@ open class NetworkFileSystemProvider(
     // === Helpers ===
 
     private val mediaExtensions = setOf(
-        "jpg", "jpeg", "png", "gif", "webp", "bmp", "heif", "heic", "avif",
+        "jpg", "jpeg", "png", "gif", "webp", "bmp", "heif", "heic", "hif", "avif",
         "mp4", "mkv", "mov", "avi", "webm", "3gp"
     )
 
@@ -1164,7 +1164,7 @@ open class NetworkFileSystemProvider(
         "gif" -> "image/gif"
         "webp" -> "image/webp"
         "bmp" -> "image/bmp"
-        "heif", "heic" -> "image/heif"
+        "heif", "heic", "hif" -> "image/heif"
         "avif" -> "image/avif"
         "mp4" -> "video/mp4"
         "mkv" -> "video/x-matroska"
