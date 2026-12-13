@@ -1044,6 +1044,7 @@ fun NavigationComp(
             ) {
                 val categoriesViewModel = injectViewModel<CategoriesViewModel> {categoriesViewModel}
                 val categoriesWithCount by categoriesViewModel.categoriesWithCount.collectAsStateWithLifecycle()
+                val categoriesLoaded by categoriesViewModel.categoriesLoaded.collectAsStateWithLifecycle()
                 val distinctMediaCount by categoriesViewModel.distinctClassifiedMediaCount.collectAsStateWithLifecycle()
                 val distributor = LocalMediaDistributor.current
                 val categoryMediaState by distributor.timelineMediaFlow.collectAsStateWithLifecycle(
@@ -1053,6 +1054,7 @@ fun NavigationComp(
                 CategoriesScreen(
                     viewModel = categoriesViewModel,
                     categoriesWithCount = categoriesWithCount,
+                    categoriesLoaded = categoriesLoaded,
                     distinctMediaCount = distinctMediaCount,
                     mediaState = categoryMediaState,
                     sharedTransitionScope = sharedTransitionScope,

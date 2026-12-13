@@ -37,6 +37,7 @@ import com.dot.gallery.feature.classifier.ui.CategoriesState
 fun CategoriesScreen(
     viewModel: CategoriesViewModel,
     categoriesWithCount: List<CategoryWithMediaCount>,
+    categoriesLoaded: Boolean,
     distinctMediaCount: Int,
     mediaState: MediaState<UriMedia>,
     sharedTransitionScope: SharedTransitionScope,
@@ -65,6 +66,7 @@ fun CategoriesScreen(
             scanTotal = run?.totalMedia ?: 0,
             searchModelStatus = searchModelStatus,
             coverCandidates = coverCandidates,
+            isLoading = !categoriesLoaded || (mediaState.isLoading && categoriesWithCount.isEmpty()),
         ),
         actions = CategoriesActions(
             onOpenCategory = { categoryId ->

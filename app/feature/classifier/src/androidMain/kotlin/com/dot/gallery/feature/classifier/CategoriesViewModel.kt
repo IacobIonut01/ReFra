@@ -88,11 +88,20 @@ class CategoriesViewModel @Inject constructor(
 
     // ============ New Category System ============
     
+    /** Null until the first emission, so the page can tell "still loading" from "no categories". */
+    private val categoriesOrNull: StateFlow<List<CategoryWithMediaCount>?> = repository.getCategoriesWithMediaCount()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
     /**
      * Flow of all categories with their media counts
      */
-    val categoriesWithCount: StateFlow<List<CategoryWithMediaCount>> = repository.getCategoriesWithMediaCount()
+    val categoriesWithCount: StateFlow<List<CategoryWithMediaCount>> = categoriesOrNull
+        .map { it.orEmpty() }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val categoriesLoaded: StateFlow<Boolean> = categoriesOrNull
+        .map { it != null }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
 
     val imageEmbeddingCount: StateFlow<Int> = repository.getImageEmbeddingCount()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
