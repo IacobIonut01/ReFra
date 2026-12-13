@@ -517,11 +517,21 @@ fun AlbumsContent(
                                         bleed = PageSidePadding,
                                         albumList = visiblePinned,
                                         onAlbumClick = onAlbumClick,
-                                        onAlbumLongClick = onAlbumLongClick,
+                                        onMoveAlbumToTrash = onMoveAlbumToTrash,
+                                        onTogglePinClick = onAlbumLongClick,
+                                        onToggleIgnoreClick = onIgnoreAlbum,
+                                        onToggleLockClick = onLockAlbum,
+                                        onAddToGroup = onAddToGroup,
+                                        onAddToCollection = onAddToCollection,
+                                        onMoveToSection = onMoveToSection,
+                                        onToggleMergeSubfolders = onToggleMergeSubfolders,
+                                        onMergeParentSubfolders = onMergeParentSubfolders,
+                                        onToggleMergedSubfolderDisplayMode = onToggleMergedSubfolderDisplayMode,
+                                        onRearrange = onRearrange,
                                         mergedSubfolderIds = mergedSubfolderIds,
                                         subGalleryIds = subGalleryIds,
-                                        onToggleMergeSubfolders = onToggleMergeSubfolders,
-                                        onToggleMergedSubfolderDisplayMode = onToggleMergedSubfolderDisplayMode
+                                        supportsTrash = supportsTrash,
+                                        thumbnailActions = thumbnailActions,
                                     )
                                 }
                             }
@@ -875,11 +885,21 @@ fun AlbumsContent(
                                     bleed = PageSidePadding,
                                     albumList = visiblePinned,
                                     onAlbumClick = onAlbumClick,
-                                    onAlbumLongClick = onAlbumLongClick,
+                                    onMoveAlbumToTrash = onMoveAlbumToTrash,
+                                    onTogglePinClick = onAlbumLongClick,
+                                    onToggleIgnoreClick = onIgnoreAlbum,
+                                    onToggleLockClick = onLockAlbum,
+                                    onAddToGroup = onAddToGroup,
+                                    onAddToCollection = onAddToCollection,
+                                    onMoveToSection = onMoveToSection,
+                                    onToggleMergeSubfolders = onToggleMergeSubfolders,
+                                    onMergeParentSubfolders = onMergeParentSubfolders,
+                                    onToggleMergedSubfolderDisplayMode = onToggleMergedSubfolderDisplayMode,
+                                    onRearrange = onRearrange,
                                     mergedSubfolderIds = mergedSubfolderIds,
                                     subGalleryIds = subGalleryIds,
-                                    onToggleMergeSubfolders = onToggleMergeSubfolders,
-                                    onToggleMergedSubfolderDisplayMode = onToggleMergedSubfolderDisplayMode
+                                    supportsTrash = supportsTrash,
+                                    thumbnailActions = thumbnailActions,
                                 )
                             }
                         }
