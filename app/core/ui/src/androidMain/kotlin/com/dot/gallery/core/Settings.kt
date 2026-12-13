@@ -65,9 +65,12 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.parcelize.Parcelize
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.MapSerializer
+import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 import com.dot.gallery.core.ui.components.settings
 import com.dot.gallery.domain.model.Album
+import com.dot.gallery.domain.model.AlbumViewPrefs
 import com.dot.gallery.domain.model.Vault
 import com.dot.gallery.ui.theme.seed
 import com.dot.gallery.core.presentation.components.util.permissionGranted
@@ -108,6 +111,17 @@ object Settings {
                 } ?: LastSort(OrderType.Descending, FilterKind.DATE)
             }
 
+        private val ALBUM_VIEW_OVERRIDES = stringPreferencesKey("album_view_overrides")
+
+        fun getAlbumViewOverridesFlow(context: Context): Flow<Map<Long, AlbumViewPrefs>> =
+            context.activeDataStore.data.map { prefs ->
+                prefs[ALBUM_VIEW_OVERRIDES]?.let {
+                    runCatching {
+                        Json.decodeFromString(MapSerializer(Long.serializer(), AlbumViewPrefs.serializer()), it)
+                    }.getOrNull()
+                } ?: emptyMap()
+            }
+
         @Composable
         fun rememberLastSort() =
             rememberPreference(SettingsKeys.albumLastSort)
@@ -115,6 +129,10 @@ object Settings {
         @Composable
         fun rememberAlbumMediaSort() =
             rememberPreference(SettingsKeys.albumMediaSort)
+
+        @Composable
+        fun rememberAlbumViewOverrides() =
+            rememberPreference(SettingsKeys.albumViewOverrides)
 
         @Composable
         fun rememberLastViewType() =
