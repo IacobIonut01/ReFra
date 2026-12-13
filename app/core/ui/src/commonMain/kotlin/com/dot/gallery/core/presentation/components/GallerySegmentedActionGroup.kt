@@ -210,12 +210,13 @@ fun GallerySegmentedActionGroup(
         val segmentPx = segmentSize.roundToPx()
         val gap = GalleryChrome.ActionSegmentGap.roundToPx()
         val innerPx = GalleryChrome.ActionSegmentInnerRadius.toPx()
+        val lookingAhead = isLookingAhead
         val placeables = measurables.map {
             it.measure(Constraints(maxWidth = constraints.maxWidth, maxHeight = constraints.maxHeight))
         }
         // Segments follow the measured width, so a child that is animating in or out (an
         // AnimatedVisibility expanding from zero) grows or shrinks its own segment.
-        val visible = placeables.indices.filter { placeables[it].width > 0 }
+        val (visible, hidden) = placeables.indices.partition { placeables[it].width > 0 }
         val widths = visible.map { placeables[it].width.toFloat() }
         val height = maxOf(segmentPx, placeables.maxOfOrNull { it.height } ?: 0)
         val width = widths.sum().toInt() + gap * (visible.size - 1).coerceAtLeast(0)
@@ -240,10 +241,8 @@ fun GallerySegmentedActionGroup(
                     (height - placeable.height) / 2,
                 )
             }
-            placeables.indices.filter { placeables[it].width == 0 }.forEach {
-                placeables[it].placeRelative(0, 0)
-            }
-            if (shapes != segments) segments = shapes
+            hidden.forEach { placeables[it].placeRelative(0, 0) }
+            if (!lookingAhead && shapes != segments) segments = shapes
         }
     }
 }
