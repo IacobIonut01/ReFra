@@ -61,11 +61,11 @@ import com.dot.gallery.core.smart.SmartScanPlan
 import com.dot.gallery.core.ui.components.BaseSettingsScreen
 import com.dot.gallery.core.ui.components.Footnote
 import com.dot.gallery.core.ui.components.PreviewHost
+import com.dot.gallery.core.ui.components.SettingsHeaderDescription
 import com.dot.gallery.core.ui.components.SettingsItem
 import com.dot.gallery.core.ui.components.StatTile
 import com.dot.gallery.core.ui.components.SummaryCard
 import com.dot.gallery.core.ui.components.SummaryCardButton
-import com.dot.gallery.core.ui.components.settingsContentWidth
 import com.dot.gallery.core.ui.util.rememberAppBottomSheetState
 import com.dot.gallery.data.entity.SmartScanFeature
 import com.dot.gallery.data.entity.SmartScanPhase
@@ -176,14 +176,7 @@ fun SmartScanDetailContent(
             when {
                 item.isHeader && item.title == refreshHeader -> Column(modifier) {
                     SettingsItem(item = item)
-                    Text(
-                        text = refreshDescription,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier
-                            .settingsContentWidth()
-                            .padding(start = 8.dp, end = 8.dp, bottom = 12.dp),
-                    )
+                    SettingsHeaderDescription(text = refreshDescription)
                 }
                 item.tag == RefreshRowTag -> SettingsItem(
                     item = item,

@@ -49,6 +49,7 @@ import com.dot.gallery.core.Position
 import com.dot.gallery.core.SettingsEntity
 import com.dot.gallery.core.ml.ModelStatus
 import com.dot.gallery.core.presentation.components.GalleryPageTopBar
+import com.dot.gallery.core.ui.components.SettingsHeaderDescription
 import com.dot.gallery.core.ui.components.SettingsItem
 import com.dot.gallery.feature.settings.generated.resources.Res
 import com.dot.gallery.feature.settings.generated.resources.ai_models_manager
@@ -257,16 +258,7 @@ internal fun HubSectionLabel(title: String, modifier: Modifier = Modifier, descr
     Column(modifier = modifier.fillMaxWidth()) {
         SettingsItem(item = SettingsEntity.Header(title = title))
         if (description != null) {
-            Text(
-                text = description,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                // The header text sits 16 dp row padding + 16 dp inset in from the content edge.
-                modifier = Modifier
-                    .hubContentWidth()
-                    .padding(horizontal = 16.dp)
-                    .padding(bottom = 12.dp)
-            )
+            SettingsHeaderDescription(text = description)
         }
     }
 }

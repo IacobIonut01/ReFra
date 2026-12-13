@@ -19,7 +19,6 @@ import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -36,9 +35,9 @@ import com.dot.gallery.core.presentation.components.GalleryPageTopBar
 import com.dot.gallery.core.presentation.components.rememberScrolledUnderTopBar
 import com.dot.gallery.core.presentation.util.LocalHazeState
 import com.dot.gallery.core.ui.components.PreviewIconBadge
+import com.dot.gallery.core.ui.components.SettingsHeaderDescription
 import com.dot.gallery.core.ui.components.SettingsItem
 import com.dot.gallery.core.ui.components.rememberSwitchPreference
-import com.dot.gallery.core.ui.components.settingsContentWidth
 import com.dot.gallery.core.ui.components.settingsFocusGroup
 import com.dot.gallery.core.ui.settings.rememberPreference
 import com.dot.gallery.domain.settings.EDITOR_BUILTIN
@@ -209,14 +208,7 @@ fun SettingsEditorsContent(
                 )
             }
             item(key = "image_editor_description") {
-                Text(
-                    text = stringResource(Res.string.default_editor_description),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier
-                        .settingsContentWidth()
-                        .padding(start = 8.dp, end = 8.dp, bottom = 8.dp),
-                )
+                SettingsHeaderDescription(text = stringResource(Res.string.default_editor_description))
             }
             item(key = "image_editor_tiles") {
                 EditorChooser(
@@ -238,14 +230,7 @@ fun SettingsEditorsContent(
                 )
             }
             item(key = "video_editor_description") {
-                Text(
-                    text = stringResource(Res.string.default_video_editor_description),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier
-                        .settingsContentWidth()
-                        .padding(start = 8.dp, end = 8.dp, bottom = 8.dp),
-                )
+                SettingsHeaderDescription(text = stringResource(Res.string.default_video_editor_description))
             }
             item(key = "video_editor_tiles") {
                 EditorChooser(

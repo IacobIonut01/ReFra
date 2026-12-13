@@ -47,6 +47,20 @@ fun Modifier.settingsContentWidth(): Modifier = this
     .fillMaxWidth()
     .padding(horizontal = 16.dp)
 
+/** Explanation under a [SettingsItem] header, starting exactly under the header title. */
+@Composable
+fun SettingsHeaderDescription(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = modifier
+            .settingsContentWidth()
+            .padding(horizontal = 16.dp)
+            .padding(bottom = 12.dp),
+    )
+}
+
 /**
  * The kit's "Summary card": the one coloured card at the top of a hub, on `primaryContainer`. A
  * 48 dp `primary` badge ([icon], or a custom [badge]), a title and body, then [content] (a row of

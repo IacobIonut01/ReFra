@@ -23,7 +23,6 @@ import androidx.compose.material.icons.outlined.Upload
 import androidx.compose.material.icons.outlined.Warning
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
@@ -33,19 +32,19 @@ import com.dot.gallery.core.Position
 import com.dot.gallery.core.SettingsEntity
 import com.dot.gallery.core.ui.components.BaseSettingsScreen
 import com.dot.gallery.core.ui.components.Footnote
+import com.dot.gallery.core.ui.components.SettingsHeaderDescription
 import com.dot.gallery.core.ui.components.SettingsItem
 import com.dot.gallery.core.ui.components.StatTile
 import com.dot.gallery.core.ui.components.SummaryCard
 import com.dot.gallery.core.ui.components.SummaryCardButton
-import com.dot.gallery.core.ui.components.settingsContentWidth
 import com.dot.gallery.feature.settings.generated.resources.Res
 import com.dot.gallery.feature.settings.generated.resources.backup_hub_auto_clean
 import com.dot.gallery.feature.settings.generated.resources.backup_hub_auto_clean_summary
 import com.dot.gallery.feature.settings.generated.resources.backup_hub_backup_size
 import com.dot.gallery.feature.settings.generated.resources.backup_hub_clean_now
+import com.dot.gallery.feature.settings.generated.resources.backup_hub_backup_short
 import com.dot.gallery.feature.settings.generated.resources.backup_hub_clean_now_summary
 import com.dot.gallery.feature.settings.generated.resources.backup_hub_cleaning
-import com.dot.gallery.feature.settings.generated.resources.backup_hub_create
 import com.dot.gallery.feature.settings.generated.resources.backup_hub_health_checked
 import com.dot.gallery.feature.settings.generated.resources.backup_hub_health_description
 import com.dot.gallery.feature.settings.generated.resources.backup_hub_health_issues
@@ -80,7 +79,7 @@ data class BackupHubState(
 private const val CleanNowTag = "backup-clean-now"
 
 /**
- * Backup & restore hub: a summary card for the last backup with Create backup / Restore, the
+ * Backup & restore hub: a summary card for the last backup with Backup / Restore, the
  * Data health group (status, automatic and one-off cleanup) and the vault-media footnote.
  */
 @Composable
@@ -141,14 +140,7 @@ fun SettingsBackupScreen(
             when {
                 item.isHeader && item.title == healthHeader -> Column(modifier) {
                     SettingsItem(item = item)
-                    Text(
-                        text = healthDescription,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier
-                            .settingsContentWidth()
-                            .padding(start = 8.dp, end = 8.dp, bottom = 12.dp),
-                    )
+                    SettingsHeaderDescription(text = healthDescription)
                 }
                 item.tag == CleanNowTag -> SettingsItem(
                     item = item,
@@ -208,7 +200,7 @@ private fun BackupHubCard(state: BackupHubState, actions: BackupHubActions) {
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             SummaryCardButton(
-                label = stringResource(Res.string.backup_hub_create),
+                label = stringResource(Res.string.backup_hub_backup_short),
                 icon = Icons.Outlined.Upload,
                 filled = true,
                 onClick = actions.onExport,

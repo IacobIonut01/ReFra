@@ -818,6 +818,7 @@
     </plurals>
     <string name="backup_hub_last_backup_on">Last backup %1$s</string>
     <string name="backup_hub_restore_short">Restore</string>
+    <string name="backup_hub_backup_short">Backup</string>
     <string name="backup_hub_sections_saved">sections saved</string>
     <string name="backup_hub_backup_size">backup size</string>
     <string name="backup_hub_health_description">Keeps the library database tidy when photos are deleted outside ReFra.</string>
