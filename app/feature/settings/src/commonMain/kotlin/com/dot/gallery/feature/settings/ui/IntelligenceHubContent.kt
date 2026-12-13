@@ -30,7 +30,6 @@ import androidx.compose.material.icons.outlined.ContentCut
 import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.ImageSearch
 import androidx.compose.material.icons.outlined.TextFields
-import androidx.compose.material.icons.outlined.VerifiedUser
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -69,7 +68,6 @@ import com.dot.gallery.feature.settings.generated.resources.feature_status_unava
 import com.dot.gallery.feature.settings.generated.resources.hub_features
 import com.dot.gallery.feature.settings.generated.resources.hub_models_ready
 import com.dot.gallery.feature.settings.generated.resources.hub_models_ready_label
-import com.dot.gallery.feature.settings.generated.resources.hub_privacy
 import com.dot.gallery.feature.settings.generated.resources.hub_storage_label
 import com.dot.gallery.feature.settings.generated.resources.hub_summary_body
 import com.dot.gallery.feature.settings.generated.resources.hub_summary_title
@@ -122,7 +120,7 @@ fun AiModelsManagerContent(
 
 /**
  * The Intelligence Hub body as lazy-list items — the model summary card, one row per
- * feature, the text recognition row and the privacy note. Shared by [AiModelsManagerContent]
+ * feature and the text recognition row. Shared by [AiModelsManagerContent]
  * and the top of [SmartFeaturesScreenContent], which passes its own hub state.
  */
 fun LazyListScope.intelligenceHubItems(
@@ -163,7 +161,6 @@ fun LazyListScope.intelligenceHubItems(
             )
         }
     }
-    item(key = "hub_privacy") { HubPrivacyNote() }
 }
 
 /**
@@ -260,27 +257,6 @@ internal fun HubSectionLabel(title: String, modifier: Modifier = Modifier, descr
         if (description != null) {
             SettingsHeaderDescription(text = description)
         }
-    }
-}
-
-@Composable
-internal fun HubPrivacyNote(modifier: Modifier = Modifier) {
-    Row(
-        modifier = modifier
-            .hubContentWidth()
-            .padding(start = 8.dp, end = 8.dp, top = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Icon(
-            imageVector = Icons.Outlined.VerifiedUser,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Text(
-            text = stringResource(Res.string.hub_privacy),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
     }
 }
 

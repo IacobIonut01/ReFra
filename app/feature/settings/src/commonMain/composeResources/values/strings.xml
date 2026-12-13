@@ -337,7 +337,6 @@
     <string name="hub_models_ready_label">models ready</string>
     <string name="hub_storage_label">on this device</string>
     <string name="hub_features">Features</string>
-    <string name="hub_privacy">Models run only on this device. Your photos, faces and searches never leave it.</string>
     <string name="feature_faces_title">Face grouping</string>
     <string name="feature_faces_summary">Find and name the people in your photos</string>
     <string name="feature_search_title">Smart search</string>
