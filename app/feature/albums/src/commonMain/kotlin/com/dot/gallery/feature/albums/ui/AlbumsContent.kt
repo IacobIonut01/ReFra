@@ -1192,24 +1192,26 @@ private fun AlbumsTopChrome(
 ) {
     val hideSearchBarSetting by rememberPreference(SettingsKeys.autoHideSearchBar)
     val barVisible = !isScrolling.value || !hideSearchBarSetting
-    if (filterChips != null) {
-        val barPinned by remember(isGrid, gridState, listState) {
-            derivedStateOf {
-                if (isGrid) {
-                    val items = gridState.layoutInfo.visibleItemsInfo
-                    albumsFilterBarPinned(
-                        barOffset = items.firstOrNull { it.key == KEY_FILTER_BAR }?.offset?.y,
-                        firstVisibleKey = items.firstOrNull()?.key,
-                    )
-                } else {
-                    val items = listState.layoutInfo.visibleItemsInfo
-                    albumsFilterBarPinned(
-                        barOffset = items.firstOrNull { it.key == KEY_FILTER_BAR }?.offset,
-                        firstVisibleKey = items.firstOrNull()?.key,
-                    )
-                }
+    val barPinned by remember(isGrid, gridState, listState, filterChips != null) {
+        derivedStateOf {
+            if (filterChips == null) {
+                false
+            } else if (isGrid) {
+                val items = gridState.layoutInfo.visibleItemsInfo
+                albumsFilterBarPinned(
+                    barOffset = items.firstOrNull { it.key == KEY_FILTER_BAR }?.offset?.y,
+                    firstVisibleKey = items.firstOrNull()?.key,
+                )
+            } else {
+                val items = listState.layoutInfo.visibleItemsInfo
+                albumsFilterBarPinned(
+                    barOffset = items.firstOrNull { it.key == KEY_FILTER_BAR }?.offset,
+                    firstVisibleKey = items.firstOrNull()?.key,
+                )
             }
         }
+    }
+    if (filterChips != null) {
         // Swaps in exactly where the in-list bar leaves, so it must not fade.
         if (barPinned) {
             val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
@@ -1236,11 +1238,15 @@ private fun AlbumsTopChrome(
     FloatingTopBarScrim(
         barZoneHeight = topBarScrimZone,
         visibility = {
-            topScrimVisibility(
-                if (isGrid) gridState.firstVisibleItemIndex else listState.firstVisibleItemIndex,
-                if (isGrid) gridState.firstVisibleItemScrollOffset else listState.firstVisibleItemScrollOffset,
-                TopBarScrimScrollFade.toPx(),
-            )
+            if (barPinned) {
+                0f
+            } else {
+                topScrimVisibility(
+                    if (isGrid) gridState.firstVisibleItemIndex else listState.firstVisibleItemIndex,
+                    if (isGrid) gridState.firstVisibleItemScrollOffset else listState.firstVisibleItemScrollOffset,
+                    TopBarScrimScrollFade.toPx(),
+                )
+            }
         },
     )
 }
