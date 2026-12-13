@@ -13,6 +13,16 @@ import com.dot.gallery.ui.theme.GalleryChrome
 fun galleryDetailPaneFits(width: Dp, height: Dp): Boolean =
     width >= GalleryChrome.DetailMinWindowWidth && height >= GalleryChrome.DetailMinWindowHeight
 
+/** Narrowest content area (window minus the rail) that holds the settings hub beside a page. */
+val SettingsSplitMinContentWidth = 720.dp
+
+/**
+ * Settings pages sit beside the hub only when the content area is wide enough and the window is
+ * not short: a phone in landscape keeps one page at a time, like the gallery detail pane does.
+ */
+fun settingsSplitFits(contentWidth: Dp, windowHeight: Dp): Boolean =
+    contentWidth >= SettingsSplitMinContentWidth && windowHeight >= GalleryChrome.DetailMinWindowHeight
+
 /** Default gallery width: 45% of the window, kept between 360 and 480 dp. */
 fun galleryMasterPaneWidth(width: Dp): Dp = (width * 0.45f).coerceIn(360.dp, 480.dp)
 

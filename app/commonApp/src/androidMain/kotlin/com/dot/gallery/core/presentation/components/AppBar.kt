@@ -124,7 +124,6 @@ internal fun navigationRailSlideOffset(
 
 private val SettingsHubMinWidth = 280.dp
 private val SettingsPageMinWidth = 360.dp
-private val SettingsSplitMinContentWidth = 720.dp
 
 /** Immersive routes take the whole window: no rail, and no gallery pane beside them. */
 internal fun isImmersiveRoute(route: String): Boolean {
@@ -296,7 +295,7 @@ fun AppBarContainer(
     val backStack by navController.currentBackStack.collectAsState()
     val inSettings = backStack.any { it.destination.route == Screen.SettingsScreen() }
     val settingsSplit = floatingRail && inSettings &&
-        windowWidth - GalleryChrome.RailWidth >= SettingsSplitMinContentWidth
+        settingsSplitFits(windowWidth - GalleryChrome.RailWidth, with(density) { window.height.toDp() })
     // The list can be resized like the gallery pane; the page always keeps a usable width.
     var savedHubWidth by rememberPreference(SettingsKeys.settingsPaneWidth)
     var draggedHubWidth by remember { mutableStateOf<Dp?>(null) }
