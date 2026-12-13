@@ -32,6 +32,20 @@ class FeedbackManager(
             hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
         }
     }
+
+    /** A quick, light tick, so fast scrubbing across months stays crisp. */
+    fun tick() {
+        if (allowVibrations) {
+            hapticFeedback.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
+        }
+    }
+
+    /** The slightly stronger tick for a year boundary. */
+    fun tickStrong() {
+        if (allowVibrations) {
+            hapticFeedback.performHapticFeedback(HapticFeedbackType.SegmentTick)
+        }
+    }
 }
 
 @Composable

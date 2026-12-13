@@ -66,7 +66,7 @@ fun InternalLazyVerticalGridScrollbar(
     settings: ScrollbarSettings = ScrollbarSettings.Default,
     snapIndices: IntArray = IntArray(0),
     snapScrollOffset: Int = 0,
-    onSnap: () -> Unit = {},
+    onSnap: (Int) -> Unit = {},
     onDraggingChanged: (Boolean) -> Unit = {},
     indicatorContent: (@Composable (index: Int, isThumbSelected: Boolean) -> Unit)? = null,
 ) {

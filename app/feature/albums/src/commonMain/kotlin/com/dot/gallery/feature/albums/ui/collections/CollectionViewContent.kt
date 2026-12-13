@@ -61,8 +61,11 @@ import com.dot.gallery.core.presentation.components.GridPinchZoomLayout
 import com.dot.gallery.core.presentation.components.MediaGridView
 import com.dot.gallery.core.presentation.components.MosaicMediaGrid
 import com.dot.gallery.core.presentation.components.MosaicPinchZoomLayout
+import com.dot.gallery.core.presentation.components.MosaicFloatingDate
 import com.dot.gallery.core.presentation.components.TimelineScroller
+import com.dot.gallery.core.presentation.components.rememberTimelineScrubState
 import com.dot.gallery.core.presentation.components.rememberGridPinchZoomState
+import com.dot.gallery.core.presentation.components.rememberMosaicDisplayItems
 import com.dot.gallery.core.presentation.components.rememberMosaicMonthSegments
 import com.dot.gallery.core.presentation.components.rememberMosaicPinchZoomState
 import com.dot.gallery.core.presentation.util.LocalHazeState
@@ -242,6 +245,7 @@ fun CollectionViewContent(
                     mediaState.value.headers.toMutableStateList()
                 }
             }
+            val scrub = rememberTimelineScrubState()
             MosaicPinchZoomLayout(
                 state = mosaicPinchState,
                 indicatorTopPadding = topBarHeight + 16.dp,
@@ -259,6 +263,7 @@ fun CollectionViewContent(
                     ),
                     headers = headers,
                     state = mosaicGridState,
+                    scrubState = scrub,
                 ) {
                     MosaicMediaGrid(
                         modifier = Modifier.hazeSource(hazeState),
@@ -279,6 +284,18 @@ fun CollectionViewContent(
                         onMediaClick = onMediaClick,
                     )
                 }
+                if (!hideTimelineOnAlbum) {
+                    MosaicFloatingDate(
+                        gridState = mosaicGridState,
+                        displayItems = rememberMosaicDisplayItems(
+                            mappedData = mappedData,
+                            columns = currentColumns,
+                            allowHeaders = true,
+                        ),
+                        topPadding = gridPaddingValues.calculateTopPadding(),
+                        scrubState = scrub,
+                    )
+                }
             }
         } else {
             GridPinchZoomLayout(
@@ -291,7 +308,7 @@ fun CollectionViewContent(
                     metadataState = metadataState,
                     allowSelection = true,
                     showSearchBar = false,
-                    enableStickyHeaders = false,
+                    enableStickyHeaders = !hideTimelineOnAlbum,
                     groupMethod = if (!hideTimelineOnAlbum) albumsGroupMethod else GROUP_NORMAL,
                     paddingValues = gridPaddingValues,
                     canScroll = canScroll,

@@ -298,8 +298,8 @@ fun PrivateFolderContent(
                     metadataState = metadataState,
                     allowSelection = true,
                     showSearchBar = false,
-                    // Sticky date headers clash with the blur bar.
-                    enableStickyHeaders = false,
+                    enableStickyHeaders = true,
+                    stickyHeaderTopOffset = topBarHeight,
                     paddingValues = PaddingValues(
                         top = topBarHeight,
                         bottom = paddingValues.calculateBottomPadding() + 128.dp

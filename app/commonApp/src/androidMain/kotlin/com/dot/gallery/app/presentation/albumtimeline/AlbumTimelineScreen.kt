@@ -146,9 +146,12 @@ import com.dot.gallery.core.Settings.Misc.rememberAlbumsGroupMethod
 import com.dot.gallery.core.Settings.Misc.rememberGridSize
 import com.dot.gallery.core.Settings.Misc.rememberMosaicGridSize
 import com.dot.gallery.core.Settings.Misc.rememberTimelineLayoutType
+import com.dot.gallery.core.presentation.components.rememberMosaicDisplayItems
 import com.dot.gallery.core.presentation.components.rememberMosaicMonthSegments
 import com.dot.gallery.core.presentation.components.MosaicMediaGrid
+import com.dot.gallery.core.presentation.components.MosaicFloatingDate
 import com.dot.gallery.core.presentation.components.TimelineScroller
+import com.dot.gallery.core.presentation.components.rememberTimelineScrubState
 import com.dot.gallery.core.presentation.components.rememberGridPinchZoomState
 import com.dot.gallery.core.ui.util.rememberAppBottomSheetState
 import com.dot.gallery.injection.injectViewModel
@@ -406,6 +409,7 @@ fun AlbumTimelineScreen(
                         mediaState.value.headers.toMutableStateList()
                     }
                 }
+                val scrub = rememberTimelineScrubState()
                 MosaicPinchZoomLayout(
                     state = mosaicPinchState,
                     indicatorTopPadding = topBarHeight + 16.dp,
@@ -424,6 +428,7 @@ fun AlbumTimelineScreen(
                     ),
                     headers = headers,
                     state = mosaicGridState,
+                    scrubState = scrub,
                 ) {
                     MosaicMediaGrid(
                         modifier = Modifier.hazeSource(hazeState),
@@ -446,6 +451,18 @@ fun AlbumTimelineScreen(
                         },
                     )
                 }
+                if (albumGroupByDate) {
+                    MosaicFloatingDate(
+                        gridState = mosaicGridState,
+                        displayItems = rememberMosaicDisplayItems(
+                            mappedData = mappedData,
+                            columns = currentColumns,
+                            allowHeaders = albumGroupByDate,
+                        ),
+                        topPadding = gridPaddingValues.calculateTopPadding(),
+                        scrubState = scrub,
+                    )
+                }
                 }
             } else {
                 GridPinchZoomLayout(
@@ -458,7 +475,8 @@ fun AlbumTimelineScreen(
                         metadataState = metadataState,
                         allowSelection = true,
                         showSearchBar = false,
-                        enableStickyHeaders = false,
+                        enableStickyHeaders = albumGroupByDate,
+                        stickyHeaderTopOffset = topBarHeight,
                         groupMethod = if (albumGroupByDate) albumsGroupMethod else Settings.Misc.GROUP_NORMAL,
                         paddingValues = gridPaddingValues,
                         canScroll = canScroll,

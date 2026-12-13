@@ -236,8 +236,8 @@ fun VaultDisplay(
                         showSearchBar = false,
                         allowSelection = true,
                         allowHeaders = vaultGroupByDate,
-                        // Sticky date headers clash with the blur bar.
-                        enableStickyHeaders = false,
+                        enableStickyHeaders = vaultGroupByDate,
+                        stickyHeaderTopOffset = scaffoldPadding.calculateTopPadding(),
                         groupMethod = if (vaultGroupByDate) vaultGroupMethod else Settings.Misc.GROUP_NORMAL,
                         canScroll = canScroll,
                         aboveGridContent = {},

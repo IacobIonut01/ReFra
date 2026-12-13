@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -44,6 +45,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -59,6 +61,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.dot.gallery.core.LocalMediaSelector
 import com.dot.gallery.core.ui.generated.resources.Res
@@ -78,6 +82,7 @@ import com.dot.gallery.domain.date.todayLocalDate
 import com.dot.gallery.domain.model.Media
 import com.dot.gallery.domain.model.MediaItem
 import com.dot.gallery.domain.model.MediaState
+import com.dot.gallery.domain.model.MosaicDisplayItem
 import com.dot.gallery.domain.model.definedTimestamp
 import com.dot.gallery.domain.model.isBigHeaderKey
 import com.dot.gallery.domain.util.getUri
@@ -494,29 +499,51 @@ fun TimelineMonthCompactHeader(
 }
 
 /**
- * The timeline's sticky date as a floating pill. It hides while the scroller is held, since the
- * scroller shows the month itself, and a tap opens the months view.
+ * The sticky date as a frosted pill under the top chrome, shared by every grid with date headers.
+ * It steps aside while [hidden] (the scroller is held), while the first header sits in place at
+ * the top, and while a big month header is in the top third (that header names the month itself).
+ * A tap ([onClick]) adds the chevron; without it the pill is display only.
  */
 @Composable
-fun TimelineFloatingDate(
+fun FloatingDateLabel(
     text: String,
-    topPadding: androidx.compose.ui.unit.Dp,
-    decorations: TimelineDecorations,
-    gridState: androidx.compose.foundation.lazy.grid.LazyGridState,
+    topPadding: Dp,
+    gridState: LazyGridState,
+    hidden: Boolean,
     modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null,
+    /** Where the label's container starts in the grid (the sticky slot's top chrome), before [topPadding]. */
+    anchorOffset: Dp = 0.dp,
 ) {
-    val onClick = decorations.onOpenMonths
-    // A month header near the top names the month itself, and the sticky text still holds the
-    // day before it, so the pill steps aside until the header scrolls away.
-    val monthHeaderOnTop by remember(gridState) {
-        androidx.compose.runtime.derivedStateOf {
+    // Timeline month cards are tall and name the month, so they hide the pill while in the top
+    // third. Elsewhere a big header only hides it while it sits in the pill's own slot.
+    val monthHighlights = LocalTimelineDecorations.current?.monthHighlights == true
+    val density = LocalDensity.current
+    val slotTopPx = with(density) { (anchorOffset + topPadding + 12.dp).toPx() }
+    val slotBottomPx = with(density) { (anchorOffset + topPadding + 12.dp + 40.dp).toPx() }
+    val monthHeaderOnTop by remember(gridState, monthHighlights, slotTopPx, slotBottomPx) {
+        derivedStateOf {
             val info = gridState.layoutInfo
-            val limit = info.viewportStartOffset + info.viewportSize.height / 3
-            info.visibleItemsInfo.any { it.key.isBigHeaderKey && it.offset.y < limit }
+            if (monthHighlights) {
+                val limit = info.viewportStartOffset + info.viewportSize.height / 3
+                info.visibleItemsInfo.any { it.key.isBigHeaderKey && it.offset.y < limit }
+            } else {
+                info.visibleItemsInfo.any {
+                    val top = it.offset.y
+                    val bottom = top + it.size.height
+                    it.key.isBigHeaderKey &&
+                        top < info.viewportStartOffset + slotBottomPx &&
+                        bottom > info.viewportStartOffset + slotTopPx
+                }
+            }
         }
     }
+    val atTop by remember(gridState) {
+        derivedStateOf { gridState.firstVisibleItemIndex == 0 && gridState.firstVisibleItemScrollOffset == 0 }
+    }
+    val container = MaterialTheme.colorScheme.surfaceContainerHigh
     AnimatedVisibility(
-        visible = !decorations.signals.isScrubbing && text.isNotEmpty() && !monthHeaderOnTop,
+        visible = !hidden && !atTop && text.isNotEmpty() && !monthHeaderOnTop,
         modifier = modifier.fillMaxWidth().padding(top = topPadding + 12.dp),
         enter = fadeIn() + scaleIn(initialScale = 0.9f),
         exit = fadeOut() + scaleOut(targetScale = 0.9f),
@@ -525,8 +552,7 @@ fun TimelineFloatingDate(
             Row(
                 modifier = Modifier
                     .height(40.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                    .frostedScrollerChrome(CircleShape, container)
                     .then(
                         if (onClick != null) Modifier.clickable(
                             onClickLabel = stringResource(Res.string.timeline_open_months),
@@ -554,4 +580,32 @@ fun TimelineFloatingDate(
             }
         }
     }
+}
+
+/**
+ * [FloatingDateLabel] for a mosaic grid, reading its date from the grid's headers. Overlays the
+ * grid, so it sits above it and passes touches through except on the pill itself.
+ */
+@Composable
+fun <T : Media> MosaicFloatingDate(
+    gridState: LazyGridState,
+    displayItems: List<MosaicDisplayItem<T>>,
+    topPadding: Dp,
+    scrubState: TimelineScrubState,
+    onClick: (() -> Unit)? = null,
+) {
+    val stickyHeaderItem by rememberStickyHeaderLabel(
+        gridState = gridState,
+        items = displayItems,
+        keyOf = { it.key },
+        headerTextOf = { (it as? MosaicDisplayItem.HeaderItem<*>)?.header?.text },
+    )
+    FloatingDateLabel(
+        text = stickyHeaderItem.orEmpty(),
+        topPadding = topPadding,
+        gridState = gridState,
+        hidden = scrubState.held,
+        modifier = Modifier.fillMaxSize(),
+        onClick = onClick,
+    )
 }

@@ -867,9 +867,6 @@
     <string name="header_places_title">Show places</string>
     <string name="header_places_summary">Name where the photos in each header were taken</string>
     <string name="header_places_description">Day headers and month cards name the city where most of their photos were taken. Tap the place to see every photo taken there. Places come from the location data the app reads from your photos.</string>
-    <string name="floating_date_label_title">Floating date label</string>
-    <string name="floating_date_label_summary">Keep the date at the top while you scroll</string>
-    <string name="floating_date_label_description">While you scroll, the date you are in floats at the top of the timeline. Tap it to see every month and jump to one; pinching out past the smallest grid opens the same view. Turned off, the date shows as a plain sticky header.</string>
     <!-- Codes in photos -->
     <string name="code_scan_header">Codes in photos</string>
     <string name="code_scan_title">Read QR codes and barcodes</string>

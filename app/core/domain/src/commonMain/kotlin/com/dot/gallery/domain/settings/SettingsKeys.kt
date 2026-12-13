@@ -257,7 +257,6 @@ object SettingsKeys {
     /** Timeline headers name where the photos were taken. */
     val timelineHeaderPlaces = PrefKey.bool("timeline_header_places", default = true)
     /** The timeline's sticky date header floats as a pill that opens the months view. */
-    val timelineFloatingDateLabel = PrefKey.bool("timeline_floating_date_label", default = true)
     val showLocationCategories = PrefKey.bool("library_show_location_categories", default = true)
     val hiddenSections = PrefKey.stringSet("library_hidden_sections")
     val libraryShownShortcuts = PrefKey.stringSet("library_shown_shortcuts")

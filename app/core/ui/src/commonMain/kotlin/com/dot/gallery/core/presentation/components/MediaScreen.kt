@@ -228,6 +228,7 @@ fun <T: Media> MediaScreen(
                     } else topBarHeight,
                     bottom = selectionAwareBottomPadding(paddingValues.calculateBottomPadding() + 128.dp)
                 )
+                val scrub = rememberTimelineScrubState()
                 MosaicPinchZoomLayout(
                     state = mosaicPinchState,
                     indicatorTopPadding = mosaicPaddingValues.calculateTopPadding() + 16.dp,
@@ -245,6 +246,7 @@ fun <T: Media> MediaScreen(
                         ),
                         headers = headers,
                         state = mosaicGridState,
+                        scrubState = scrub,
                     ) {
                         MosaicMediaGrid(
                             modifier = Modifier.hazeSource(hazeState),
@@ -264,6 +266,18 @@ fun <T: Media> MediaScreen(
                             sharedTransitionScope = sharedTransitionScope,
                             animatedContentScope = animatedContentScope,
                             onMediaClick = onMediaClick,
+                        )
+                    }
+                    if (allowHeaders) {
+                        MosaicFloatingDate(
+                            gridState = mosaicGridState,
+                            displayItems = rememberMosaicDisplayItems(
+                                mappedData = mappedData,
+                                columns = currentColumns,
+                                allowHeaders = true,
+                            ),
+                            topPadding = mosaicPaddingValues.calculateTopPadding(),
+                            scrubState = scrub,
                         )
                     }
                 }
@@ -306,8 +320,7 @@ fun <T: Media> MediaScreen(
                         allowSelection = true,
                         canScroll = canScroll,
                         allowHeaders = allowHeaders,
-                        // Sticky date headers clash with the blur bar.
-                        enableStickyHeaders = showSearchBar && allowHeaders,
+                        enableStickyHeaders = allowHeaders,
                         groupMethod = groupMethod,
                         aboveGridContent = aboveGridContent,
                         isScrolling = isScrolling,
