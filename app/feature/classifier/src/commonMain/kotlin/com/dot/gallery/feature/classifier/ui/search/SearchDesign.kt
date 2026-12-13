@@ -104,7 +104,6 @@ import com.dot.gallery.feature.classifier.ui.components.CategoryCover
 import com.dot.gallery.feature.classifier.ui.components.CategoryProgressCard
 import com.dot.gallery.ui.theme.ComponentSize
 import com.dot.gallery.ui.theme.Spacing
-import com.dot.gallery.ui.theme.withToneOffset
 import org.jetbrains.compose.resources.stringResource
 
 /** Horizontal padding shared by every search section, matching the search bar's inset. */
@@ -236,13 +235,11 @@ internal fun SearchSuggestionChip(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val containerColor = MaterialTheme.colorScheme.secondaryContainer
-    val darkerContainer = remember(containerColor) { containerColor.withToneOffset(-10.0) }
     Row(
         modifier = modifier
             .height(40.dp)
             .clip(RoundedCornerShape(12.dp))
-            .background(darkerContainer)
+            .background(MaterialTheme.colorScheme.primaryContainer)
             .clickable(role = Role.Button, onClick = onClick)
             .padding(start = if (icon != null) 12.dp else Spacing.Medium, end = Spacing.Medium),
         verticalAlignment = Alignment.CenterVertically,
@@ -253,13 +250,13 @@ internal fun SearchSuggestionChip(
                 imageVector = icon,
                 contentDescription = null,
                 modifier = Modifier.size(18.dp),
-                tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                tint = MaterialTheme.colorScheme.onPrimaryContainer,
             )
         }
         Text(
             text = label,
             style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSecondaryContainer,
+            color = MaterialTheme.colorScheme.onPrimaryContainer,
             maxLines = 1,
         )
     }

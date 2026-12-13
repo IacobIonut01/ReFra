@@ -9,7 +9,6 @@ import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toArgb
 import com.materialkolor.hct.Hct
 import com.materialkolor.palettes.TonalPalette
 import com.materialkolor.scheme.SchemeTonalSpot
@@ -239,10 +238,4 @@ fun neutralColorScheme(
         isDark = isDark,
         isAmoledMode = isAmoledMode
     )
-}
-
-/** Same hue and chroma, with the HCT tone moved by [toneDelta] (negative is darker). */
-fun Color.withToneOffset(toneDelta: Double): Color {
-    val hct = Hct.fromInt(toArgb())
-    return Color(Hct.from(hct.hue, hct.chroma, (hct.tone + toneDelta).coerceIn(0.0, 100.0)).toInt())
 }
