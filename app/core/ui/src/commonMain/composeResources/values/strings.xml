@@ -174,7 +174,7 @@
         <item quantity="one">%2$s, %3$s and %1$d more</item>
         <item quantity="other">%2$s, %3$s and %1$d more</item>
     </plurals>
-    <string name="timeline_play_month_recap">Play a slideshow of %1$s</string>
+    <string name="timeline_play_month_recap">Play the recap of %1$s</string>
     <string name="timeline_open_place">Show photos taken in %1$s</string>
     <string name="timeline_open_months">Show all months</string>
     <string name="timeline_select_month">Select %1$s</string>

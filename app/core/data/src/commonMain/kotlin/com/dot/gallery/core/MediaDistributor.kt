@@ -59,6 +59,8 @@ interface MediaDistributor {
      * Media
      */
     val timelineMediaFlow: SharedFlow<MediaState<UriMedia>>
+    /** The media of one month of the timeline, in day groups; [monthKey] is `year * 100 + month`. */
+    fun monthMediaFlow(monthKey: Int): Flow<MediaState<UriMedia>>
     fun albumTimelineMediaFlow(
         albumId: Long,
         loadMode: AlbumMediaLoadMode = AlbumMediaLoadMode.Progressive

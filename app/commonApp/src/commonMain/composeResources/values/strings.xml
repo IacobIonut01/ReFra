@@ -211,6 +211,12 @@
     <string name="categories">Categories</string>
     <string name="type_size">Size</string>
     <string name="more_options">More options</string>
+    <string name="month_recap_play">Play recap</string>
+    <string name="month_recap_pause">Pause recap</string>
+    <string name="month_recap_replay">Replay recap</string>
+    <string name="month_recap_slideshow">Slideshow</string>
+    <string name="month_recap_back">Back</string>
+    <string name="month_nothing_left">Nothing left from this month</string>
     <string name="vault_wrong_password_attempts">Incorrect password (%1$d attempts left)</string>
     <string name="vault_locked_out">Too many attempts. Try again in %1$d seconds</string>
     <string name="vault_create_first">No vaults yet. Create one to hide your media.</string>

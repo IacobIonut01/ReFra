@@ -5,7 +5,11 @@
 
 package com.dot.gallery.core.presentation.components
 
+import androidx.compose.animation.AnimatedContentScope
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionScope
+import com.dot.gallery.core.presentation.util.monthHeroSharedElement
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
@@ -94,7 +98,7 @@ import org.jetbrains.compose.resources.stringResource
 
 /** Text and icons drawn on photos read the same in every theme. */
 private val OnMedia = Color.White
-private val MediaScrim = Color.Black.copy(alpha = 0.62f)
+val MediaScrim = Color.Black.copy(alpha = 0.62f)
 private val MediaBadge = Color.Black.copy(alpha = 0.4f)
 
 /** Cache key matching the grid cells', so card thumbnails reuse their decoded bitmaps. */
@@ -143,6 +147,8 @@ fun <T : Media> TimelineHeaderItem(
     bigHeaders: Boolean,
     onMediaClick: (T) -> Unit,
     modifier: Modifier = Modifier,
+    sharedTransitionScope: SharedTransitionScope? = null,
+    animatedContentScope: AnimatedContentScope? = null,
 ) {
     val selector = LocalMediaSelector.current
     val feedbackManager = rememberFeedbackManager()
@@ -183,6 +189,8 @@ fun <T : Media> TimelineHeaderItem(
             month.highlights.isNotEmpty()
         ) {
             TimelineMonthCard(
+                sharedTransitionScope = sharedTransitionScope,
+                animatedContentScope = animatedContentScope,
                 month = month,
                 title = title,
                 showPlaces = decorations.headerPlaces,
@@ -193,7 +201,8 @@ fun <T : Media> TimelineHeaderItem(
                     @Suppress("UNCHECKED_CAST")
                     onMediaClick(media as T)
                 },
-                onPlay = decorations.onPlayMonth?.takeIf { decorations.monthRecaps }?.let { play -> { play(month) } },
+                onOpen = decorations.onOpenMonth?.let { open -> { open(month) } },
+                onPlay = decorations.onOpenMonth?.takeIf { decorations.monthRecaps }?.let { open -> { open(month) } },
                 onPlaceClick = onOpenPlace,
                 modifier = modifier,
             )
@@ -239,15 +248,19 @@ fun <T : Media> TimelineHeaderItem(
  * A month header with a hero photo and two highlights, the month's counts and places, and a recap
  * button. A long press selects the whole month; while selecting, a tap toggles it.
  */
+@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun TimelineMonthCard(
     month: TimelineMonth,
     title: String,
+    sharedTransitionScope: SharedTransitionScope? = null,
+    animatedContentScope: AnimatedContentScope? = null,
     showPlaces: Boolean,
     selectionActive: Boolean,
     isChecked: Boolean,
     onToggleSelection: (() -> Unit)?,
     onOpenMedia: (Media) -> Unit,
+    onOpen: (() -> Unit)?,
     onPlay: (() -> Unit)?,
     onPlaceClick: ((TimelinePlace) -> Unit)?,
     modifier: Modifier = Modifier,
@@ -261,14 +274,26 @@ fun TimelineMonthCard(
     val selectLabel = stringResource(Res.string.timeline_select_month, title)
 
     @Composable
-    fun Highlight(media: Media, modifier: Modifier) {
+    fun Highlight(media: Media, modifier: Modifier, hero: Boolean = false) {
+        val heroModifier = if (hero && sharedTransitionScope != null && animatedContentScope != null) {
+            with(sharedTransitionScope) {
+                Modifier.monthHeroSharedElement(month.key, animatedContentScope)
+            }
+        } else Modifier
         Box(
             modifier = modifier
+                .then(heroModifier)
                 .fillMaxHeight()
                 .combinedClickable(
                     onClickLabel = media.label,
                     onLongClickLabel = selectLabel,
-                    onClick = { if (selectionActive) onToggleSelection?.invoke() else onOpenMedia(media) },
+                    onClick = {
+                        when {
+                            selectionActive -> onToggleSelection?.invoke()
+                            onOpen != null -> onOpen()
+                            else -> onOpenMedia(media)
+                        }
+                    },
                     onLongClick = onToggleSelection,
                 )
         ) {
@@ -304,11 +329,19 @@ fun TimelineMonthCard(
                 .scale(cardScale)
                 .clip(shape)
                 .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                .border(borderWidth, MaterialTheme.colorScheme.primary, shape),
+                .border(borderWidth, MaterialTheme.colorScheme.primary, shape)
+                .combinedClickable(
+                    onClickLabel = title,
+                    onLongClickLabel = selectLabel,
+                    onClick = {
+                        if (selectionActive) onToggleSelection?.invoke() else onOpen?.invoke()
+                    },
+                    onLongClick = onToggleSelection,
+                ),
         ) {
             val highlights = month.highlights
             Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                Highlight(highlights[0], Modifier.weight(2f))
+                Highlight(highlights[0], Modifier.weight(2f), hero = true)
                 if (highlights.size > 1) {
                     Column(
                         modifier = Modifier.weight(1f).fillMaxHeight(),

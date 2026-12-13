@@ -48,6 +48,7 @@ val SharedElementBoundsTransform = BoundsTransform { initial, target ->
 sealed interface MediaSharedElementKey {
     data class MediaKey(val id: Long) : MediaSharedElementKey
     data class AlbumKey(val id: Long) : MediaSharedElementKey
+    data class MonthKey(val monthKey: Int) : MediaSharedElementKey
     data class CategoryKey(val id: Long) : MediaSharedElementKey
     data class StoryCardKey(val id: Long) : MediaSharedElementKey
 }
@@ -78,6 +79,20 @@ fun Modifier.mediaSharedElement(
     animatedVisibilityScope: AnimatedVisibilityScope,
     cornerRadius: Dp = 0.dp,
 ): Modifier = mediaSharedElement(allowAnimation = allowAnimation, key = MediaSharedElementKey.AlbumKey(album.id), animatedVisibilityScope = animatedVisibilityScope, cornerRadius = cornerRadius)
+
+/** Shared element `month_hero_<monthKey>`: the month card's hero tile and the recap's first slide. */
+context(namedSharedTransitionScope: SharedTransitionScope)
+@Composable
+@OptIn(ExperimentalSharedTransitionApi::class)
+fun Modifier.monthHeroSharedElement(
+    monthKey: Int,
+    animatedVisibilityScope: AnimatedVisibilityScope,
+    cornerRadius: Dp = 0.dp,
+): Modifier = mediaSharedElement(
+    key = MediaSharedElementKey.MonthKey(monthKey),
+    animatedVisibilityScope = animatedVisibilityScope,
+    cornerRadius = cornerRadius,
+)
 
 context(namedSharedTransitionScope: SharedTransitionScope)
 @Composable

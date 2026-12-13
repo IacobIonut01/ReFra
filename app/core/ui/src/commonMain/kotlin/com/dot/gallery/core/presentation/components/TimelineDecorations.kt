@@ -24,7 +24,7 @@ data class TimelineDecorations(
     /** Month headers and day headers name the places. */
     val headerPlaces: Boolean,
     val onOpenPlace: ((TimelinePlace) -> Unit)? = null,
-    val onPlayMonth: ((TimelineMonth) -> Unit)? = null,
+    val onOpenMonth: ((TimelineMonth) -> Unit)? = null,
     val onOpenMonths: (() -> Unit)? = null,
 )
 

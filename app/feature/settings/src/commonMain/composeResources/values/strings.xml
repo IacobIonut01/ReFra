@@ -863,7 +863,7 @@
     <string name="month_highlights_summary">Open each month with a card of its best photos</string>
     <string name="month_highlights_description">Each month in the timeline opens with its best photos, how many photos and videos it holds and where they were taken. Highlights are picked on this device: favorites first, then the largest photos, spread across different days. Months with fewer than 12 items keep the plain header with a line of counts. Long-press a card to select the whole month.</string>
     <string name="month_recaps_title">Play month recaps</string>
-    <string name="month_recaps_summary">Show a play button that starts a slideshow from the month</string>
+    <string name="month_recaps_summary">Show a play button that opens the month's recap</string>
     <string name="header_places_title">Show places</string>
     <string name="header_places_summary">Name where the photos in each header were taken</string>
     <string name="header_places_description">Day headers and month cards name the city where most of their photos were taken. Tap the place to see every photo taken there. Places come from the location data the app reads from your photos.</string>

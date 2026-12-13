@@ -102,7 +102,7 @@ fun TimelineContent(
     /** Opens every photo taken in a place named by a timeline header. */
     onOpenPlace: ((TimelinePlace) -> Unit)? = null,
     /** Starts a slideshow from a month highlight card. */
-    onPlayMonth: ((TimelineMonth) -> Unit)? = null,
+    onOpenMonth: ((TimelineMonth) -> Unit)? = null,
 ) {
     val scrollToTop = LocalScrollToTop.current
     val refreshScope = rememberCoroutineScope()
@@ -229,7 +229,7 @@ fun TimelineContent(
                             scrollToTopRoute = scrollToTopRoute,
                             decorate = true,
                             onOpenPlace = onOpenPlace,
-                            onPlayMonth = onPlayMonth,
+                            onOpenMonth = onOpenMonth,
                         )
                     }
                 }

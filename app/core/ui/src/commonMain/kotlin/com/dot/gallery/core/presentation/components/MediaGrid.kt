@@ -444,6 +444,8 @@ private fun <T : Media> GridPinchZoomScope.MediaGridContentWithHeaders(
                         allowSelection = allowSelection,
                         bigHeaders = bigHeaders,
                         onMediaClick = { media -> onMediaClick(media) },
+                        sharedTransitionScope = sharedTransitionScope,
+                        animatedContentScope = animatedContentScope,
                         modifier = Modifier
                             .then(
                                 if (canScroll) Modifier.animateItem(fadeInSpec = null)

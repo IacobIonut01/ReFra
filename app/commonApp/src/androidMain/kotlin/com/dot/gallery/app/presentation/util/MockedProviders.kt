@@ -87,6 +87,7 @@ open class MockedMediaDistributor: MediaDistributor {
     override val lockedAlbumsFlow: StateFlow<List<LockedAlbum>> = MutableStateFlow(emptyList())
     override val mergedSubfolderAlbumsFlow: StateFlow<List<MergedSubfolderAlbum>> = MutableStateFlow(emptyList())
     override val timelineMediaFlow: StateFlow<MediaState<UriMedia>> = MutableStateFlow(MediaState())
+    override fun monthMediaFlow(monthKey: Int): StateFlow<MediaState<UriMedia>> = timelineMediaFlow
     override fun albumTimelineMediaFlow(
         albumId: Long,
         loadMode: AlbumMediaLoadMode

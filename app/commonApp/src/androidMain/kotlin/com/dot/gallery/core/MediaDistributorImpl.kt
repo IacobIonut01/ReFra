@@ -27,6 +27,8 @@ import com.dot.gallery.domain.model.Media
 import com.dot.gallery.data.model.MediaMetadataState
 import com.dot.gallery.domain.model.MediaState
 import com.dot.gallery.core.presentation.components.MediaTypeAlbum
+import com.dot.gallery.core.presentation.components.filterByMonthKey
+import com.dot.gallery.domain.model.timestampFor
 import com.dot.gallery.domain.model.LockedAlbum
 import com.dot.gallery.domain.model.MergedSubfolderAlbum
 import com.dot.gallery.domain.model.PinnedAlbum
@@ -1119,6 +1121,28 @@ class MediaDistributorImpl @Inject constructor(
      * by the type predicate. Grouping is disabled so every matching item is shown (e.g. RAW
      * files are not folded into a RAW/JPG group).
      */
+    override fun monthMediaFlow(monthKey: Int): Flow<MediaState<UriMedia>> =
+        timelineMediaFlow.map { timelineState ->
+            val filtered = filterByMonthKey(timelineState.media, monthKey) {
+                it.timestampFor(timelineState.dateSource)
+            }
+            mapMediaToItem(
+                data = filtered,
+                error = timelineState.error,
+                albumId = -1L,
+                groupSimilarMedia = false,
+                enabledGroupTypes = emptySet(),
+                defaultDateFormat = dateFormatsFlow.value.first,
+                extendedDateFormat = dateFormatsFlow.value.second,
+                weeklyDateFormat = dateFormatsFlow.value.third,
+                dateSource = timelineState.dateSource
+            ).copy(
+                isPartial = timelineState.isPartial,
+                // A partial timeline is the startup cache. Its empty result doesn't mean the month is empty yet.
+                isLoading = timelineState.isLoading || (timelineState.isPartial && filtered.isEmpty()),
+            )
+        }
+
     private fun mediaTypeAlbumTimelineMediaFlow(albumId: Long): Flow<MediaState<UriMedia>> {
         val type = MediaTypeAlbum.fromAlbumId(albumId)
         return timelineMediaFlow

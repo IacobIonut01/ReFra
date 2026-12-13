@@ -119,10 +119,12 @@ fun TimelineMediaContent(
     /** Grid states of the grid and mosaic layouts, hoisted for pages that track the scroll. */
     gridState: LazyGridState = rememberTimelineGridState(),
     mosaicGridState: LazyGridState = rememberTimelineGridState(),
+    /** Where the floating date pill sits from the top; null keeps the search bar or scaffold padding. */
+    floatingDateTopPadding: Dp? = null,
     /** Month highlight cards, places, the floating date and the months view (main timeline only). */
     decorate: Boolean = false,
     onOpenPlace: ((TimelinePlace) -> Unit)? = null,
-    onPlayMonth: ((TimelineMonth) -> Unit)? = null,
+    onOpenMonth: ((TimelineMonth) -> Unit)? = null,
 ) {
     var canScroll by rememberSaveable { mutableStateOf(true) }
     var lastCellIndexState by lastCellIndex
@@ -159,13 +161,21 @@ fun TimelineMediaContent(
     val monthHighlights by rememberPreference(SettingsKeys.timelineMonthHighlights)
     val monthRecaps by rememberPreference(SettingsKeys.timelineMonthRecaps)
     val headerPlaces by rememberPreference(SettingsKeys.timelineHeaderPlaces)
-    val index by produceState(TimelineIndex.Empty, decorate, mediaState.value, metadataState.value, timelineGroupMethod) {
+    val indexCache = LocalTimelineIndexCache.current
+    val index by produceState(
+        indexCache.get(mediaState.value, metadataState.value, timelineGroupMethod) ?: TimelineIndex.Empty,
+        decorate, mediaState.value, metadataState.value, timelineGroupMethod,
+    ) {
         if (!decorate) {
             value = TimelineIndex.Empty
             return@produceState
         }
         val state = mediaState.value
         val metadata = metadataState.value
+        indexCache.get(state, metadata, timelineGroupMethod)?.let {
+            value = it
+            return@produceState
+        }
         value = withContext(Dispatchers.Default) {
             val mapped = when (timelineGroupMethod) {
                 GROUP_MONTHLY -> state.mappedMediaWithMonthly
@@ -174,9 +184,10 @@ fun TimelineMediaContent(
             }
             buildTimelineIndex(state.media, mapped, metadata.metadataMap, state.dateSource)
         }
+        indexCache.put(state, metadata, timelineGroupMethod, value)
     }
     val decorations = if (decorate) {
-        remember(index, monthHighlights, monthRecaps, headerPlaces, timelineGroupMethod, onOpenPlace, onPlayMonth) {
+        remember(index, monthHighlights, monthRecaps, headerPlaces, timelineGroupMethod, onOpenPlace, onOpenMonth) {
             TimelineDecorations(
                 index = index,
                 signals = signals,
@@ -185,7 +196,7 @@ fun TimelineMediaContent(
                 monthRecaps = monthRecaps,
                 headerPlaces = headerPlaces,
                 onOpenPlace = onOpenPlace,
-                onPlayMonth = onPlayMonth,
+                onOpenMonth = onOpenMonth,
                 onOpenMonths = { showMonths = true },
             )
         }
@@ -214,6 +225,7 @@ fun TimelineMediaContent(
                 canScroll = canScroll,
                 allowHeaders = timelineGroupByDate,
                 enableStickyHeaders = timelineGroupByDate && stickyHeaders,
+                stickyHeaderTopOffset = floatingDateTopPadding,
                 groupMethod = if (timelineGroupByDate) timelineGroupMethod else GROUP_NORMAL,
                 aboveGridContent = aboveGridContent,
                 isScrolling = isScrolling,
@@ -350,7 +362,7 @@ fun TimelineMediaContent(
             val text by rememberedDerivedState(stickyHeaderLabel) { stickyHeaderLabel.value.orEmpty() }
             FloatingDateLabel(
                 text = text,
-                topPadding = searchBarPadding,
+                topPadding = floatingDateTopPadding ?: searchBarPadding,
                 gridState = mosaicGridState,
                 hidden = scrub.held,
                 modifier = Modifier.fillMaxSize(),
