@@ -8,8 +8,11 @@ package com.dot.gallery.feature.viewer.components.media
 import android.os.Build
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
@@ -1018,13 +1021,16 @@ fun <T : Media> ZoomablePagerImage(
     val pageInsightKey = remember(media) { insightKey(media) }
     val insightState = insightController?.state?.collectAsState()
     val insightSnapshot = insightState?.value
-    val codes = remember(insightSnapshot, isSelected, pageInsightKey) {
+    val codesRaw = remember(insightSnapshot, isSelected, pageInsightKey) {
         if (insightSnapshot == null || !isSelected || insightSnapshot.key != pageInsightKey) {
             emptyList()
         } else {
             insightSnapshot.insights.filterIsInstance<CodeInsight>()
         }
     }
+    // Swiped away: the brackets fade out below, but the codes stop answering taps and the sheet.
+    val codeDismissed = insightSnapshot != null && insightSnapshot.key == pageInsightKey && insightSnapshot.dismissed
+    val codes = if (codeDismissed) emptyList() else codesRaw
     val showCodes = codesInteractive(
         hasCodes = codes.isNotEmpty(),
         chromeVisible = chromeVisible,
@@ -1052,7 +1058,8 @@ fun <T : Media> ZoomablePagerImage(
         else textSnapshot.insights.filterIsInstance<TextInsight>().firstOrNull()
     }
     val pageSelection = textHolder?.selection?.takeIf { isSelected && textHolder.insight == pageText && pageText != null }
-    val showText = pageText != null && !cutoutState.isActive && !cutoutState.isProcessing
+    val textDismissed = textSnapshot != null && textSnapshot.key == pageInsightKey && textSnapshot.dismissed
+    val showText = pageText != null && !textDismissed && !cutoutState.isActive && !cutoutState.isProcessing
     textTapRef[0] = { offset ->
         val insight = pageText
         if (insight == null || textHolder == null || !showText) {
@@ -1286,19 +1293,21 @@ fun <T : Media> ZoomablePagerImage(
             translationY = swipeOffsetY.toFloat()
         )
 
-        if (showText) {
-            TextOverlay(
-                insight = pageText!!,
-                zoomable = zoomState.zoomable,
-                selection = pageSelection,
-                animationsEnabled = animationsEnabled,
-                translationY = { swipeOffsetY.toFloat() },
-                onSelectionChange = { textHolder?.update(it) },
-            )
+        AnimatedVisibility(visible = showText, enter = fadeIn(), exit = fadeOut()) {
+            pageText?.let { insight ->
+                TextOverlay(
+                    insight = insight,
+                    zoomable = zoomState.zoomable,
+                    selection = pageSelection,
+                    animationsEnabled = animationsEnabled,
+                    translationY = { swipeOffsetY.toFloat() },
+                    onSelectionChange = { textHolder?.update(it) },
+                )
+            }
         }
-        if (showCodes && pageSelection == null) {
+        AnimatedVisibility(visible = showCodes && pageSelection == null, enter = fadeIn(), exit = fadeOut()) {
             CodeOverlay(
-                insights = codes,
+                insights = codesRaw,
                 zoomable = zoomState.zoomable,
                 showChip = true,
                 animationsEnabled = animationsEnabled,
@@ -1307,6 +1316,7 @@ fun <T : Media> ZoomablePagerImage(
                     if (textController != null) 156.dp else 96.dp,
                 translationY = { swipeOffsetY.toFloat() },
                 onOpen = openCode,
+                onDismiss = { insightController?.dismiss(pageInsightKey) },
             )
         }
         if (codes.isNotEmpty()) {

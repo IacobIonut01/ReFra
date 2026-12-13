@@ -87,15 +87,16 @@ fun TextInsightChrome(
                     onSearch = { onSearch(holder.selectedText); holder.close() },
                 )
             }
-        } else if (chromeVisible && media != null && key != null) {
+        } else if (chromeVisible && media != null && key != null && !(state.dismissed && state.key == key)) {
             val chipModifier = Modifier.align(Alignment.BottomStart).windowInsetsPadding(WindowInsets.navigationBars)
                 .padding(start = 16.dp, bottom = 92.dp)
                 .fadeOutWithSheet(sheetProgress, sheetTravel)
+            val dismiss = { controller.dismiss(key) }
             when {
-                insight != null -> TextChip(TextChipMode.FOUND, insight.lines.size, onClick = { holder.start(insight) }, modifier = chipModifier, enabled = sheetCollapsed)
+                insight != null -> TextChip(TextChipMode.FOUND, insight.lines.size, onClick = { holder.start(insight) }, modifier = chipModifier, enabled = sheetCollapsed, onDismiss = dismiss)
                 onRequest && state.manualScanRunning && state.key == key ->
-                    TextChip(TextChipMode.READING, 0, onClick = controller::cancel, modifier = chipModifier, enabled = sheetCollapsed)
-                onRequest -> TextChip(TextChipMode.READ, 0, onClick = { controller.request(key, media, InsightTrigger.MANUAL) }, modifier = chipModifier, enabled = sheetCollapsed)
+                    TextChip(TextChipMode.READING, 0, onClick = controller::cancel, modifier = chipModifier, enabled = sheetCollapsed, onDismiss = dismiss)
+                onRequest -> TextChip(TextChipMode.READ, 0, onClick = { controller.request(key, media, InsightTrigger.MANUAL) }, modifier = chipModifier, enabled = sheetCollapsed, onDismiss = dismiss)
             }
         }
     }

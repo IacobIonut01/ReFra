@@ -130,6 +130,7 @@ fun CodeOverlay(
     translationY: () -> Float,
     onOpen: (index: Int?) -> Unit,
     modifier: Modifier = Modifier,
+    onDismiss: (() -> Unit)? = null,
 ) {
     if (insights.isEmpty()) return
     val primary = MaterialTheme.colorScheme.primary
@@ -222,6 +223,7 @@ fun CodeOverlay(
                 contentDescription = stringResource(Res.string.code_chip_cd, label, value),
                 enabled = chipVisible,
                 onClick = { onOpen(if (insights.size == 1) 0 else null) },
+                onDismiss = onDismiss,
             )
         }
     }
@@ -320,10 +322,13 @@ fun CodeChip(
     enabled: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Swiping the chip away calls this; null keeps the chip where it is. */
+    onDismiss: (() -> Unit)? = null,
 ) {
     val colors = MaterialTheme.colorScheme
     Row(
         modifier = modifier
+            .swipeToDismissChip(onDismiss)
             .shadow(elevation = 6.dp, shape = CircleShape)
             .clip(CircleShape)
             .background(colors.primaryContainer)

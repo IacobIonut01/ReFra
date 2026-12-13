@@ -3552,6 +3552,8 @@ fun <T : Media> MediaViewScreen(
                     }
                 }
 
+                // Swiped away per photo; this fallback has no controller to remember it.
+                val readTextFallbackDismissed = remember(currentMedia?.id) { mutableStateOf(false) }
                 // Text in photos: the Text chip, and the selection header and bar in selection mode.
                 if (textController != null && viewerInteractive && !isCutoutActive && !slideshowActive) {
                     // Videos and unsupported formats get no chip, not even Read text.
@@ -3575,7 +3577,8 @@ fun <T : Media> MediaViewScreen(
                         },
                     )
                 } else if (ocrRuntime != null && ocrSwitchedOn && viewerInteractive && showViewerChrome &&
-                    !isCutoutActive && !slideshowActive && currentMedia?.let(::insightSupported) == true
+                    !isCutoutActive && !slideshowActive && currentMedia?.let(::insightSupported) == true &&
+                    !readTextFallbackDismissed.value
                 ) {
                     // Switched on, but no pack is ready (removed, access to a picked file revoked or a
                     // restored setting): Read text explains packs instead of reading nothing.
@@ -3592,6 +3595,7 @@ fun <T : Media> MediaViewScreen(
                                     bottomBarHeightDefault,
                                 ),
                             enabled = sheetState.currentDetent == imageOnlyDetent,
+                            onDismiss = { readTextFallbackDismissed.value = true },
                         )
                     }
                 }

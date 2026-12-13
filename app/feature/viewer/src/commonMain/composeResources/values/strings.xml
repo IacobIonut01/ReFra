@@ -161,6 +161,7 @@
     <string name="text_found_announcement">Text found, %1$d lines. Open</string>
     <string name="text_selected_count">%1$d words selected</string>
     <string name="text_selected_one">1 word selected</string>
+    <string name="insight_dismiss">Dismiss</string>
     <string name="text_close_selection">Close selection</string>
     <string name="text_copy">Copy</string>
     <string name="text_share">Share</string>

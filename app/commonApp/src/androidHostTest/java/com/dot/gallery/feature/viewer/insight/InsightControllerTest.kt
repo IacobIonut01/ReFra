@@ -242,4 +242,75 @@ class InsightControllerTest {
         assertEquals(1, engine.calls.size)
         assertNull(controller.state.value.key)
     }
+
+    @Test
+    fun dismissHidesThePhotoUntilAManualRequestAsksAgain() = runTest {
+        val engine = FakeEngine(mapOf("a" to listOf(code("a"))))
+        val controller = controller(engine)
+        controller.request(key(1), "a", InsightTrigger.AUTO)
+        advanceUntilIdle()
+        controller.dismiss(key(1))
+        assertTrue(controller.state.value.dismissed)
+        assertEquals(1, controller.state.value.insights.size)
+
+        val before = engine.calls.size
+        controller.request(key(1), "a", InsightTrigger.AUTO)
+        advanceUntilIdle()
+        assertTrue(controller.state.value.dismissed)
+        assertEquals(before, engine.calls.size)
+
+        controller.request(key(1), "a", InsightTrigger.MANUAL)
+        assertFalse(controller.state.value.dismissed)
+        assertEquals(1, controller.state.value.insights.size)
+        controller.dispose()
+    }
+
+    @Test
+    fun aDismissalDoesNotFollowThePhotoToAnotherKey() = runTest {
+        val engine = FakeEngine(mapOf("a" to listOf(code("a")), "b" to listOf(code("b"))))
+        val controller = controller(engine)
+        controller.request(key(1), "a", InsightTrigger.AUTO)
+        advanceUntilIdle()
+        controller.dismiss(key(1))
+        controller.request(key(2), "b", InsightTrigger.AUTO)
+        advanceUntilIdle()
+        assertEquals(key(2), controller.state.value.key)
+        assertFalse(controller.state.value.dismissed)
+        assertEquals(1, controller.state.value.insights.size)
+        controller.dispose()
+    }
+
+    @Test
+    fun revisitingADismissedPhotoStaysDismissedWithoutAnalysing() = runTest {
+        val engine = FakeEngine(mapOf("a" to listOf(code("a")), "b" to listOf(code("b"))))
+        val controller = controller(engine)
+        controller.request(key(1), "a", InsightTrigger.AUTO)
+        advanceUntilIdle()
+        controller.dismiss(key(1))
+        controller.request(key(2), "b", InsightTrigger.AUTO)
+        advanceUntilIdle()
+        val before = engine.calls.size
+
+        controller.request(key(1), "a", InsightTrigger.AUTO)
+        advanceUntilIdle()
+        assertEquals(key(1), controller.state.value.key)
+        assertTrue(controller.state.value.dismissed)
+        assertEquals(before, engine.calls.size)
+        controller.dispose()
+    }
+
+    @Test
+    fun dismissingAPhotoWithoutAResultStillHidesWhatComesNext() = runTest {
+        val engine = FakeEngine(analyzeMs = 100)
+        val controller = controller(engine)
+        controller.request(key(1), "a", InsightTrigger.AUTO)
+        advanceTimeBy(150)
+        runCurrent()
+        controller.dismiss(key(1))
+        advanceUntilIdle()
+        assertEquals(1, engine.cancelled)
+        assertTrue(controller.state.value.dismissed)
+        assertTrue(controller.state.value.insights.isEmpty())
+        controller.dispose()
+    }
 }
