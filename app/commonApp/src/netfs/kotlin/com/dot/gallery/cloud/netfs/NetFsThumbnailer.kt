@@ -10,10 +10,12 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.media.MediaMetadataRetriever
 import androidx.exifinterface.media.ExifInterface
+import com.awxkee.jxlcoder.JxlCoder
 import com.dot.gallery.cloud.core.CloudTrace
 import com.dot.gallery.cloud.core.ThumbnailSize
 import com.dot.gallery.core.decoder.SketchHeifDecoder
 import com.dot.gallery.core.decoder.format.HeifDecodeEngine
+import com.dot.gallery.core.decoder.format.ImageFormatSniffer
 import com.dot.gallery.core.decoder.media3VideoFrame
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
@@ -37,8 +39,8 @@ internal object NetFsThumbnailer {
     // round-trips per file — slow enough that OkHttp timed out and thumbnails came back blank.
     private const val READ_BUFFER_BYTES = 1024 * 1024
     private const val MEDIA3_FRAME_TIMEOUT_SECONDS = 15L
-    private const val HEIF_CONCURRENT_DECODES = 2
-    private val heifPermits = Semaphore(HEIF_CONCURRENT_DECODES)
+    private const val SOFTWARE_CONCURRENT_DECODES = 2
+    private val softwareDecodePermits = Semaphore(SOFTWARE_CONCURRENT_DECODES)
 
     fun targetDimension(size: ThumbnailSize): Int =
         if (size == ThumbnailSize.THUMBNAIL) 256 else 1024
@@ -107,6 +109,7 @@ internal object NetFsThumbnailer {
 
     private fun downscale(bytes: ByteArray, target: Int): ByteArray? {
         if (SketchHeifDecoder.Factory.sniffHeifMimeType(bytes) != null) return downscaleHeif(bytes, target)
+        if (ImageFormatSniffer.isJxl(bytes, bytes.size)) return downscaleJxl(bytes, target)
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeStream(ByteArrayInputStream(bytes), null, bounds)
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
@@ -122,20 +125,42 @@ internal object NetFsThumbnailer {
     /**
      * HEIF/AVIF originals go through [HeifDecodeEngine], which uses the platform only when it can
      * decode the file and otherwise the bundled software coder. Each software decode of a
-     * multi-megapixel file holds hundreds of MB of native memory, so at most [HEIF_CONCURRENT_DECODES]
-     * run at once; the loopback server handles each request on its own thread.
+     * multi-megapixel file holds hundreds of MB of native memory, so at most [SOFTWARE_CONCURRENT_DECODES]
+     * run at once across HEIF and JPEG XL; the loopback server handles each request on its own thread.
      */
     private fun downscaleHeif(bytes: ByteArray, target: Int): ByteArray? {
         val decoded = runCatching {
-            heifPermits.acquire()
+            softwareDecodePermits.acquire()
             try {
                 HeifDecodeEngine.decode(bytes, target, target)
             } finally {
-                heifPermits.release()
+                softwareDecodePermits.release()
             }
         }.onFailure { CloudTrace.w("NetFsThumbnailer HEIF decode failed", it) }.getOrNull()
         if (decoded == null) {
             CloudTrace.d("NetFsThumbnailer HEIF decode returned no bitmap for ${CloudTrace.bytes(bytes.size.toLong())}")
+            return null
+        }
+        return encode(scaleBitmap(decoded, target))
+    }
+
+    private fun downscaleJxl(bytes: ByteArray, target: Int): ByteArray? {
+        val decoded = runCatching {
+            softwareDecodePermits.acquire()
+            try {
+                val size = JxlCoder.getSize(bytes) ?: return null
+                val scale = minOf(1f, target.toFloat() / maxOf(size.width, size.height))
+                JxlCoder.decodeSampled(
+                    bytes,
+                    maxOf(1, (size.width * scale).toInt()),
+                    maxOf(1, (size.height * scale).toInt()),
+                )
+            } finally {
+                softwareDecodePermits.release()
+            }
+        }.onFailure { CloudTrace.w("NetFsThumbnailer JXL decode failed", it) }.getOrNull()
+        if (decoded == null) {
+            CloudTrace.d("NetFsThumbnailer JXL decode returned no bitmap for ${CloudTrace.bytes(bytes.size.toLong())}")
             return null
         }
         return encode(scaleBitmap(decoded, target))

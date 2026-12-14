@@ -659,10 +659,10 @@ open class NetworkFileSystemProvider(
         } else raw
     }
 
-    override fun loopbackMime(path: String): String = mimeOf(path)
+    override fun loopbackMime(path: String): String = netFsMimeOf(path)
 
     override fun loopbackThumbnail(path: String, size: ThumbnailSize): ByteArray? {
-        val mime = mimeOf(path)
+        val mime = netFsMimeOf(path)
         val fileSize = runCatching {
             withReconnectOnFailure { backend.fileSize(requireConnection(), path) }
         }.getOrDefault(0L)
@@ -1068,11 +1068,6 @@ open class NetworkFileSystemProvider(
 
     // === Helpers ===
 
-    private val mediaExtensions = setOf(
-        "jpg", "jpeg", "png", "gif", "webp", "bmp", "heif", "heic", "hif", "avif",
-        "mp4", "mkv", "mov", "avi", "webm", "3gp"
-    )
-
     private fun mediaIndex(conn: NetFsConnection): NetFsMediaIndex {
         mediaIndex?.let { return it }
         return synchronized(mediaIndexLock) {
@@ -1100,7 +1095,7 @@ open class NetworkFileSystemProvider(
             listDirWithRetry(path).forEach { entry ->
                 if (entry.isDirectory) {
                     pending.addLast(entry.relativePath)
-                } else if (entry.name.substringAfterLast('.', "").lowercase() in mediaExtensions) {
+                } else if (entry.name.substringAfterLast('.', "").lowercase() in NETFS_MEDIA_EXTENSIONS) {
                     media.add(entry)
                 }
             }
@@ -1158,23 +1153,6 @@ open class NetworkFileSystemProvider(
         block()
     }
 
-    private fun mimeOf(path: String): String = when (path.substringAfterLast('.', "").lowercase()) {
-        "jpg", "jpeg" -> "image/jpeg"
-        "png" -> "image/png"
-        "gif" -> "image/gif"
-        "webp" -> "image/webp"
-        "bmp" -> "image/bmp"
-        "heif", "heic", "hif" -> "image/heif"
-        "avif" -> "image/avif"
-        "mp4" -> "video/mp4"
-        "mkv" -> "video/x-matroska"
-        "mov" -> "video/quicktime"
-        "avi" -> "video/x-msvideo"
-        "webm" -> "video/webm"
-        "3gp" -> "video/3gpp"
-        else -> "application/octet-stream"
-    }
-
     private companion object {
         const val SCAN_LIST_RETRIES = 3
         const val SCAN_RETRY_DELAY_MILLIS = 250L
@@ -1210,7 +1188,7 @@ open class NetworkFileSystemProvider(
             label = name,
             path = relativePath,
             relativePath = relativePath.substringBeforeLast('/', ""),
-            mimeType = mimeOf(name),
+            mimeType = netFsMimeOf(name),
             timestamp = ts,
             size = size,
             syncState = SyncState.REMOTE_ONLY,
