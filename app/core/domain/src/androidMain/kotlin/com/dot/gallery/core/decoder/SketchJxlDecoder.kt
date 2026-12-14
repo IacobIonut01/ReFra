@@ -10,6 +10,7 @@ import com.github.panpf.sketch.request.RequestContext
 import com.github.panpf.sketch.request.get
 import com.github.panpf.sketch.source.DataSource
 import com.dot.gallery.core.decoder.SketchJxlDecoder.Factory.Companion.JXL_MIMETYPE
+import com.dot.gallery.core.decoder.format.ImageFormatSniffer
 
 
 
@@ -30,8 +31,8 @@ class SketchJxlDecoder(
         override val sortWeight: Int = 0
 
         override fun create(requestContext: RequestContext, fetchResult: FetchResult): Decoder? {
-            val mimeType = requestContext.request.extras?.get("realMimeType") as String? ?: return null
-            return if (mimeType.contains(JXL_MIMETYPE)) {
+            val mimeType = requestContext.request.extras?.get("realMimeType") as String?
+            return if (accepts(mimeType, fetchResult.headerBytes)) {
                 SketchJxlDecoder(requestContext, fetchResult.dataSource)
             } else {
                 null
@@ -51,6 +52,15 @@ class SketchJxlDecoder(
 
         companion object {
             const val JXL_MIMETYPE = "image/jxl"
+
+            /**
+             * Accepts a request only when the caller says JXL and the bytes are JXL. A remote
+             * preview carries the original's MIME but is generated as JPEG, so it falls through
+             * to Sketch's default decoder.
+             */
+            fun accepts(realMimeType: String?, header: ByteArray): Boolean =
+                realMimeType?.contains(JXL_MIMETYPE) == true &&
+                    ImageFormatSniffer.isJxl(header, header.size)
         }
 
     }

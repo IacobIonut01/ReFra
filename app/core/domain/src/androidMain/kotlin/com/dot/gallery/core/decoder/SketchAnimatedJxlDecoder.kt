@@ -41,8 +41,8 @@ class SketchAnimatedJxlDecoder(
         override val sortWeight: Int = 0
 
         override fun create(requestContext: RequestContext, fetchResult: FetchResult): Decoder? {
-            val mimeType = requestContext.request.extras?.get("realMimeType") as String? ?: return null
-            return if (mimeType.contains(JXL_MIMETYPE)) {
+            val mimeType = requestContext.request.extras?.get("realMimeType") as String?
+            return if (SketchJxlDecoder.Factory.accepts(mimeType, fetchResult.headerBytes)) {
                 SketchAnimatedJxlDecoder(requestContext, fetchResult.dataSource)
             } else {
                 null

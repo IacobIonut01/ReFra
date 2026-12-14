@@ -50,8 +50,8 @@ class SandboxedSketchJxlDecoder(
         override fun create(requestContext: RequestContext, fetchResult: FetchResult): Decoder? {
             val context = requestContext.sketch.context
             if (!SandboxedDecoderHolder.isEnabled(context)) return null
-            val mimeType = requestContext.request.extras?.get("realMimeType") as String? ?: return null
-            return if (mimeType.contains(JXL_MIMETYPE)) {
+            val mimeType = requestContext.request.extras?.get("realMimeType") as String?
+            return if (SketchJxlDecoder.Factory.accepts(mimeType, fetchResult.headerBytes)) {
                 SandboxedSketchJxlDecoder(requestContext, fetchResult.dataSource)
             } else {
                 null
