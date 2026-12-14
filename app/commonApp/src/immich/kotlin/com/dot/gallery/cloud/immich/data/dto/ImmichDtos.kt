@@ -41,6 +41,14 @@ data class ImmichAssetDto(
     val checksum: String? = null,
     @SerializedName("resized") val resized: Boolean = true
 ) {
+    /**
+     * False for `hidden` assets (the video half of a motion or live photo, linked by its photo's
+     * livePhotoVideoId) and `locked` assets (Locked Folder). Neither belongs in the synced library.
+     */
+    val isLibraryAsset: Boolean
+        get() = !visibility.equals("hidden", ignoreCase = true) &&
+            !visibility.equals("locked", ignoreCase = true)
+
     fun toCloudMediaEntity(serverConfigId: Long, baseUrl: String): CloudMediaEntity {
         val mimeType = originalMimeType ?: if (type == "VIDEO") "video/mp4" else "image/jpeg"
         val timestamp = parseIsoTimestamp(fileCreatedAt ?: localDateTime ?: "")
@@ -63,7 +71,7 @@ data class ImmichAssetDto(
             height = exifInfo?.exifImageHeight ?: 0,
             duration = duration,
             favorite = isFavorite,
-            trashed = isTrashed || visibility.equals("HIDDEN", ignoreCase = true),
+            trashed = isTrashed,
             archived = isArchived || visibility.equals("ARCHIVE", ignoreCase = true),
             syncState = SyncState.REMOTE_ONLY,
             contentHash = checksum,

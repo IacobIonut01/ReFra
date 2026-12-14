@@ -75,12 +75,32 @@ class MediaHandlerImpl @Inject constructor(
             ?.takeIf { it.providerType == providerType }
     }
 
+    /**
+     * Splits this list into items allowed to change and cloud items whose account is read-only.
+     * Each account's config is looked up once per call.
+     */
+    private suspend fun <T : Media> List<T>.partitionReadOnlyCloud(operation: String): Pair<List<T>, List<T>> {
+        val configIds = mapNotNull { extractCloudInfo(it)?.third }.distinct()
+        val readOnly = configIds.filter { cloudServerConfigDao.getById(it)?.readOnlyMode == true }.toSet()
+        if (readOnly.isEmpty()) return this to emptyList()
+        val (blocked, allowed) = partition { media -> extractCloudInfo(media)?.third?.let { it in readOnly } == true }
+        blocked.forEach { media ->
+            printWarn(
+                tag = "media-ops",
+                message = "skipped $operation on read-only cloud item",
+                ctx = mapOf("provider" to (extractCloudInfo(media)?.first ?: "unknown")),
+            )
+        }
+        return allowed to blocked
+    }
+
     override suspend fun <T : Media> toggleFavorite(
         result: ActivityResultLauncher<IntentSenderRequest>,
         mediaList: List<T>,
         favorite: Boolean
     ) = withLogScope("media-ops") {
-        val (cloudMedia, localMedia) = mediaList.partition { it.isCloud }
+        val (allowed, _) = mediaList.partitionReadOnlyCloud("favorite")
+        val (cloudMedia, localMedia) = allowed.partition { it.isCloud }
         if (localMedia.isNotEmpty()) {
             repository.toggleFavorite(result, localMedia, favorite)
         }
@@ -123,7 +143,8 @@ class MediaHandlerImpl @Inject constructor(
         mediaList: List<T>,
         trash: Boolean
     ): MediaMutationResult = withLogScope("media-ops") {
-        val (cloudMedia, localMedia) = mediaList.partition { it.isCloud }
+        val (allowed, blocked) = mediaList.partitionReadOnlyCloud(if (trash) "trash" else "restore")
+        val (cloudMedia, localMedia) = allowed.partition { it.isCloud }
 
         if (cloudMedia.isNotEmpty()) {
             withContext(Dispatchers.IO) {
@@ -158,7 +179,7 @@ class MediaHandlerImpl @Inject constructor(
             }
         }
 
-        if (localMedia.isNotEmpty()) {
+        val mutation = if (localMedia.isNotEmpty()) {
             repository.trashMedia(result, localMedia, trash).also { result_ ->
                 // Trashed media leaves the feature pool — drop it from the
                 // remote index too (restores re-index via the next scan).
@@ -169,6 +190,7 @@ class MediaHandlerImpl @Inject constructor(
         } else {
             MediaMutationResult.COMPLETED
         }
+        if (blocked.isNotEmpty()) MediaMutationResult.FAILED else mutation
     }
 
     override suspend fun <T : Media> addMedia(vault: Vault, media: T) {
@@ -200,7 +222,8 @@ class MediaHandlerImpl @Inject constructor(
         result: ActivityResultLauncher<IntentSenderRequest>,
         mediaList: List<T>
     ): MediaMutationResult = withLogScope("media-ops") {
-        val (cloudMedia, localMedia) = mediaList.partition { it.isCloud }
+        val (allowed, blocked) = mediaList.partitionReadOnlyCloud("delete")
+        val (cloudMedia, localMedia) = allowed.partition { it.isCloud }
         val deletedCloudIds = mutableListOf<Long>()
         val cloudDeleted = withContext(Dispatchers.IO) {
             cloudMedia.map { media ->
@@ -233,7 +256,7 @@ class MediaHandlerImpl @Inject constructor(
             if (localResult == MediaMutationResult.COMPLETED) localMedia.map { it.id }
             else emptyList()
         indexMirror.onMediaDeleted(deletedIds)
-        if (cloudDeleted) localResult else MediaMutationResult.FAILED
+        if (cloudDeleted && blocked.isEmpty()) localResult else MediaMutationResult.FAILED
     }
 
     override suspend fun <T : Media> renameMedia(
