@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Rect
+import android.graphics.BitmapFactory
 import android.net.Uri
 import android.widget.Toast
 import com.dot.gallery.core.ml.CutoutHelper
@@ -23,6 +24,7 @@ import com.github.panpf.sketch.asBitmapOrNull
 import com.github.panpf.sketch.cache.CachePolicy
 import com.github.panpf.sketch.request.ImageRequest
 import com.github.panpf.sketch.resize.Precision
+import com.github.panpf.sketch.util.Size
 import com.github.panpf.sketch.sketch
 import com.dot.gallery.feature.editor.bake.EditReplay
 import com.dot.gallery.feature.editor.bake.NativeHeifEncoder
@@ -111,6 +113,7 @@ import com.dot.gallery.domain.util.isRaw
 import com.dot.gallery.core.logging.printDebug
 import com.dot.gallery.feature.editor.util.resizeBitmap
 import com.dot.gallery.core.logging.printError
+import com.dot.gallery.core.logging.printWarn
 import com.dot.gallery.feature.editor.generated.resources.Res
 import com.dot.gallery.feature.editor.generated.resources.cutout_init_failed
 import com.dot.gallery.feature.editor.generated.resources.cutout_no_object
@@ -1153,6 +1156,13 @@ class EditViewModel @Inject constructor(
         return null
     }
 
+    /** Source dimensions from the header alone, or null when the platform cannot read them. */
+    private fun probeSourceSize(context: Context, uri: Uri): Pair<Int, Int>? = runCatching {
+        val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
+        if (options.outWidth > 0 && options.outHeight > 0) options.outWidth to options.outHeight else null
+    }.getOrNull()
+
     private suspend fun bakeFullRes(context: Context, snapshot: SaveSnapshot): Bitmap? {
         // RAW: demosaic the full recipe (base + tone) at full resolution, then replay the
         // crop/filter/markup recipe on top. RAW isn't tiled-decodable, so this is the only path.
@@ -1183,8 +1193,27 @@ class EditViewModel @Inject constructor(
             printError("Tiled bake failed, falling back to whole-image replay: ${e.message}")
         }
         val fullRes = try {
+            // Sketch resizes to the display size unless told otherwise, so the bake decodes the
+            // original; it is capped only when the source would not fit the heap beside its replay.
+            val source = probeSourceSize(context, mediaUri)
+            val cap = source?.let { (w, h) ->
+                fullResBakeCap(w, h, Runtime.getRuntime().maxMemory())
+            }
+            if (source != null && cap != null) {
+                printWarn(
+                    "editor.save",
+                    "Full-res bake capped to fit the heap",
+                    ctx = mapOf(
+                        "source" to "${source.first}x${source.second}",
+                        "capped" to "${cap.first}x${cap.second}",
+                        "maxHeapMb" to (Runtime.getRuntime().maxMemory() shr 20).toString(),
+                    ),
+                )
+            }
             context.sketch.execute(
                 ImageRequest(context, mediaUri.toString()) {
+                    if (cap != null) size(cap.first, cap.second) else size(Size.Origin)
+                    setExtra("realMimeType", snapshot.media.mimeType)
                     memoryCachePolicy(CachePolicy.DISABLED)
                     resultCachePolicy(CachePolicy.DISABLED)
                     downloadCachePolicy(CachePolicy.DISABLED)
