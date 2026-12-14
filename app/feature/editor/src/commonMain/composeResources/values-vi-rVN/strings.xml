@@ -65,4 +65,5 @@
     <string name="editor_mosaic_faces">Những khuôn mặt khảm</string>
     <string name="cutout_no_object">Không phát hiện thấy vật thể nào khi nhấn và giữ</string>
     <string name="cutout_init_failed">Không thể khởi tạo công cụ cắt</string>
+    <string name="edited_folder_name">Đã chỉnh sửa</string>
 </resources>

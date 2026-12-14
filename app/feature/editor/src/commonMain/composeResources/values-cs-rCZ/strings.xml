@@ -65,4 +65,5 @@
     <string name="editor_mosaic_faces">Mozaikové tváře</string>
     <string name="cutout_no_object">Při dlouhém stisknutí nebyl detekován žádný objekt</string>
     <string name="cutout_init_failed">Nepodařilo se inicializovat modul pro výřez</string>
+    <string name="edited_folder_name">Upravené</string>
 </resources>

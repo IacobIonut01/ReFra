@@ -65,4 +65,5 @@
     <string name="editor_mosaic_faces">Мозаечни лица</string>
     <string name="cutout_no_object">При продължително натискане не е открит никакъв обект</string>
     <string name="cutout_init_failed">Не успях да инициализирам Cutout Engine</string>
+    <string name="edited_folder_name">Редактирани</string>
 </resources>

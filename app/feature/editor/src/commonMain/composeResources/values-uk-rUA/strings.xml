@@ -65,4 +65,5 @@
     <string name="editor_mosaic_faces">Мозаїчні обличчя</string>
     <string name="cutout_no_object">Під час тривалого натискання об’єкт не виявлено</string>
     <string name="cutout_init_failed">Не вдалося ініціалізувати механізм вирізання</string>
+    <string name="edited_folder_name">Відредаговані</string>
 </resources>

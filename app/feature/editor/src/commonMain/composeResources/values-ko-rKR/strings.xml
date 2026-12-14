@@ -65,4 +65,5 @@
     <string name="editor_mosaic_faces">모자이크 얼굴들</string>
     <string name="cutout_no_object">길게 눌렀을 때 감지된 객체가 없음</string>
     <string name="cutout_init_failed">컷아웃 엔진 초기화에 실패했습니다.</string>
+    <string name="edited_folder_name">편집됨</string>
 </resources>

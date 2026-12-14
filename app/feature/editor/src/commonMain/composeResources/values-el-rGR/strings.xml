@@ -65,4 +65,5 @@
     <string name="editor_mosaic_faces">Πρόσωπα σε μωσαϊκό</string>
     <string name="cutout_no_object">Δεν εντοπίστηκε αντικείμενο κατά τη διάρκεια παρατεταμένου πατήματος</string>
     <string name="cutout_init_failed">Αποτυχία αρχικοποίησης του μηχανισμού αποκοπής</string>
+    <string name="edited_folder_name">Επεξεργασμένες</string>
 </resources>

@@ -55,4 +55,5 @@
     <string name="editor_brush_size">ଆକାର</string>
     <string name="editor_brush_strength">ଶକ୍ତି</string>
     <string name="editor_blur_faces">ମୁହଁ ଧୁସର କରନ୍ତୁ</string>
+    <string name="edited_folder_name">ସମ୍ପାଦିତ</string>
 </resources>

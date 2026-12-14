@@ -65,4 +65,5 @@
     <string name="editor_mosaic_faces">Mozaik lica</string>
     <string name="cutout_no_object">Pri dugom pritisku nije detektiran nijedan objekt.</string>
     <string name="cutout_init_failed">Nije uspjelo inicijalizirati motor za izrezivanje</string>
+    <string name="edited_folder_name">Uređeno</string>
 </resources>

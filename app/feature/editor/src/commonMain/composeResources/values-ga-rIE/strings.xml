@@ -65,4 +65,5 @@
     <string name="editor_mosaic_faces">Aghaidheanna mósaice</string>
     <string name="cutout_no_object">Níor braitheadh aon rud faoi bhrú fada.</string>
     <string name="cutout_init_failed">Theip ar an inneall gearrtha a thúsú</string>
+    <string name="edited_folder_name">Curtha in eagar</string>
 </resources>

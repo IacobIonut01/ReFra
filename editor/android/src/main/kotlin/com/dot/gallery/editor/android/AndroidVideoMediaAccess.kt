@@ -2,6 +2,7 @@ package com.dot.gallery.editor.android
 
 import android.content.ContentValues
 import android.content.Context
+import android.os.Environment
 import android.provider.MediaStore
 import com.dot.gallery.editor.core.model.PixelSize
 import com.dot.gallery.editor.core.model.VideoSequence
@@ -40,7 +41,7 @@ import kotlinx.coroutines.withContext
 /**
  * Android [VideoMediaAccess] over the packaged FFmpeg runtime: probes and
  * decodes through the shared video-codec readers, and exports a cut sequence
- * into `Movies/ReFra` via MediaStore.
+ * into `Movies/<EditorExportDispatch.folderName>` (default `Movies/ReFra`) via MediaStore.
  *
  * Export mirrors the photo contract: encode into a private
  * `cache/editor/exports` staging file, fsync, reopen-and-verify the streams,
@@ -281,7 +282,7 @@ class AndroidVideoMediaAccess(
 
     /**
      * Copies the staged file into a pending `MediaStore.Video` row under
-     * `Movies/ReFra`, then — inside one non-cancellable commit — flips
+     * `Movies/<folder>` (see [EditorExportDispatch.folderName]), then — inside one non-cancellable commit — flips
      * `IS_PENDING` off (the update must affect exactly one row), invokes the
      * [onPublished] receipt and returns the result. Any failure removes the
      * inserted row.
@@ -294,10 +295,11 @@ class AndroidVideoMediaAccess(
         onPublished: (VideoExportResult) -> Unit
     ): VideoExportResult {
         val contentResolver = appContext.contentResolver
+        val relativePath = "${Environment.DIRECTORY_MOVIES}/${EditorExportDispatch.folderName()}"
         val values = ContentValues().apply {
             put(MediaStore.Video.Media.DISPLAY_NAME, outputName(displayName))
             put(MediaStore.Video.Media.MIME_TYPE, MIME_MP4)
-            put(MediaStore.Video.Media.RELATIVE_PATH, "Movies/ReFra")
+            put(MediaStore.Video.Media.RELATIVE_PATH, relativePath)
             put(MediaStore.Video.Media.IS_PENDING, 1)
         }
         val uri = contentResolver.insert(

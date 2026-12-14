@@ -15,6 +15,12 @@ import com.dot.gallery.editor.render.video.VideoExportResult
  */
 object EditorExportDispatch {
 
+    const val DEFAULT_FOLDER_NAME = "ReFra"
+
+    /** Folder under Pictures/ and Movies/ for exported copies; the host may localize it. */
+    @Volatile
+    var folderName: suspend () -> String = { DEFAULT_FOLDER_NAME }
+
     fun interface Photo {
         suspend fun export(
             document: PhotoDocument,

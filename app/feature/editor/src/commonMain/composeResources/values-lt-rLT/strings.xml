@@ -65,4 +65,5 @@
     <string name="editor_mosaic_faces">Mozaikiniai veidai</string>
     <string name="cutout_no_object">Ilgai paspaudus neaptiktas joks objektas</string>
     <string name="cutout_init_failed">Nepavyko inicijuoti „Cutout“ variklio</string>
+    <string name="edited_folder_name">Redaguota</string>
 </resources>

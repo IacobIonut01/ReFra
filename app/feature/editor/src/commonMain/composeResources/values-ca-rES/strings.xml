@@ -65,4 +65,5 @@
     <string name="editor_mosaic_faces">Mosaic de cares</string>
     <string name="cutout_no_object">No es detecta cap objecte amb la premsa llarga.</string>
     <string name="cutout_init_failed">Inicialització fallida del motor de retall</string>
+    <string name="edited_folder_name">Editades</string>
 </resources>

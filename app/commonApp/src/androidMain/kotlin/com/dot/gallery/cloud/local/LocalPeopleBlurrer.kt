@@ -10,10 +10,10 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Rect
-import android.os.Environment
 import com.dot.gallery.data.dao.DetectedFaceDao
 import com.dot.gallery.core.MediaHandler
 import com.dot.gallery.core.decoder.format.ImageReencoder
+import com.dot.gallery.feature.editor.EditedFolder
 import com.dot.gallery.domain.model.editor.MarkupBrush
 import com.dot.gallery.data.repository.MediaRepository
 import com.dot.gallery.domain.util.getUri
@@ -81,7 +81,7 @@ class LocalPeopleBlurrer @Inject constructor(
                     writeFormat = ImageReencoder.ImageWriteFormat.JPEG,
                     config = ImageReencoder.ReencodeConfig(),
                     mimeType = "image/jpeg",
-                    relativePath = Environment.DIRECTORY_PICTURES + "/Edited",
+                    relativePath = EditedFolder.relativePath(),
                     displayName = "${media.label.substringBeforeLast('.')}_blurred.jpg"
                 )
                 src.recycle()

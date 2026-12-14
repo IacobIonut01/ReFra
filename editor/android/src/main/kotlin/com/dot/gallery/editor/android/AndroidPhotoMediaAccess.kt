@@ -13,6 +13,7 @@ import android.graphics.BitmapFactory
 import android.graphics.BitmapRegionDecoder
 import android.net.Uri
 import android.os.Build
+import android.os.Environment
 import android.os.ParcelFileDescriptor
 import android.provider.MediaStore
 import android.provider.OpenableColumns
@@ -58,7 +59,7 @@ import kotlinx.coroutines.withContext
 /**
  * Android [PhotoMediaAccess]: opens `content://` and `file://` photos through
  * [ParcelFileDescriptor] + [BitmapRegionDecoder] and exports edited copies
- * into `Pictures/ReFra` via MediaStore.
+ * into `Pictures/<EditorExportDispatch.folderName>` (default `Pictures/ReFra`) via MediaStore.
  *
  * Sources are probed by magic bytes (JPEG `FF D8`, PNG signature) — declared
  * MIME is not trusted. Non-seekable sources (pipe-backed `content://`
@@ -881,13 +882,14 @@ class AndroidPhotoMediaAccess(
         onPublished: (PhotoExportResult) -> Unit
     ): PhotoExportResult {
         val resolver = appContext.contentResolver
+        val relativePath = "${Environment.DIRECTORY_PICTURES}/${EditorExportDispatch.folderName()}"
         val values = ContentValues().apply {
             put(
                 MediaStore.Images.Media.DISPLAY_NAME,
                 outputName(displayName, outputFormat.extension)
             )
             put(MediaStore.Images.Media.MIME_TYPE, outputFormat.mimeType)
-            put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/ReFra")
+            put(MediaStore.Images.Media.RELATIVE_PATH, relativePath)
             put(MediaStore.Images.Media.IS_PENDING, 1)
         }
         val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)

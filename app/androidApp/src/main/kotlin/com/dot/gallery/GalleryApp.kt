@@ -21,6 +21,7 @@ import com.dot.gallery.core.workers.requeueUpgradedOcrPacks
 import com.dot.gallery.editor.GalleryEditorExportBridge
 import com.dot.gallery.editor.GalleryRawDecoder
 import com.dot.gallery.editor.android.EditorExportDispatch
+import com.dot.gallery.feature.editor.EditedFolder
 import com.dot.gallery.editor.android.EditorRawDispatch
 import com.dot.gallery.core.work.workScheduler
 import dev.brewkits.kmpworkmanager.KmpWorkManager
@@ -297,6 +298,7 @@ class GalleryApp : Application(), SingletonSketch.Factory, ComponentOwner {
                 EditorExportBridgeHolder.bridge = bridge
                 EditorExportDispatch.photo = bridge
                 EditorExportDispatch.video = bridge
+                EditorExportDispatch.folderName = { EditedFolder.name() }
                 EditorRawDispatch.decoder = GalleryRawDecoder
             }
         }

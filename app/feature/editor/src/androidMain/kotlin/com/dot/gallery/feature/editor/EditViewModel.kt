@@ -5,7 +5,6 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Rect
 import android.net.Uri
-import android.os.Environment
 import android.widget.Toast
 import com.dot.gallery.core.ml.CutoutHelper
 import com.dot.gallery.core.ml.ModelGroup
@@ -1750,7 +1749,7 @@ class EditViewModel @Inject constructor(
             )
             val writeFormat = output.writeFormat
             val config = reencodeConfigForSource(snapshot.media)
-            val relativePath = Environment.DIRECTORY_PICTURES + "/Edited"
+            val relativePath = EditedFolder.relativePath()
 
             // Fast path: stream the full-res result straight into a native tiled/scanline encoder.
             val streamWriter = streamingWriter(snapshot, writeFormat, config)
@@ -1803,7 +1802,7 @@ class EditViewModel @Inject constructor(
             val bytes = snapshot.rawBytes ?: return@launchSingleFlightSave false
             val params = snapshot.rawParams ?: return@launchSingleFlightSave false
             val displayName = EditorOutputPolicy.rawCopy(snapshot.media.label, format)
-            val relativePath = Environment.DIRECTORY_PICTURES + "/Edited"
+            val relativePath = EditedFolder.relativePath()
 
             if (format.isTiff) {
                 val savedUri = context.contentResolver.saveImageStreaming(
@@ -1911,7 +1910,7 @@ class EditViewModel @Inject constructor(
                     bitmap = bitmap,
                     writeFormat = writeFormat,
                     config = config,
-                    relativePath = Environment.DIRECTORY_PICTURES + "/Edited",
+                    relativePath = EditedFolder.relativePath(),
                     displayName = media.label,
                     mimeType = writeFormat.mimeType,
                 )

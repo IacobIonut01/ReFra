@@ -65,4 +65,5 @@
     <string name="editor_mosaic_faces">Мозаичные лица</string>
     <string name="cutout_no_object">При длительном нажатии объект не обнаружен</string>
     <string name="cutout_init_failed">Не удалось инициализировать модуль вырезания</string>
+    <string name="edited_folder_name">Отредактированные</string>
 </resources>
