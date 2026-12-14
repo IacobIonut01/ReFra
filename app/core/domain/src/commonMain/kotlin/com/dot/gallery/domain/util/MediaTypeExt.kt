@@ -56,7 +56,7 @@ val Media.volume: String
  */
 val Media.readUriOnly: Boolean get() = albumID == -99L && albumLabel == "" && this is UriMedia
 
-val Media.isVideo: Boolean get() = mimeType.startsWith("video/") && duration != null
+val Media.isVideo: Boolean get() = mimeType.startsWith("video/")
 
 val Media.isImage: Boolean get() = mimeType.startsWith("image/")
 

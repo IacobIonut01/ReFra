@@ -144,6 +144,8 @@ kotlin {
             api(libs.androidx.media3.session)
             api(libs.androidx.media3.exoplayer.dash)
             api(libs.androidx.media3.exoplayer.hls)
+            api(libs.androidx.media3.inspector)
+            api(libs.androidx.media3.inspector.frame)
 
             api(libs.androidx.exifinterface)
             api(libs.metadata.extractor)
@@ -178,10 +180,6 @@ kotlin {
                 api(libs.retrofit)
                 api(libs.retrofit.kotlinx.serialization)
                 api(libs.retrofit.converter.gson)
-            }
-            if (includeSmb || includeNfs) {
-                api(libs.androidx.media3.inspector)
-                api(libs.androidx.media3.inspector.frame)
             }
             if (includeSmb) {
                 api(libs.smbj)

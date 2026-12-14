@@ -50,6 +50,7 @@ import com.dot.gallery.core.decoder.glide.PsdBitmapDecoder
 import com.dot.gallery.core.decoder.glide.Jp2BitmapDecoder
 import com.dot.gallery.core.decoder.glide.SvgBitmapDecoder
 import com.dot.gallery.core.decoder.glide.TiffMimeInputStreamDecoder
+import com.dot.gallery.core.decoder.glide.VideoFrameFallbackModelLoader
 import com.dot.gallery.core.decoder.glide.RawMimeInputStreamDecoder
 import com.dot.gallery.core.decoder.glide.StreamingEncryptedVideoFrameDecoder
 import java.io.File
@@ -309,6 +310,12 @@ class GlideModule: AppGlideModule() {
             EncryptedMediaStream::class.java,
             Bitmap::class.java,
             EncryptedGenericImageDecoder(pool)
+        )
+        // Last resort for MediaStore videos every platform loader failed on; appended so it only runs after them.
+        registry.append(
+            Uri::class.java,
+            Bitmap::class.java,
+            VideoFrameFallbackModelLoader.Factory(context)
         )
     }
 

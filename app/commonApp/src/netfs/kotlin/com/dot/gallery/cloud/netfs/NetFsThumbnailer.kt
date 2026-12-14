@@ -9,26 +9,16 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.media.MediaMetadataRetriever
-import android.os.Handler
-import android.os.HandlerThread
-import androidx.annotation.OptIn
 import androidx.exifinterface.media.ExifInterface
-import androidx.media3.common.MediaItem
-import androidx.media3.common.util.UnstableApi
-import androidx.media3.inspector.frame.FrameExtractor
 import com.dot.gallery.cloud.core.CloudTrace
 import com.dot.gallery.cloud.core.ThumbnailSize
 import com.dot.gallery.core.decoder.SketchHeifDecoder
 import com.dot.gallery.core.decoder.format.HeifDecodeEngine
-import com.google.common.util.concurrent.ListenableFuture
+import com.dot.gallery.core.decoder.media3VideoFrame
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.Executor
 import java.util.concurrent.Semaphore
-import java.util.concurrent.TimeUnit
-import java.util.concurrent.atomic.AtomicReference
 import com.dot.gallery.domain.uri.path
 import com.dot.gallery.cloud.image.firstAvailableVideoFrame
 
@@ -49,9 +39,6 @@ internal object NetFsThumbnailer {
     private const val MEDIA3_FRAME_TIMEOUT_SECONDS = 15L
     private const val HEIF_CONCURRENT_DECODES = 2
     private val heifPermits = Semaphore(HEIF_CONCURRENT_DECODES)
-    private val media3Thread by lazy { HandlerThread("NetFsMedia3Frame").apply { start() } }
-    private val media3Handler by lazy { Handler(media3Thread.looper) }
-    private val media3Executor by lazy { Executor { command -> media3Handler.post(command) } }
 
     fun targetDimension(size: ThumbnailSize): Int =
         if (size == ThumbnailSize.THUMBNAIL) 256 else 1024
@@ -113,53 +100,9 @@ internal object NetFsThumbnailer {
             runCatching { retriever.release() }
         }
         val frame = platformFrame ?: CloudTrace.time("NetFsThumbnailer Media3 video frame") {
-            media3Frame(context, url)
+            media3VideoFrame(context, url, MEDIA3_FRAME_TIMEOUT_SECONDS)
         }
         return frame?.let { encode(scaleBitmap(it, targetDimension(size))) }
-    }
-
-    @OptIn(UnstableApi::class)
-    private fun media3Frame(context: Context, url: String): Bitmap? {
-        val completed = CountDownLatch(1)
-        val result = AtomicReference<Bitmap?>()
-        val extractorRef = AtomicReference<FrameExtractor?>()
-        val futureRef = AtomicReference<ListenableFuture<FrameExtractor.Frame>?>()
-        if (!media3Handler.post {
-                try {
-                    val extractor = FrameExtractor.Builder(
-                        context.applicationContext,
-                        MediaItem.fromUri(url)
-                    ).build()
-                    extractorRef.set(extractor)
-                    val future = extractor.thumbnail
-                    futureRef.set(future)
-                    future.addListener(
-                        {
-                            result.set(runCatching { future.get().bitmap }.getOrNull())
-                            runCatching { extractorRef.getAndSet(null)?.close() }
-                            completed.countDown()
-                        },
-                        media3Executor
-                    )
-                } catch (_: Exception) {
-                    runCatching { extractorRef.getAndSet(null)?.close() }
-                    completed.countDown()
-                }
-            }) return null
-        val finished = try {
-            completed.await(MEDIA3_FRAME_TIMEOUT_SECONDS, TimeUnit.SECONDS)
-        } catch (_: InterruptedException) {
-            Thread.currentThread().interrupt()
-            false
-        }
-        if (!finished) {
-            media3Handler.post {
-                futureRef.getAndSet(null)?.cancel(true)
-                runCatching { extractorRef.getAndSet(null)?.close() }
-            }
-            return null
-        }
-        return result.get()
     }
 
     private fun downscale(bytes: ByteArray, target: Int): ByteArray? {
