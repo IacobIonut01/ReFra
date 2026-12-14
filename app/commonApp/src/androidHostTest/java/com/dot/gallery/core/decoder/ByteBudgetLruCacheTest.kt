@@ -1,5 +1,6 @@
 package com.dot.gallery.core.decoder
 
+import java.util.concurrent.ConcurrentLinkedQueue
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -69,5 +70,35 @@ class ByteBudgetLruCacheTest {
         assertTrue(cache.get("owner2/0") != null)
         assertEquals(10L, cache.sizeBytes())
         assertEquals(1, cache.size())
+    }
+
+    @Test
+    fun concurrentPutAndGetKeepTotalsConsistent() {
+        val budget = 4_000L
+        val cache = cache(budget)
+        val failures = ConcurrentLinkedQueue<Throwable>()
+        val threads = (0 until 8).map { t ->
+            Thread {
+                try {
+                    for (i in 0 until 500) {
+                        val key = "t$t/${i % 40}"
+                        cache.put(key, ByteArray(16 + (i % 7)))
+                        cache.get(key)
+                        cache.get("t${(t + 1) % 8}/${i % 40}")
+                        if (cache.sizeBytes() > budget) error("budget exceeded: ${cache.sizeBytes()}")
+                    }
+                } catch (e: Throwable) {
+                    failures += e
+                }
+            }
+        }
+        threads.forEach { it.start() }
+        threads.forEach { it.join() }
+
+        assertTrue("failures: $failures", failures.isEmpty())
+        assertTrue(cache.sizeBytes() <= budget)
+        val present = (0 until 8).flatMap { t -> (0 until 40).mapNotNull { cache.get("t$t/$it") } }
+        assertEquals(present.sumOf { it.size.toLong() }, cache.sizeBytes())
+        assertEquals(present.size, cache.size())
     }
 }
