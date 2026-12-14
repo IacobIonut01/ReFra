@@ -177,6 +177,9 @@ class HeifRegionDecoder(
         private var tileHeight = 0
         private var numColumns = 0
         private var numRows = 0
+        // Padding libheif leaves left/above the grid after rotation or clap (see NativeHeifTiler.getInfo).
+        private var gridOffsetX = 0
+        private var gridOffsetY = 0
 
         // Hardware mode: platform BitmapRegionDecoder.
         private var regionDecoder: BitmapRegionDecoder? = null
@@ -209,6 +212,8 @@ class HeifRegionDecoder(
                 }
                 runCatching { regionDecoder?.recycle() }
                 regionDecoder = null
+                gridOffsetX = 0
+                gridOffsetY = 0
                 hardwareExif = null
                 // Drop the reference; the contents bitmap and any per-tile crops are GC-managed
                 // (crops copy their pixels, so they outlive this and stay valid for cached tiles).
@@ -246,7 +251,7 @@ class HeifRegionDecoder(
             if (nativeUsable) {
                 val handle = NativeHeifTiler.open(bytes)
                 val info = if (handle != 0L) NativeHeifTiler.getInfo(handle) else null
-                if (handle != 0L && info != null && info.size >= 6 &&
+                if (handle != 0L && info != null && info.size >= 9 &&
                     info[0] > 0 && info[1] > 0 && info[2] > 0 && info[3] > 0
                 ) {
                     val iw = info[0]
@@ -263,7 +268,7 @@ class HeifRegionDecoder(
                     val preferNative = lumaBits > 8 || megapixels > NATIVE_PIXEL_THRESHOLD || !platformOk
                     HeifDebug.d(
                         "ensureProbed native-open ok: ${iw}x${ih} tile=${info[2]}x${info[3]} " +
-                            "grid=${info[4]}x${info[5]} luma=$lumaBits mp=$megapixels " +
+                            "grid=${info[4]}x${info[5]} offset=${info[7]},${info[8]} luma=$lumaBits mp=$megapixels " +
                             "threshold=$NATIVE_PIXEL_THRESHOLD platformOk=$platformOk preferNative=$preferNative"
                     )
                     if (!preferNative) {
@@ -333,6 +338,8 @@ class HeifRegionDecoder(
                     tileHeight = info[3]
                     numColumns = info[4]
                     numRows = info[5]
+                    gridOffsetX = info[7]
+                    gridOffsetY = info[8]
                     probed = true
                     HeifDebug.d("mode=NATIVE tile=${tileWidth}x${tileHeight} grid=${numColumns}x${numRows}")
                     return
@@ -540,21 +547,19 @@ class HeifRegionDecoder(
             val canvas = Canvas(out)
             val paint = Paint(Paint.FILTER_BITMAP_FLAG)
 
-            val col0 = (left / tileWidth).coerceIn(0, (numColumns - 1).coerceAtLeast(0))
-            val col1 = ((right - 1) / tileWidth).coerceIn(0, (numColumns - 1).coerceAtLeast(0))
-            val row0 = (top / tileHeight).coerceIn(0, (numRows - 1).coerceAtLeast(0))
-            val row1 = ((bottom - 1) / tileHeight).coerceIn(0, (numRows - 1).coerceAtLeast(0))
+            val cols = overlappingTiles(left, right, tileWidth, gridOffsetX, numColumns)
+            val rows = overlappingTiles(top, bottom, tileHeight, gridOffsetY, numRows)
 
-            val tiles = nativeTiles(row0..row1, col0..col1)
+            val tiles = nativeTiles(rows, cols)
             var anyDrawn = false
-            for (ty in row0..row1) {
-                for (tx in col0..col1) {
+            for (ty in rows) {
+                for (tx in cols) {
                     val tileBmp = tiles[tx to ty] ?: continue
                     val tw = tileBmp.width
                     val th = tileBmp.height
 
-                    val tileLeft = tx * tileWidth
-                    val tileTop = ty * tileHeight
+                    val tileLeft = tx * tileWidth - gridOffsetX
+                    val tileTop = ty * tileHeight - gridOffsetY
                     val ix0 = maxOf(left, tileLeft)
                     val iy0 = maxOf(top, tileTop)
                     val ix1 = minOf(right, tileLeft + tw)
@@ -832,6 +837,12 @@ class HeifRegionDecoder(
             val r = right.coerceIn(l, origWidth)
             val b = bottom.coerceIn(t, origHeight)
             return IntSizeCompat(((r - l) / step).coerceAtLeast(1), ((b - t) / step).coerceAtLeast(1))
+        }
+
+        /** Indices of the [count] tiles of [tileSize], the first starting at -[offset], that overlap [start] until [end]. */
+        fun overlappingTiles(start: Int, end: Int, tileSize: Int, offset: Int, count: Int): IntRange {
+            val last = (count - 1).coerceAtLeast(0)
+            return ((start + offset) / tileSize).coerceIn(0, last)..((end - 1 + offset) / tileSize).coerceIn(0, last)
         }
 
         private val SUPPORTED_MIMETYPES = setOf(

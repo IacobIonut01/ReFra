@@ -38,8 +38,10 @@ object NativeHeifTiler {
     } else 0L
 
     /**
-     * Returns [imageWidth, imageHeight, tileWidth, tileHeight, numColumns, numRows, lumaBitsPerPixel]
-     * or null. lumaBitsPerPixel > 8 indicates a 10/12-bit (HDR-capable) image.
+     * Returns [imageWidth, imageHeight, tileWidth, tileHeight, numColumns, numRows, lumaBitsPerPixel,
+     * leftOffset, topOffset] or null. The image size is the displayed size after irot/imir/clap, and
+     * tile (tx, ty) starts at (tx * tileWidth - leftOffset, ty * tileHeight - topOffset). A
+     * lumaBitsPerPixel > 8 indicates a 10/12-bit (HDR-capable) image.
      */
     fun getInfo(handle: Long): IntArray? =
         if (handle != 0L) runCatching { nativeGetInfo(handle) }.getOrNull() else null
