@@ -10,6 +10,7 @@ import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.database.ContentObserver
+import android.database.sqlite.SQLiteFullException
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.ImageDecoder
@@ -179,6 +180,8 @@ import com.dot.gallery.data.entity.applyTo
 import com.dot.gallery.domain.util.MediaStoreWriteCollection
 import com.dot.gallery.domain.util.mediaStoreWriteCollection
 import com.dot.gallery.domain.util.resolveMediaStoreVolume
+import com.dot.gallery.domain.util.VaultRestoreResult
+import com.dot.gallery.domain.util.hasRoomToRestore
 import com.dot.gallery.domain.util.vaultRestoreRelativePath
 import com.dot.gallery.domain.util.isRawFile
 import com.dot.gallery.data.entity.metadataParsingPolicy
@@ -187,6 +190,7 @@ import com.dot.gallery.domain.util.asUriMedia
 import com.dot.gallery.data.entity.toMediaMetadata
 import com.dot.gallery.domain.util.mediaStoreVolumeName
 import com.dot.gallery.core.logging.printError
+import com.dot.gallery.core.logging.printWarn
 import com.dot.gallery.core.logging.printWarning
 
 
@@ -1249,13 +1253,28 @@ class MediaRepositoryImpl(
             }
         }
 
-    override suspend fun <T : Media> restoreMedia(vault: Vault, media: T): Boolean =
+    override suspend fun <T : Media> restoreMedia(vault: Vault, media: T): VaultRestoreResult =
         withContext(Dispatchers.IO) {
             with(keychainHolder) {
                 checkVaultFolder(vault)
                 return@withContext try {
                     val encFile = vault.mediaFile(media.id)
-                    val restored: Boolean
+                    val availableBytes = minOf(
+                        context.filesDir.usableSpace,
+                        Environment.getExternalStorageDirectory().usableSpace
+                    )
+                    if (!hasRoomToRestore(encFile.length(), availableBytes)) {
+                        printWarn(
+                            TAG,
+                            "Not enough free storage to restore file: ${media.label}",
+                            ctx = mapOf(
+                                "requiredBytes" to encFile.length().toString(),
+                                "availableBytes" to availableBytes.toString()
+                            )
+                        )
+                        return@withContext VaultRestoreResult.OUT_OF_STORAGE
+                    }
+                    val restoredUri: Uri?
                     val restoreDir = vaultRestoreRelativePath(
                         mimeType = media.mimeType,
                         originalRelativePath = media.relativePath,
@@ -1263,13 +1282,13 @@ class MediaRepositoryImpl(
                     )
                     if (isPortableFile(encFile)) {
                         // Portable format: stream-decrypt directly to MediaStore
-                        restored = if (media.isRawFile) {
+                        restoredUri = if (media.isRawFile) {
                             contentResolver.saveRawStream(
                                 writeBlock = { out -> decryptPortableStream(vault, encFile, out) },
                                 displayName = media.label,
                                 mimeType = media.mimeType,
                                 relativePath = restoreDir
-                            ) != null
+                            )
                         } else if (media.isImage) {
                             // Images need bitmap decode/re-encode for format compatibility
                             contentResolver.saveRawStream(
@@ -1277,25 +1296,25 @@ class MediaRepositoryImpl(
                                 displayName = media.label,
                                 mimeType = media.mimeType,
                                 relativePath = restoreDir
-                            ) != null
+                            )
                         } else {
                             contentResolver.saveVideoStream(
                                 writeBlock = { out -> decryptPortableStream(vault, encFile, out) },
                                 displayName = media.label,
                                 mimeType = media.compatibleMimeType(),
                                 relativePath = restoreDir
-                            ) != null
+                            )
                         }
                     } else {
                         // Legacy format: in-memory decryption (only for old small files)
                         val encryptedMedia = encFile.decryptKotlin<EncryptedMedia>()
-                        restored = if (media.isRawFile) {
+                        restoredUri = if (media.isRawFile) {
                             contentResolver.saveRawImage(
                                 data = encryptedMedia.bytes,
                                 displayName = media.label,
                                 mimeType = media.mimeType,
                                 relativePath = restoreDir
-                            ) != null
+                            )
                         } else if (media.isImage) {
                             contentResolver.saveImage(
                                 bitmap = BitmapFactory.decodeByteArray(
@@ -1307,25 +1326,36 @@ class MediaRepositoryImpl(
                                 mimeType = media.compatibleMimeType(),
                                 format = media.compatibleBitmapFormat(),
                                 relativePath = restoreDir
-                            ) != null
+                            )
                         } else {
                             contentResolver.saveVideo(
                                 data = encryptedMedia.bytes,
                                 displayName = media.label,
                                 mimeType = media.compatibleMimeType(),
                                 relativePath = restoreDir
-                            ) != null
+                            )
                         }
                     }
-                    val deleted = if (restored) encFile.delete() else false
-                    if (deleted) {
-                        database.getVaultDao()
-                            .deleteMediaFromVault(vault.uuid, media.id)
+                    if (restoredUri == null) return@withContext VaultRestoreResult.FAILED
+                    try {
+                        database.getVaultDao().deleteMediaFromVault(vault.uuid, media.id)
+                    } catch (e: Exception) {
+                        runCatching { contentResolver.delete(restoredUri, null, null) }
+                            .onFailure { printError(TAG, "Failed to remove restored copy: ${media.label}", it) }
+                        throw e
                     }
-                    restored && deleted
+                    if (!encFile.delete()) {
+                        printWarn(TAG, "Restored file but could not delete its encrypted copy: ${media.label}")
+                    }
+                    VaultRestoreResult.RESTORED
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: SQLiteFullException) {
+                    printError(TAG, "Out of storage while restoring file: ${media.label}", e)
+                    VaultRestoreResult.OUT_OF_STORAGE
                 } catch (e: Exception) {
                     printError(TAG, "Failed to restore file: ${media.label}", e)
-                    false
+                    VaultRestoreResult.FAILED
                 }
             }
         }
@@ -1550,8 +1580,8 @@ class MediaRepositoryImpl(
 
     override suspend fun restoreVault(vault: Vault) {
         val media = database.getVaultDao().getMediaFromVault(vault.uuid).firstOrNull()
-        media?.forEach {
-            restoreMedia(vault, it)
+        for (item in media.orEmpty()) {
+            if (restoreMedia(vault, item) == VaultRestoreResult.OUT_OF_STORAGE) break
         }
     }
 

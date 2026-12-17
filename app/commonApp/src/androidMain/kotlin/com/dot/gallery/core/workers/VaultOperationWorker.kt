@@ -13,6 +13,7 @@ import com.dot.gallery.core.work.WorkSignals
 import com.dot.gallery.core.util.ProgressThrottler
 import com.dot.gallery.domain.model.Vault
 import com.dot.gallery.data.repository.MediaRepository
+import com.dot.gallery.domain.util.VaultRestoreResult
 import com.dot.gallery.domain.util.getUri
 import dev.brewkits.kmpworkmanager.annotations.Worker
 import dev.brewkits.kmpworkmanager.background.domain.BackgroundTaskScheduler
@@ -86,6 +87,7 @@ class VaultOperationWorker @Inject constructor(
                 val processed = mutableListOf<Uri>()
                 var failedCount = 0
                 var opFailed = false
+                var outOfStorage = false
                 var hardFailure: String? = null
                 when (op) {
                     OP_ENCRYPT, OP_HIDE -> {
@@ -130,20 +132,29 @@ class VaultOperationWorker @Inject constructor(
 
                         val total = mediaList.size.coerceAtLeast(1)
                         if (mediaList.isEmpty()) return@withContext WorkerResult.Success()
-                        mediaList.forEachIndexed { index, media ->
+                        for ((index, media) in mediaList.withIndex()) {
                             if (!currentCoroutineContext().isActive || env.isCancelled()) return@withContext WorkerResult.Success()
-                            val ok = try {
+                            val result = try {
                                 repository.restoreMedia(vault, media)
                             } catch (e: Throwable) {
                                 com.dot.gallery.core.logging.printError(
                                     "worker.vault-op", "restore failed for media ${media.id}", e
                                 )
-                                false
+                                VaultRestoreResult.FAILED
                             }
-                            if (ok) processed += media.getUri() else failedCount++
+                            when (result) {
+                                VaultRestoreResult.RESTORED -> processed += media.getUri()
+                                VaultRestoreResult.FAILED -> failedCount++
+                                VaultRestoreResult.OUT_OF_STORAGE -> {
+                                    outOfStorage = true
+                                    failedCount += mediaList.size - index
+                                    updateProgress(completed = total, total = total, operation = op)
+                                    break
+                                }
+                            }
                             updateProgress(completed = index + 1, total = total, operation = op)
                         }
-                        opFailed = processed.isEmpty() && failedCount > 0
+                        opFailed = !outOfStorage && processed.isEmpty() && failedCount > 0
                     }
 
                     OP_MIGRATE -> {
@@ -170,7 +181,8 @@ class VaultOperationWorker @Inject constructor(
                 WorkerResult.Success(
                     data = workData(
                         KEY_SUCCEEDED_COUNT to processed.size,
-                        KEY_FAILED_COUNT to failedCount
+                        KEY_FAILED_COUNT to failedCount,
+                        KEY_OUT_OF_STORAGE to outOfStorage
                     )
                 )
             }
@@ -204,6 +216,7 @@ class VaultOperationWorker @Inject constructor(
         const val KEY_LEFTOVER_URIS = "leftoverUris"
         const val KEY_SUCCEEDED_COUNT = "succeededCount"
         const val KEY_FAILED_COUNT = "failedCount"
+        const val KEY_OUT_OF_STORAGE = "outOfStorage"
         const val OP_ENCRYPT = "encrypt"
         const val OP_DECRYPT = "decrypt"
         const val OP_HIDE = "hide"

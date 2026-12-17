@@ -88,6 +88,7 @@ class VaultRuntimeImpl @Inject constructor(
         var succeeded = 0
         var failedChunks = 0
         var cancelled = false
+        var outOfStorage = false
         val leftovers = mutableListOf<Uri>()
         for (id in ids) {
             val info = WorkSignals.observe(id, VaultOperationWorker.WORKER_NAME)
@@ -98,6 +99,9 @@ class VaultRuntimeImpl @Inject constructor(
                     succeeded += info.output
                         ?.takeIf { it.hasKeyWithValueOfType<Int>(VaultOperationWorker.KEY_SUCCEEDED_COUNT) }
                         ?.getInt(VaultOperationWorker.KEY_SUCCEEDED_COUNT, 0) ?: 0
+                    if (info.output?.getBoolean(VaultOperationWorker.KEY_OUT_OF_STORAGE, false) == true) {
+                        outOfStorage = true
+                    }
                     info.output?.getString(VaultOperationWorker.KEY_LEFTOVER_URIS)
                         ?.let { Json.decodeFromString<List<String>>(it).map { s -> s.toUri() } }
                         ?.let { leftovers += it }
@@ -110,7 +114,9 @@ class VaultRuntimeImpl @Inject constructor(
             succeeded > 0 -> VaultOpOutcome.Succeeded(
                 succeededCount = succeeded,
                 leftoverUris = leftovers,
+                outOfStorage = outOfStorage,
             )
+            outOfStorage -> VaultOpOutcome.OutOfStorage
             failedChunks > 0 -> VaultOpOutcome.Failed
             cancelled -> VaultOpOutcome.Cancelled
             else -> VaultOpOutcome.Failed
