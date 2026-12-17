@@ -888,12 +888,12 @@
     <string name="cloud_free_space_description">Remove local copies of photos and videos that are already backed up to the cloud.</string>
     <string name="cloud_free_space_keep_favorites">Keep favorites</string>
     <string name="cloud_free_space_keep_favorites_summary">Favorited items will not be removed</string>
-    <string name="cloud_free_space_cutoff">Remove items older than:</string>
-    <string name="cloud_free_space_30d">30 days</string>
-    <string name="cloud_free_space_60d">60 days</string>
-    <string name="cloud_free_space_90d">90 days</string>
-    <string name="cloud_free_space_6m">6 months</string>
-    <string name="cloud_free_space_1y">1 year</string>
+    <string name="cloud_free_space_cutoff">Remove local copies</string>
+    <string name="cloud_free_space_30d">Older than 30 days</string>
+    <string name="cloud_free_space_60d">Older than 60 days</string>
+    <string name="cloud_free_space_90d">Older than 90 days</string>
+    <string name="cloud_free_space_6m">Older than 6 months</string>
+    <string name="cloud_free_space_1y">Older than 1 year</string>
     <string name="cloud_free_space_never">Never</string>
     <string name="cloud_free_space_any_age">Any age</string>
     <string name="cloud_free_space_never_summary">Automatic removal is off. Pick a time range to scan for local copies to remove.</string>
@@ -905,6 +905,7 @@
     <string name="cloud_free_space_none_backed_up">None of the matching items are in an album that is backed up.</string>
     <string name="cloud_free_space_none_matched_cloud">None of the backed-up items matched its cloud copy on every destination. Items edited since their last backup qualify after the next backup.</string>
     <string name="cloud_free_space_verified_count">Verified %1$d local copies on every configured destination.</string>
+    <string name="cloud_free_space_kept_by_age">%1$d newer items in backed-up albums are kept by the age setting. Choose Any age to include them.</string>
     <string name="cloud_local_deletion_unavailable">Local deletion is temporarily unavailable while backup safety checks are being upgraded.</string>
     <string name="cloud_free_space_remove_count">Remove %1$d local copies</string>
     <string name="cloud_free_space_removing_count">Removing %1$d local copies…</string>

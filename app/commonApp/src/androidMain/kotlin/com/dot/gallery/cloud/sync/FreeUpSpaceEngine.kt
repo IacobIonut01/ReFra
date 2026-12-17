@@ -117,6 +117,24 @@ internal fun passesFreeUpSpaceAge(
 ): Boolean = cutoffDays == FREE_UP_SPACE_ANY_AGE_CUTOFF ||
         definedTimestampSeconds * 1000L < nowMs - cutoffDays.toLong() * 86_400_000L
 
+/**
+ * Local items that only the age cutoff keeps: in a backed-up album, not a kept favorite,
+ * but newer than [cutoffDays]. Choosing Any age would offer them for verification.
+ */
+internal fun <T> countKeptByAge(
+    items: List<T>,
+    cutoffDays: Int,
+    keepFavorites: Boolean,
+    nowMs: Long,
+    definedTimestampSeconds: (T) -> Long,
+    isFavorite: (T) -> Boolean,
+    isBackedUp: (T) -> Boolean,
+): Int = if (cutoffDays == FREE_UP_SPACE_ANY_AGE_CUTOFF) 0 else items.count { item ->
+    !passesFreeUpSpaceAge(definedTimestampSeconds(item), cutoffDays, nowMs) &&
+        !(keepFavorites && isFavorite(item)) &&
+        isBackedUp(item)
+}
+
 /** Outcome of one verification pass over the local library. */
 data class FreeUpSpaceScanResult(
     /** Local, non-cloud items that passed the age/favorite filters. */
@@ -126,7 +144,9 @@ data class FreeUpSpaceScanResult(
     /** Items whose SHA-1 was verified present on every configured destination. */
     val verified: List<UriMedia>,
     /** mediaId -> the SHA-1 that was verified remotely. */
-    val verifiedHashes: Map<Long, String>
+    val verifiedHashes: Map<Long, String>,
+    /** Backed-up local items skipped only because they are newer than the age cutoff. */
+    val keptByAge: Int = 0
 )
 
 /** Which scan outcome the result message should describe. */
@@ -189,6 +209,15 @@ class FreeUpSpaceEngine @Inject constructor(
         val backedUpLocal = candidates.count { media ->
             preferencesByAlbum[media.albumID].orEmpty().isNotEmpty()
         }
+        val keptByAge = countKeptByAge(
+            items = allMedia.filter { it.uri.scheme != "cloud" },
+            cutoffDays = cutoffDays,
+            keepFavorites = keepFavorites,
+            nowMs = nowMs,
+            definedTimestampSeconds = { it.definedTimestamp },
+            isFavorite = { it.isFavorite },
+            isBackedUp = { preferencesByAlbum[it.albumID].orEmpty().isNotEmpty() }
+        )
         val configsById = configDao.getAll().first().associateBy { it.id }
         val hashCache = mutableMapOf<Long, String?>()
         val verifiedHashes = mutableMapOf<Long, String>()
@@ -219,7 +248,8 @@ class FreeUpSpaceEngine @Inject constructor(
             totalLocal = candidates.size,
             backedUpLocal = backedUpLocal,
             verified = verified,
-            verifiedHashes = verifiedHashes
+            verifiedHashes = verifiedHashes,
+            keptByAge = keptByAge
         )
     }
 
