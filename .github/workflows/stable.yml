@@ -21,7 +21,7 @@ jobs:
       versionCode: ${{ steps.versioncode.outputs.versionCode }}
       versionName: ${{ steps.versionname.outputs.versionName }}
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - name: Get versionCode
         id: versioncode
         run: echo "versionCode=$(grep -E '^\s+versionCode\s*=' app/androidApp/build.gradle.kts | awk '{ print $3 }' | head -n 1)" >> $GITHUB_OUTPUT
@@ -37,12 +37,18 @@ jobs:
       matrix:
         arch: [Arm64-v8a, Armeabi-v7a, X86_64, X86, Universal]
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@v6
+      - name: Install pinned native CMake
+        run: |
+          curl -fsSL "https://dl.google.com/android/repository/cmake-3.31.6-linux.zip" -o /tmp/cmake.zip
+          unzip -q /tmp/cmake.zip -d "$ANDROID_HOME/cmake/3.31.6"
+          rm /tmp/cmake.zip
+          "$ANDROID_HOME/cmake/3.31.6/bin/cmake" --version | head -n 1 | grep -Fx "cmake version 3.31.6"
       - name: Free disk space
         run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/powershell || true
       - name: Fix permissions
@@ -85,12 +91,18 @@ jobs:
       matrix:
         arch: [Arm64-v8a, Armeabi-v7a, X86_64, X86, Universal]
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@v6
+      - name: Install pinned native CMake
+        run: |
+          curl -fsSL "https://dl.google.com/android/repository/cmake-3.31.6-linux.zip" -o /tmp/cmake.zip
+          unzip -q /tmp/cmake.zip -d "$ANDROID_HOME/cmake/3.31.6"
+          rm /tmp/cmake.zip
+          "$ANDROID_HOME/cmake/3.31.6/bin/cmake" --version | head -n 1 | grep -Fx "cmake version 3.31.6"
       - name: Free disk space
         run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/powershell || true
       - name: Fix permissions
@@ -133,12 +145,18 @@ jobs:
       matrix:
         arch: [Arm64-v8a, Armeabi-v7a, X86_64, X86, Universal]
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@v6
+      - name: Install pinned native CMake
+        run: |
+          curl -fsSL "https://dl.google.com/android/repository/cmake-3.31.6-linux.zip" -o /tmp/cmake.zip
+          unzip -q /tmp/cmake.zip -d "$ANDROID_HOME/cmake/3.31.6"
+          rm /tmp/cmake.zip
+          "$ANDROID_HOME/cmake/3.31.6/bin/cmake" --version | head -n 1 | grep -Fx "cmake version 3.31.6"
       - name: Free disk space
         run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/powershell || true
       - name: Fix permissions
@@ -172,17 +190,36 @@ jobs:
           name: maps-${{ matrix.arch }}
           path: app/androidApp/build/outputs/apk-renamed/**/*.apk
 
+  verify_play_access:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: scripts/verify-play-access.py
+          sparse-checkout-cone-mode: false
+      - name: Check the Play service account can publish
+        run: python3 scripts/verify-play-access.py com.dot.gallery.gplay
+        env:
+          SERVICE_ACCOUNT_JSON: ${{ secrets.SERVICE_ACCOUNT_JSON }}
+
   build_gplay:
-    needs: prepare
+    needs: [prepare, verify_play_access]
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@v6
+      - name: Install pinned native CMake
+        run: |
+          curl -fsSL "https://dl.google.com/android/repository/cmake-3.31.6-linux.zip" -o /tmp/cmake.zip
+          unzip -q /tmp/cmake.zip -d "$ANDROID_HOME/cmake/3.31.6"
+          rm /tmp/cmake.zip
+          "$ANDROID_HOME/cmake/3.31.6/bin/cmake" --version | head -n 1 | grep -Fx "cmake version 3.31.6"
       - name: Free disk space
         run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/powershell || true
       - name: Fix permissions
@@ -207,20 +244,27 @@ jobs:
           CARTO_BASEMAP_KEY: ${{ secrets.CARTO_BASEMAP_KEY }}
       - name: Verify 16 KB alignment
         run: scripts/verify-16kb-alignment.sh app/androidApp/build/outputs/bundle/universalWithMLGplay/*.aab
-      - uses: r0adkll/upload-google-play@v1
-        continue-on-error: true
-        with:
-          serviceAccountJsonPlainText: ${{ secrets.SERVICE_ACCOUNT_JSON }}
-          packageName: com.dot.gallery.gplay
-          releaseFiles: app/androidApp/build/outputs/bundle/universalWithMLGplay/*.aab
-          track: production
-          releaseName: ${{ needs.prepare.outputs.versionName }}-${{ needs.prepare.outputs.versionCode }} Release
-          mappingFile: app/androidApp/build/outputs/mapping/universalWithMLGplay/mapping.txt
-          debugSymbols: app/androidApp/build/intermediates/merged_native_libs/universalWithMLGplay/mergeUniversalWithMLGplayNativeLibs/out/lib
+      - name: Check native debug symbols are in the bundle
+        run: unzip -Z1 app/androidApp/build/outputs/bundle/universalWithMLGplay/*.aab 'BUNDLE-METADATA/com.android.tools.build.debugsymbols/*'
       - uses: actions/upload-artifact@v7
         with:
           name: ReFra Release (GPlay Bundle)
           path: app/androidApp/build/outputs/bundle/universalWithMLGplay/*.aab
+      - name: Upload to Google Play
+        id: play_upload
+        uses: r0adkll/upload-google-play@v1
+        continue-on-error: true
+        with: &play_upload
+          serviceAccountJsonPlainText: ${{ secrets.SERVICE_ACCOUNT_JSON }}
+          packageName: com.dot.gallery.gplay
+          releaseFiles: app/androidApp/build/outputs/bundle/universalWithMLGplay/*.aab
+          tracks: production
+          releaseName: ${{ needs.prepare.outputs.versionName }}-${{ needs.prepare.outputs.versionCode }} Release
+          mappingFile: app/androidApp/build/outputs/mapping/universalWithMLGplay/mapping.txt
+      - name: Retry Google Play upload
+        if: steps.play_upload.outcome == 'failure'
+        uses: r0adkll/upload-google-play@v1
+        with: *play_upload
 
   release:
     needs: [prepare, build_offline, build_withml, build_maps]
@@ -231,7 +275,7 @@ jobs:
     env:
       VERSION: ${{ needs.prepare.outputs.versionName }}-${{ needs.prepare.outputs.versionCode }}
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           sparse-checkout: |
             .github/RELEASE_BODY.md
