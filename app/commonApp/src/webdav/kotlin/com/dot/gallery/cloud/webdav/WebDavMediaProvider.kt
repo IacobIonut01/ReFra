@@ -91,6 +91,14 @@ import com.dot.gallery.domain.model.parseCaptureTimestamp
 
 internal fun canCacheWebDavChecksum(etag: String): Boolean = etag.isNotBlank()
 
+/**
+ * True when both sizes are known and differ, so the remote file cannot hold the local
+ * bytes and downloading it to compare checksums would be wasted. Servers that omit
+ * getcontentlength report 0, which never rules a match out.
+ */
+internal fun webDavSizeRulesOutMatch(localSize: Long, remoteSize: Long): Boolean =
+    localSize > 0L && remoteSize > 0L && localSize != remoteSize
+
 private const val VIDEO_POSTER_CACHE_BYTES = 8 * 1024 * 1024
 private const val VIDEO_POSTER_TARGET_PX = 1024
 
@@ -164,7 +172,7 @@ open class WebDavMediaProvider(
     private var currentConfig: CloudServerConfig? = null
     private var session: WebDavSession? = null
     private val webDavClient: WebDavClient? get() = session?.webDavClient
-    private val checksumMutex = Mutex()
+    private val checksumLocks = ConcurrentHashMap<String, Mutex>()
     private val copyMutex = Mutex()
     private val remoteChecksumCache = ConcurrentHashMap<String, CachedRemoteChecksum>()
     private val indexScanCache = WebDavIndexScanCache<WebDavMediaScan>()
@@ -202,12 +210,14 @@ open class WebDavMediaProvider(
         currentConfig = null
         session = null
         remoteChecksumCache.clear()
+        checksumLocks.clear()
         indexScanCache.invalidate()
     }
 
     override fun configure(config: CloudServerConfig) {
         currentConfig = config
         remoteChecksumCache.clear()
+        checksumLocks.clear()
         indexScanCache.invalidate()
         val baseUrl = config.serverUrl.trimEnd('/')
         val username = config.username ?: ""
@@ -867,10 +877,15 @@ open class WebDavMediaProvider(
             val resource = client.findResource(remotePath)
                 ?.takeUnless { it.isCollection }
                 ?: return@withContext Result.success(false)
+            if (webDavSizeRulesOutMatch(localMedia.size, resource.contentLength)) {
+                return@withContext Result.success(false)
+            }
             currentCoroutineContext().ensureActive()
             val revision = "${resource.etag}|${resource.contentLength}|${resource.lastModified}"
             val canCache = canCacheWebDavChecksum(resource.etag)
-            val remoteHash = checksumMutex.withLock {
+            // Per-file lock: concurrent checks of the same file share one download, while
+            // different files download in parallel.
+            val remoteHash = checksumLocks.computeIfAbsent(remotePath) { Mutex() }.withLock {
                 val cached = remoteChecksumCache[remotePath]
                     ?.takeIf { canCache && it.revision == revision }
                     ?.hash

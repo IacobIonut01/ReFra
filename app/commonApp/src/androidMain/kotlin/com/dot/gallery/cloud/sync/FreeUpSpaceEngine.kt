@@ -51,6 +51,10 @@ internal const val FREE_UP_SPACE_DEFAULT_CUTOFF_DAYS = 90
 
 internal const val FREE_UP_SPACE_DEFAULT_INTERVAL_DAYS = 1
 
+/** Items verified at once. Each verification is a local hash plus a remote download, so
+ * running a few side by side hides the per-request latency without flooding the server. */
+internal const val FREE_UP_SPACE_VERIFY_CONCURRENCY = 4
+
 // Free Up Space is configured per cloud account — the screen lives inside each
 // provider's settings page — so every pref key carries the server config id.
 internal fun keepFavoritesKey(configId: Long) =
@@ -98,6 +102,24 @@ internal fun targetPathCandidates(
     UploadTargetResolver.sanitizePath(preference.albumLabel).ifEmpty { null },
     null
 ).distinct()
+
+/**
+ * Runs [verify] over [candidates] with up to [concurrency] items in flight and returns
+ * each candidate's verified checksum (or null) in input order. [onScanned] receives a
+ * count that rises by one per finished item, from 1 to the candidate count.
+ */
+internal suspend fun <T> verifyFreeUpSpaceCandidates(
+    candidates: List<T>,
+    concurrency: Int = FREE_UP_SPACE_VERIFY_CONCURRENCY,
+    onScanned: (scannedCount: Int) -> Unit = {},
+    verify: suspend (T) -> String?
+): List<String?> {
+    val progressLock = Any()
+    var scanned = 0
+    return mapWorkerPool(candidates, concurrency) { item ->
+        verify(item).also { synchronized(progressLock) { onScanned(++scanned) } }
+    }
+}
 
 internal fun verifiedLocalRevisionMatches(
     mediaId: Long,
@@ -182,6 +204,7 @@ class FreeUpSpaceEngine @Inject constructor(
 ) {
     private companion object {
         private const val MEDIA_QUERY_TIMEOUT_MS = 10_000L
+        private const val SHA1_BUFFER_BYTES = 64 * 1024
     }
 
     /**
@@ -219,30 +242,14 @@ class FreeUpSpaceEngine @Inject constructor(
             isBackedUp = { preferencesByAlbum[it.albumID].orEmpty().isNotEmpty() }
         )
         val configsById = configDao.getAll().first().associateBy { it.id }
-        val hashCache = mutableMapOf<Long, String?>()
+        val checksums = verifyFreeUpSpaceCandidates(candidates, onScanned = onScanned) { media ->
+            val destinations = preferencesByAlbum[media.albumID].orEmpty()
+            val checksum = if (destinations.isEmpty()) null else computeSha1(media)
+            checksum?.takeIf { presentOnEveryDestination(media, destinations, configsById, it) }
+        }
         val verifiedHashes = mutableMapOf<Long, String>()
         val verified = candidates.filterIndexed { index, media ->
-            val destinations = preferencesByAlbum[media.albumID].orEmpty()
-            val checksum = if (destinations.isEmpty()) null
-            else hashCache.getOrPut(media.id) { computeSha1(media) }
-            val presentEverywhere = checksum != null && destinations.isNotEmpty() &&
-                    destinations.all { preference ->
-                        val provider = registry.getByConfigId(preference.serverConfigId)
-                                as? SyncCapableProvider ?: return@all false
-                        verifyRemoteContentAnyPath(
-                            provider,
-                            media,
-                            targetPathCandidates(
-                                configsById[preference.serverConfigId],
-                                preference,
-                                media
-                            ),
-                            checksum
-                        )
-                    }
-            if (presentEverywhere) verifiedHashes[media.id] = checksum
-            onScanned(index + 1)
-            presentEverywhere
+            checksums[index]?.also { verifiedHashes[media.id] = it } != null
         }
         FreeUpSpaceScanResult(
             totalLocal = candidates.size,
@@ -271,36 +278,21 @@ class FreeUpSpaceEngine @Inject constructor(
         val preferencesByAlbum = uploadPrefDao.getEnabledList().groupBy { it.albumId }
         val configsById = configDao.getAll().first().associateBy { it.id }
         val nowMs = System.currentTimeMillis()
-        candidates.mapNotNull { candidate ->
-            val media = currentById[candidate.id] ?: return@mapNotNull null
+        mapWorkerPool(candidates, FREE_UP_SPACE_VERIFY_CONCURRENCY) { candidate ->
+            val media = currentById[candidate.id] ?: return@mapWorkerPool null
             if (media.uri.scheme == "cloud" ||
                 !passesFreeUpSpaceAge(media.definedTimestamp, cutoffDays, nowMs)
             ) {
-                return@mapNotNull null
+                return@mapWorkerPool null
             }
-            if (keepFavorites && media.isFavorite) return@mapNotNull null
-            val checksum = verifiedHashes[media.id] ?: return@mapNotNull null
+            if (keepFavorites && media.isFavorite) return@mapWorkerPool null
+            val checksum = verifiedHashes[media.id] ?: return@mapWorkerPool null
             if (!verifiedLocalRevisionMatches(media.id, computeSha1(media), verifiedHashes)) {
-                return@mapNotNull null
+                return@mapWorkerPool null
             }
             val destinations = preferencesByAlbum[media.albumID].orEmpty()
-            media.takeIf {
-                destinations.isNotEmpty() && destinations.all { preference ->
-                    val provider = registry.getByConfigId(preference.serverConfigId)
-                            as? SyncCapableProvider ?: return@all false
-                    verifyRemoteContentAnyPath(
-                        provider,
-                        media,
-                        targetPathCandidates(
-                            configsById[preference.serverConfigId],
-                            preference,
-                            media
-                        ),
-                        checksum
-                    )
-                }
-            }
-        }
+            media.takeIf { presentOnEveryDestination(media, destinations, configsById, checksum) }
+        }.filterNotNull()
     }
 
     /**
@@ -318,19 +310,19 @@ class FreeUpSpaceEngine @Inject constructor(
         val currentById = loadCompleteMedia()?.associateBy { media -> media.id }
             ?: return@withContext null
         val nowMs = System.currentTimeMillis()
-        candidates.mapNotNull { candidate ->
-            val media = currentById[candidate.id] ?: return@mapNotNull null
+        mapWorkerPool(candidates, FREE_UP_SPACE_VERIFY_CONCURRENCY) { candidate ->
+            val media = currentById[candidate.id] ?: return@mapWorkerPool null
             if (media.uri.scheme == "cloud" ||
                 !passesFreeUpSpaceAge(media.definedTimestamp, cutoffDays, nowMs)
             ) {
-                return@mapNotNull null
+                return@mapWorkerPool null
             }
-            if (keepFavorites && media.isFavorite) return@mapNotNull null
+            if (keepFavorites && media.isFavorite) return@mapWorkerPool null
             if (!verifiedLocalRevisionMatches(media.id, computeSha1(media), verifiedHashes)) {
-                return@mapNotNull null
+                return@mapWorkerPool null
             }
             media
-        }
+        }.filterNotNull()
     }
 
     suspend fun loadCompleteMedia(): List<UriMedia>? = try {
@@ -342,6 +334,22 @@ class FreeUpSpaceEngine @Inject constructor(
     } catch (e: Exception) {
         printError("cloud.free-space", "media fetch failed; aborting scan", e)
         null
+    }
+
+    private suspend fun presentOnEveryDestination(
+        media: Media,
+        destinations: List<com.dot.gallery.data.entity.CloudUploadPrefEntity>,
+        configsById: Map<Long, com.dot.gallery.data.entity.CloudServerConfigEntity>,
+        checksum: String
+    ): Boolean = destinations.isNotEmpty() && destinations.all { preference ->
+        val provider = registry.getByConfigId(preference.serverConfigId)
+                as? SyncCapableProvider ?: return@all false
+        verifyRemoteContentAnyPath(
+            provider,
+            media,
+            targetPathCandidates(configsById[preference.serverConfigId], preference, media),
+            checksum
+        )
     }
 
     private suspend fun verifyRemoteContentAnyPath(
@@ -371,7 +379,7 @@ class FreeUpSpaceEngine @Inject constructor(
         return try {
             context.contentResolver.openInputStream(media.getUri())?.use { input ->
                 val digest = MessageDigest.getInstance("SHA-1")
-                val buffer = ByteArray(8192)
+                val buffer = ByteArray(SHA1_BUFFER_BYTES)
                 while (true) {
                     val read = input.read(buffer)
                     if (read == -1) break
