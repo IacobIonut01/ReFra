@@ -63,6 +63,8 @@ import com.dot.gallery.feature.exif.generated.resources.open_media
 import com.dot.gallery.feature.exif.generated.resources.retry_failed_items
 import com.dot.gallery.feature.exif.generated.resources.search
 import com.dot.gallery.feature.exif.generated.resources.search_albums
+import com.dot.gallery.core.ui.generated.resources.Res as CoreRes
+import com.dot.gallery.core.ui.generated.resources.move
 
 /**
  * Move-to-album sheet: destination picker, transfer progress, completion and
@@ -102,6 +104,7 @@ fun MoveMediaSheetContent(
     onDone: () -> Unit,
     onOpen: () -> Unit,
     providerIcon: ProviderIconSlot? = null,
+    profileDestination: (@Composable () -> Unit)? = null,
 ) {
     val scope = rememberCoroutineScope()
     val newAlbumSheetState = rememberAppBottomSheetState()
@@ -126,9 +129,16 @@ fun MoveMediaSheetContent(
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 SheetHeader(
-                    title = stringResource(Res.string.move_to_another_album),
+                    title = if (profileDestination != null) stringResource(CoreRes.string.move)
+                        else stringResource(Res.string.move_to_another_album),
                     modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp)
                 )
+
+                if (selectionVisible && profileDestination != null) {
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                        profileDestination()
+                    }
+                }
 
                 AnimatedVisibility(
                     visible = selectionVisible,

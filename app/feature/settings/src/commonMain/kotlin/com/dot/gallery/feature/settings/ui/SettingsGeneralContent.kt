@@ -5,10 +5,14 @@
 
 package com.dot.gallery.feature.settings.ui
 
+import com.dot.gallery.feature.settings.generated.resources.profile_transfers_title
+import com.dot.gallery.feature.settings.generated.resources.profile_transfers_summary
+
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Keyboard
 import androidx.compose.material.icons.outlined.PhonelinkErase
+import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material.icons.outlined.RestoreFromTrash
 import androidx.compose.material.icons.outlined.TaskAlt
 import androidx.compose.material.icons.outlined.Vibration
@@ -229,6 +233,7 @@ fun SettingsGeneralContent(
                 supportsTrash = state.supportsTrash,
                 onDetailClick = { detailKey = it },
                 onOpenTrash = actions.onOpenTrash,
+                onOpenProfileTransfers = actions.onOpenProfileTransfers,
                 searchRoute = actions.searchRoute,
                 searchSink = actions.searchSink,
             )
@@ -251,10 +256,19 @@ private fun GeneralListScreen(
     supportsTrash: Boolean,
     onDetailClick: (String) -> Unit,
     onOpenTrash: () -> Unit,
+    onOpenProfileTransfers: (() -> Unit)?,
     searchRoute: String?,
     searchSink: ((String, List<String>) -> Unit)?,
 ) {
     val listState = rememberLazyListState()
+
+    val profileTransfersPref = rememberPreference(
+        title = stringResource(Res.string.profile_transfers_title),
+        icon = Icons.Outlined.SwapHoriz,
+        summary = stringResource(Res.string.profile_transfers_summary),
+        onClick = { onOpenProfileTransfers?.invoke() },
+        screenPosition = Position.Top,
+    )
 
     val launchScreenPref = rememberPreference(
         launchSummary,
@@ -322,7 +336,7 @@ private fun GeneralListScreen(
         isChecked = allowVibrations,
         onCheck = onVibrationsChange,
         onClick = { onDetailClick(DETAIL_VIBRATIONS) },
-        screenPosition = Position.Top
+        screenPosition = if (onOpenProfileTransfers != null) Position.Middle else Position.Top
     )
 
     val deleteScopeSummary = when (deleteScope) {
@@ -348,7 +362,7 @@ private fun GeneralListScreen(
         launchScreenPref, autoOpenKeyboardPref, startupHeader,
         openTrashPref, trashCanEnabledPref, trashConfirmationEnabledPref,
         allowVibrationsPref, deleteScopePref, trashHeader, otherHeader,
-        supportsTrash,
+        supportsTrash, profileTransfersPref, onOpenProfileTransfers,
     ) {
         mutableStateListOf<SettingsEntity>().apply {
             add(SettingsEntity.Header(title = startupHeader))
@@ -361,6 +375,7 @@ private fun GeneralListScreen(
                 add(trashConfirmationEnabledPref)
             }
             add(SettingsEntity.Header(title = otherHeader))
+            if (onOpenProfileTransfers != null) add(profileTransfersPref)
             add(allowVibrationsPref)
             add(deleteScopePref)
         }
