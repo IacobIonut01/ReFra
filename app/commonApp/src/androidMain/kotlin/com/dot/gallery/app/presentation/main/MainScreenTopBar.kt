@@ -12,8 +12,8 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -84,6 +84,7 @@ import com.dot.gallery.core.util.hasStillCamera
 import com.dot.gallery.core.util.launchStillCamera
 import androidx.compose.ui.platform.LocalContext
 import com.dot.gallery.core.ui.generated.resources.Res as UiRes
+import com.dot.gallery.core.ui.generated.resources.refra_mark
 import com.dot.gallery.core.ui.generated.resources.search
 import com.dot.gallery.generated.resources.select
 import com.dot.gallery.generated.resources.selection_dialog_close_cd
@@ -108,12 +109,14 @@ import com.dot.gallery.ui.theme.Spacing
 import com.github.panpf.sketch.AsyncImage
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
 const val TimelineBackupChipTag = "Timeline.BackupChip"
 const val TimelineBackupProgressTag = "Timeline.BackupProgress"
 const val TimelineBackupTrackTag = "Timeline.BackupTrack"
 const val TimelineBackupCollapseTag = "Timeline.BackupCollapse"
+const val TimelineBackupRingTag = "Timeline.BackupRing"
 const val HomeActionSelect = "select"
 const val HomeActionShortcut = "shortcut"
 const val HomeActionSearch = "search"
@@ -258,6 +261,12 @@ internal fun MainScreenTopBarContent(
             {
                 TimelineBackupChip(
                     verifying = backup.phase == CloudUploadWorker.PHASE_VERIFYING,
+                    progress = timelineBackupProgressFraction(
+                        visibleBackupProgressItems(
+                            backup.phase, backup.checkedItems, backup.completedItems, backup.failedItems,
+                        ),
+                        backup.totalItems,
+                    ),
                     expanded = revealState.expanded,
                     onClick = revealState::toggle,
                 )
@@ -275,9 +284,8 @@ internal fun MainScreenTopBarContent(
     )
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun TimelineBackupChip(verifying: Boolean, expanded: Boolean, onClick: () -> Unit) {
+private fun TimelineBackupChip(verifying: Boolean, progress: Float?, expanded: Boolean, onClick: () -> Unit) {
     val expansionDescription = stringResource(
         if (expanded) Res.string.gallery_home_backup_expanded else Res.string.gallery_home_backup_collapsed,
     )
@@ -297,10 +305,7 @@ private fun TimelineBackupChip(verifying: Boolean, expanded: Boolean, onClick: (
             horizontalArrangement = Arrangement.spacedBy(Spacing.Small),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            LoadingIndicator(
-                modifier = Modifier.size(24.dp),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            BackupProgressMark(progress)
             Text(
                 text = stringResource(
                     if (verifying) Res.string.cloud_backup_verifying_existing
@@ -311,6 +316,42 @@ private fun TimelineBackupChip(verifying: Boolean, expanded: Boolean, onClick: (
                 overflow = TextOverflow.Ellipsis,
             )
         }
+    }
+}
+
+/**
+ * The ReFra mark inside a ring that fills as the backup advances, so progress is readable
+ * without opening the header card. The ring spins while the total is still unknown.
+ */
+@Composable
+private fun BackupProgressMark(progress: Float?) {
+    // Worker updates arrive in bursts; easing between them keeps the ring moving smoothly.
+    val animatedProgress by animateFloatAsState(progress ?: 0f, label = "backupRingProgress")
+    Box(modifier = Modifier.size(28.dp), contentAlignment = Alignment.Center) {
+        val ringModifier = Modifier.matchParentSize().testTag(TimelineBackupRingTag)
+        val trackColor = MaterialTheme.colorScheme.outlineVariant
+        if (progress == null) {
+            CircularProgressIndicator(
+                modifier = ringModifier,
+                strokeWidth = 2.5.dp,
+                trackColor = trackColor,
+            )
+        } else {
+            CircularProgressIndicator(
+                progress = { animatedProgress },
+                modifier = ringModifier,
+                strokeWidth = 2.5.dp,
+                trackColor = trackColor,
+                gapSize = 0.dp,
+            )
+        }
+        Icon(
+            painter = painterResource(UiRes.drawable.refra_mark),
+            contentDescription = null,
+            // The launcher's padded monochrome mark: its built-in inset keeps it inside the ring.
+            modifier = Modifier.matchParentSize(),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 

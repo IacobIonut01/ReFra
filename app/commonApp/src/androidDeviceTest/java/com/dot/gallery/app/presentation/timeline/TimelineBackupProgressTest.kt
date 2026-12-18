@@ -27,6 +27,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeUp
 import com.dot.gallery.app.presentation.main.TimelineBackupProgressTag
+import com.dot.gallery.app.presentation.main.TimelineBackupRingTag
 import com.dot.gallery.app.presentation.main.TimelineBackupTrackTag
 import com.dot.gallery.cloud.ui.backup.UploadDetailsUiState
 import com.dot.gallery.core.ui.components.PreviewHost
@@ -89,6 +90,44 @@ class TimelineBackupProgressTest {
         rule.onNodeWithTag(TimelineBackupProgressTag).assertIsDisplayed()
         rule.onNodeWithTag(GalleryHomeTopBarTag).performTouchInput { swipeUp(startY = bottom - 1f, endY = top) }
         rule.onNodeWithTag(TimelineBackupProgressTag).assertDoesNotExist()
+    }
+
+    @Test
+    fun collapsedChipRingShowsBackupProgress() {
+        rule.setContent {
+            PreviewHost {
+                MainScreenTopBarContent(
+                    backup = UploadDetailsUiState(isWorkerRunning = true, totalItems = 10, completedItems = 4),
+                    revealState = rememberGalleryHeaderRevealState(),
+                    onBrandClick = {},
+                    onOpenBackupDetails = {},
+                    menu = {},
+                    filter = null,
+                )
+            }
+        }
+
+        rule.onNodeWithTag(TimelineBackupRingTag, useUnmergedTree = true)
+            .assertRangeInfoEquals(ProgressBarRangeInfo(0.4f, 0f..1f))
+    }
+
+    @Test
+    fun collapsedChipRingSpinsUntilTheTotalIsKnown() {
+        rule.setContent {
+            PreviewHost {
+                MainScreenTopBarContent(
+                    backup = UploadDetailsUiState(isWorkerRunning = true, totalItems = 0),
+                    revealState = rememberGalleryHeaderRevealState(),
+                    onBrandClick = {},
+                    onOpenBackupDetails = {},
+                    menu = {},
+                    filter = null,
+                )
+            }
+        }
+
+        rule.onNodeWithTag(TimelineBackupRingTag, useUnmergedTree = true)
+            .assertRangeInfoEquals(ProgressBarRangeInfo.Indeterminate)
     }
 
     @Test
