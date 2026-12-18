@@ -1769,7 +1769,13 @@ object HelpRepository {
             deepLink = HelpRoute.Target.LIBRARY,
             pages = listOf(
                 TutorialPage(title = Res.string.help_tip_library_sections_edit_p1_title, description = Res.string.help_tip_library_sections_edit_p1_desc, steps = listOf(Res.string.help_tip_library_sections_edit_p1_s1, Res.string.help_tip_library_sections_edit_p1_s2, Res.string.help_tip_library_sections_edit_p1_s3, Res.string.help_tip_library_sections_edit_p1_s4))
-            ), sinceVersion = "5.2.2")
+            ), sinceVersion = "5.2.2"),
+        HelpTip(id = "timeline_monthly_highlights", title = Res.string.help_tip_timeline_monthly_highlights_title, subtitle = Res.string.help_tip_timeline_monthly_highlights_subtitle,
+            icon = HelpIcon.ofVector(Icons.Outlined.ViewCarousel), category = HelpCategory.TIMELINE_ALBUMS,
+            deepLink = HelpRoute.Target.TIMELINE,
+            pages = listOf(
+                TutorialPage(title = Res.string.help_tip_timeline_monthly_highlights_p1_title, description = Res.string.help_tip_timeline_monthly_highlights_p1_desc, steps = listOf(Res.string.help_tip_timeline_monthly_highlights_p1_s1, Res.string.help_tip_timeline_monthly_highlights_p1_s2, Res.string.help_tip_timeline_monthly_highlights_p1_s3, Res.string.help_tip_timeline_monthly_highlights_p1_s4), previewType = PreviewType.TIMELINE_GRID)
+            ), sinceVersion = "6.0.0")
     )
     // endregion
 
@@ -1863,7 +1869,14 @@ object HelpRepository {
             deepLink = HelpRoute.Target.SETTINGS_MEDIA_VIEWER,
             pages = listOf(
                 TutorialPage(title = Res.string.help_tip_view_hdr_video_p1_title, description = Res.string.help_tip_view_hdr_video_p1_desc, steps = listOf(Res.string.help_tip_view_hdr_video_p1_s1, Res.string.help_tip_view_hdr_video_p1_s2, Res.string.help_tip_view_hdr_video_p1_s3, Res.string.help_tip_view_hdr_video_p1_s4), previewType = PreviewType.VIDEO_CONTROLS)
-            ), sinceVersion = "5.2.2")
+            ), sinceVersion = "5.2.2"),
+        HelpTip(id = "view_text", title = Res.string.help_tip_view_text_title, subtitle = Res.string.help_tip_view_text_subtitle,
+            icon = HelpIcon.ofVector(Icons.Outlined.TextFields), category = HelpCategory.VIEWING,
+            deepLink = HelpRoute.Target.TEXT_RECOGNITION,
+            pages = listOf(
+                TutorialPage(title = Res.string.help_tip_view_text_p1_title, description = Res.string.help_tip_view_text_p1_desc, steps = listOf(Res.string.help_tip_view_text_p1_s1, Res.string.help_tip_view_text_p1_s2, Res.string.help_tip_view_text_p1_s3, Res.string.help_tip_view_text_p1_s4), previewType = PreviewType.MEDIA_VIEWER),
+                TutorialPage(title = Res.string.help_tip_view_text_p2_title, description = Res.string.help_tip_view_text_p2_desc, steps = listOf(Res.string.help_tip_view_text_p2_s1, Res.string.help_tip_view_text_p2_s2, Res.string.help_tip_view_text_p2_s3, Res.string.help_tip_view_text_p2_s4))
+            ), sinceVersion = "6.0.0")
     )
     // endregion
 
@@ -2024,7 +2037,14 @@ object HelpRepository {
             icon = HelpIcon.ofVector(Icons.Outlined.RawOn), category = HelpCategory.EDITING,
             pages = listOf(
                 TutorialPage(title = Res.string.help_tip_raw_develop_p1_title, description = Res.string.help_tip_raw_develop_p1_desc, steps = listOf(Res.string.help_tip_raw_develop_p1_s1, Res.string.help_tip_raw_develop_p1_s2, Res.string.help_tip_raw_develop_p1_s3, Res.string.help_tip_raw_develop_p1_s4), previewType = PreviewType.PHOTO_EDITOR_FILTERS)
-            ), sinceVersion = "5.1.0")
+            ), sinceVersion = "5.1.0"),
+        HelpTip(id = "edit_refra_editor", title = Res.string.help_tip_edit_refra_editor_title, subtitle = Res.string.help_tip_edit_refra_editor_subtitle,
+            icon = HelpIcon.ofVector(Icons.Outlined.DesignServices), category = HelpCategory.EDITING,
+            deepLink = HelpRoute.Target.SETTINGS_EDITORS,
+            pages = listOf(
+                TutorialPage(title = Res.string.help_tip_edit_refra_editor_p1_title, description = Res.string.help_tip_edit_refra_editor_p1_desc, steps = listOf(Res.string.help_tip_edit_refra_editor_p1_s1, Res.string.help_tip_edit_refra_editor_p1_s2, Res.string.help_tip_edit_refra_editor_p1_s3, Res.string.help_tip_edit_refra_editor_p1_s4), previewType = PreviewType.PHOTO_EDITOR_FILTERS),
+                TutorialPage(title = Res.string.help_tip_edit_refra_editor_p2_title, description = Res.string.help_tip_edit_refra_editor_p2_desc, steps = listOf(Res.string.help_tip_edit_refra_editor_p2_s1, Res.string.help_tip_edit_refra_editor_p2_s2))
+            ), sinceVersion = "6.0.0")
     )
     // endregion
 
@@ -2110,7 +2130,19 @@ object HelpRepository {
             deepLink = HelpRoute.Target.PEOPLE_LIST,
             pages = listOf(
                 TutorialPage(title = Res.string.help_tip_people_manage_p1_title, description = Res.string.help_tip_people_manage_p1_desc, steps = listOf(Res.string.help_tip_people_manage_p1_s1, Res.string.help_tip_people_manage_p1_s2, Res.string.help_tip_people_manage_p1_s3, Res.string.help_tip_people_manage_p1_s4), previewType = PreviewType.AI_CATEGORIES)
-            ), sinceVersion = "5.2.2")
+            ), sinceVersion = "5.2.2"),
+        HelpTip(id = "ai_search_engines", title = Res.string.help_tip_ai_search_engines_title, subtitle = Res.string.help_tip_ai_search_engines_subtitle,
+            icon = HelpIcon.ofVector(Icons.Outlined.Tune), category = HelpCategory.AI_FEATURES,
+            deepLink = HelpRoute.Target.AI_MODELS_MANAGER,
+            pages = listOf(
+                TutorialPage(title = Res.string.help_tip_ai_search_engines_p1_title, description = Res.string.help_tip_ai_search_engines_p1_desc, steps = listOf(Res.string.help_tip_ai_search_engines_p1_s1, Res.string.help_tip_ai_search_engines_p1_s2, Res.string.help_tip_ai_search_engines_p1_s3, Res.string.help_tip_ai_search_engines_p1_s4), previewType = PreviewType.AI_SEARCH)
+            ), sinceVersion = "6.0.0"),
+        HelpTip(id = "ai_remote_inference", title = Res.string.help_tip_ai_remote_inference_title, subtitle = Res.string.help_tip_ai_remote_inference_subtitle,
+            icon = HelpIcon.ofVector(Icons.Outlined.Dns), category = HelpCategory.AI_FEATURES,
+            deepLink = HelpRoute.Target.SETTINGS_SMART_FEATURES,
+            pages = listOf(
+                TutorialPage(title = Res.string.help_tip_ai_remote_inference_p1_title, description = Res.string.help_tip_ai_remote_inference_p1_desc, steps = listOf(Res.string.help_tip_ai_remote_inference_p1_s1, Res.string.help_tip_ai_remote_inference_p1_s2, Res.string.help_tip_ai_remote_inference_p1_s3, Res.string.help_tip_ai_remote_inference_p1_s4))
+            ), sinceVersion = "6.0.0")
     )
     // endregion
 
@@ -2170,7 +2202,19 @@ object HelpRepository {
             icon = HelpIcon.ofVector(Icons.Outlined.AddPhotoAlternate), category = HelpCategory.ALBUMS,
             pages = listOf(
                 TutorialPage(title = Res.string.help_tip_album_cover_p1_title, description = Res.string.help_tip_album_cover_p1_desc, steps = listOf(Res.string.help_tip_album_cover_p1_s1, Res.string.help_tip_album_cover_p1_s2, Res.string.help_tip_album_cover_p1_s3), previewType = PreviewType.ALBUM_GRID)
-            ), sinceVersion = "5.1.0")
+            ), sinceVersion = "5.1.0"),
+        HelpTip(id = "library_duplicates", title = Res.string.help_tip_library_duplicates_title, subtitle = Res.string.help_tip_library_duplicates_subtitle,
+            icon = HelpIcon.ofVector(Icons.Outlined.ContentCopy), category = HelpCategory.ALBUMS,
+            deepLink = HelpRoute.Target.LIBRARY,
+            pages = listOf(
+                TutorialPage(title = Res.string.help_tip_library_duplicates_p1_title, description = Res.string.help_tip_library_duplicates_p1_desc, steps = listOf(Res.string.help_tip_library_duplicates_p1_s1, Res.string.help_tip_library_duplicates_p1_s2, Res.string.help_tip_library_duplicates_p1_s3, Res.string.help_tip_library_duplicates_p1_s4), previewType = PreviewType.ALBUM_GRID)
+            ), sinceVersion = "6.0.0"),
+        HelpTip(id = "albums_arrange", title = Res.string.help_tip_albums_arrange_title, subtitle = Res.string.help_tip_albums_arrange_subtitle,
+            icon = HelpIcon.ofVector(Icons.Outlined.SwapHoriz), category = HelpCategory.ALBUMS,
+            deepLink = HelpRoute.Target.LIBRARY,
+            pages = listOf(
+                TutorialPage(title = Res.string.help_tip_albums_arrange_p1_title, description = Res.string.help_tip_albums_arrange_p1_desc, steps = listOf(Res.string.help_tip_albums_arrange_p1_s1, Res.string.help_tip_albums_arrange_p1_s2, Res.string.help_tip_albums_arrange_p1_s3), previewType = PreviewType.ALBUM_GRID)
+            ), sinceVersion = "6.0.0")
     )
     // endregion
 
@@ -2431,7 +2475,13 @@ object HelpRepository {
         HelpTip(id = "settings_date_format", title = Res.string.help_tip_settings_date_format_title, subtitle = Res.string.help_tip_settings_date_format_subtitle,
             icon = HelpIcon.ofVector(Icons.Outlined.CalendarMonth), category = HelpCategory.SETTINGS_GENERAL,
             deepLink = HelpRoute.Target.DATE_FORMAT,
-            pages = listOf(TutorialPage(title = Res.string.help_tip_settings_date_format_p1_title, description = Res.string.help_tip_settings_date_format_p1_desc, steps = listOf(Res.string.help_tip_settings_date_format_p1_s1, Res.string.help_tip_settings_date_format_p1_s2, Res.string.help_tip_settings_date_format_p1_s3))), sinceVersion = "5.1.0")
+            pages = listOf(TutorialPage(title = Res.string.help_tip_settings_date_format_p1_title, description = Res.string.help_tip_settings_date_format_p1_desc, steps = listOf(Res.string.help_tip_settings_date_format_p1_s1, Res.string.help_tip_settings_date_format_p1_s2, Res.string.help_tip_settings_date_format_p1_s3))), sinceVersion = "5.1.0"),
+        HelpTip(id = "settings_search", title = Res.string.help_tip_settings_search_title, subtitle = Res.string.help_tip_settings_search_subtitle,
+            icon = HelpIcon.ofVector(Icons.Outlined.Search), category = HelpCategory.SETTINGS_GENERAL,
+            deepLink = HelpRoute.Target.SETTINGS,
+            pages = listOf(
+                TutorialPage(title = Res.string.help_tip_settings_search_p1_title, description = Res.string.help_tip_settings_search_p1_desc, steps = listOf(Res.string.help_tip_settings_search_p1_s1, Res.string.help_tip_settings_search_p1_s2, Res.string.help_tip_settings_search_p1_s3))
+            ), sinceVersion = "6.0.0")
     )
 
     private val SETTINGS_NAV_TIPS = listOf(

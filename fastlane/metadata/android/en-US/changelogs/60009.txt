@@ -1,0 +1,34 @@
+What's new in 6.0.0:
+
+• A redesign of every main screen around floating gallery chrome
+• One editable Library home with resizable shortcuts and tiles
+• The ReFra photo and video editor, now the default
+• Read, copy and search the text in photos, on the device
+• Scan QR codes and barcodes in the viewer
+• Choose CLIP or EmbeddingGemma 2 for smart search
+• Optional remote inference on a self-hosted Handover server
+• New, more accurate face grouping and categories
+• Find exact duplicate photos and videos
+• Monthly highlights for each month in the timeline
+• Arrange albums by hand, with per-album sort and filters
+• Backup & restore now covers the whole app
+• Settings search, lossless JPEG rotation, ISO date formats
+
+Improvements:
+
+• Faster albums, timeline and HEIC photos on large libraries
+• Many WebDAV, Nextcloud, SMB/NFS and Immich fixes
+• Free Up Space explains its choices and offers recent items
+• Reorganised settings with Gestures, Editors and Security pages
+• Security hardening for casting, wallpapers and Wi-Fi rules
+
+Bug fixes:
+
+• Future-dated media is no longer labelled Today
+• Offline variant startup crash fixed
+• Viewer map crash below Android 13 fixed
+• Copies keep their original filename
+• Large vault operations and restores no longer fail
+• Sharing a selection uses the real file type
+• Edited copies save at full resolution to a translated folder
+• New screenshots appear at the top of the timeline right away
