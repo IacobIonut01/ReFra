@@ -24,6 +24,7 @@ import com.dot.gallery.cloud.webdav.WebDavDialect
 import com.dot.gallery.core.util.Node
 import com.dot.gallery.core.presentation.util.add
 import com.dot.gallery.core.presentation.util.update
+import com.dot.gallery.domain.uri.decodeUri
 import com.dot.gallery.domain.uri.encodedPath
 
 
@@ -280,6 +281,13 @@ class WebDavClient(
                 val photoCaptureTimeSeconds = getTextContent(
                     responseEl, "http://nextcloud.org/ns", "metadata-photos-original_date_time"
                 )?.trim()?.toLongOrNull()
+                // Without a displayname (Apache mod_dav, lighttpd) the name comes from the
+                // percent-encoded href, and nginx dav-ext echoes that encoded segment as the
+                // displayname. Decode both; a real displayname is plain text and kept as is.
+                val hrefName = href.trimEnd('/').substringAfterLast('/')
+                val name = if (displayName.isBlank() || displayName == hrefName) {
+                    decodeUri(hrefName)
+                } else displayName
 
                 val isCollection = (responseEl as? org.w3c.dom.Element)?.let { el ->
                     val propStats = el.getElementsByTagNameNS("DAV:", "propstat")
@@ -298,7 +306,7 @@ class WebDavClient(
                 resources.add(
                     WebDavResource(
                         href = href,
-                        displayName = displayName.ifBlank { href.trimEnd('/').substringAfterLast('/') },
+                        displayName = name,
                         contentType = contentType,
                         contentLength = contentLength,
                         lastModified = lastModified,
