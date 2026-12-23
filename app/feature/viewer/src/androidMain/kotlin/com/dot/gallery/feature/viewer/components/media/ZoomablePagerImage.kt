@@ -780,7 +780,7 @@ fun <T : Media> ZoomablePagerImage(
         LaunchedEffect(zoomState.subsampling, media, cloudSubsamplingMode) {
             when (cloudSubsamplingMode) {
                 CloudSubsamplingMode.JXL -> zoomState.subsampling.setRegionDecoders(
-                    listOf(JxlRegionDecoder.Factory())
+                    listOf(JxlRegionDecoder.Factory(context))
                 )
                 CloudSubsamplingMode.CUSTOM -> zoomState.subsampling.setRegionDecoders(
                     listOfNotNull(customRegionFactory)
@@ -800,7 +800,7 @@ fun <T : Media> ZoomablePagerImage(
             zoomState.setSubsamplingImage(media.asSubsamplingImage(context))
         }
         LaunchedEffect(zoomState.subsampling, media) {
-            zoomState.subsampling.setRegionDecoders(listOf(JxlRegionDecoder.Factory()))
+            zoomState.subsampling.setRegionDecoders(listOf(JxlRegionDecoder.Factory(context)))
         }
     } else if (customRegionFactory != null) {
         // PSD/JP2/TIFF/SVG: no native BitmapRegionDecoder support, so subsample via a

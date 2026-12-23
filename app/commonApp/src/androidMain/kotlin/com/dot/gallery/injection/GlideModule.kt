@@ -216,7 +216,7 @@ class GlideModule: AppGlideModule() {
         registry.prepend(
             InputStream::class.java,
             Bitmap::class.java,
-            JxlBitmapDecoder(pool)
+            JxlBitmapDecoder(pool, context.cacheDir)
         )
         // software decode for platform-undecodable HEIF/AVIF (gated inside handles, so
         // streams the platform decodes still reach the platform decoders below). decode(Drawable) requests
