@@ -228,12 +228,13 @@ class MediaFlow(
                 path,
                 it.tryGetString(indexCache[i++]).orEmpty()
             )
+            val mediaType = it.getInt(indexCache[i++])
             // IS_FAVORITE and IS_TRASHED are only available on API 30+
             val isFavorite = if (SdkCompat.supportsFavorites) it.getInt(indexCache[i++]) else 0
             val isTrashAlbum = buckedId == MediaStoreBuckets.MEDIA_STORE_BUCKET_TRASH.id
             val isTrashed = if (SdkCompat.supportsTrash) it.getInt(indexCache[if (isTrashAlbum) i++ else i]) else 0
             val expiryTimestamp = if (isTrashAlbum && SdkCompat.supportsTrash) it.tryGetLong(indexCache[i]) else null
-            val uri = MediaQuery.mediaStoreItemUri(id, mimeType, path, volumeName)
+            val uri = MediaQuery.mediaStoreItemUri(id, mediaType, volumeName)
             val formattedDate = dateFormatter.format(takenTimestamp?.div(1000) ?: modifiedTimestamp)
             UriMedia(
                 id = id,

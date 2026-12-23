@@ -13,10 +13,7 @@ import android.graphics.ColorMatrixColorFilter
 import android.graphics.Paint
 import android.net.Uri
 import android.util.Size
-import com.github.panpf.sketch.asBitmapOrNull
-import com.github.panpf.sketch.request.ImageRequest
-import com.github.panpf.sketch.resize.Scale
-import com.github.panpf.sketch.sketch
+import com.dot.gallery.core.decoder.MediaBitmapDecoder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -30,7 +27,7 @@ object WidgetBitmapLoader {
     private const val CACHE_DIR = "widget_cache"
 
     /**
-     * Loads a bitmap from [uri] using Sketch (with all registered decoders) and
+     * Loads a bitmap from [uri] using the shared media decoder and
      * caches it as a JPEG file for the given [widgetId]/[index].
      * Returns true if the bitmap was successfully cached.
      */
@@ -44,7 +41,11 @@ object WidgetBitmapLoader {
     ): Boolean = withContext(Dispatchers.IO) {
         val bitmap = loadBitmap(context, uri, maxWidth, maxHeight)
         if (bitmap != null) {
-            saveBitmapToFile(context, bitmap, widgetId, index)
+            try {
+                saveBitmapToFile(context, bitmap, widgetId, index)
+            } finally {
+                bitmap.recycle()
+            }
             true
         } else {
             false
@@ -97,16 +98,8 @@ object WidgetBitmapLoader {
     ): Bitmap? = withContext(Dispatchers.IO) {
         val appContext = context.applicationContext
 
-        // Try Sketch first (handles HEIF, JXL, RAW, video thumbnails, GIF, etc.)
-        try {
-            val request = ImageRequest(appContext, uri.toString()) {
-                size(maxWidth, maxHeight)
-                scale(Scale.CENTER_CROP)
-            }
-            val bitmap = appContext.sketch.execute(request).image?.asBitmapOrNull()
-            if (bitmap != null) return@withContext bitmap
-        } catch (_: Exception) {
-        }
+        MediaBitmapDecoder.decode(appContext, uri.toString(), null, maxOf(maxWidth, maxHeight))
+            ?.let { return@withContext it }
 
         // Fallback: ContentResolver.loadThumbnail (API 29+)
         try {

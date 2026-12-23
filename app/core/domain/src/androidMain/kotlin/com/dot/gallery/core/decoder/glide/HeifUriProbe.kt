@@ -23,7 +23,7 @@ import com.dot.gallery.core.util.or
  * or serve a `file/` collection URI with a generic/null MIME), so the decision sniffs the
  * ISO-BMFF `ftyp` brand whenever the MIME does not already prove or disprove HEIF.
  */
-// public: app-side Glide loaders + SmartThumbnailLoader call needsSoftwareDecode
+// public: app-side Glide loaders + HeavyThumbnailClassifier call needsSoftwareDecode
 object HeifUriProbe {
 
     /** Head bytes read for the ISO-BMFF `ftyp` brand sniff (matches HeifSniffer's window). */

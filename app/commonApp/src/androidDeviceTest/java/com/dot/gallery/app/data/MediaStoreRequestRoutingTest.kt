@@ -46,6 +46,7 @@ import com.dot.gallery.core.smart.SmartScanSchedulerImpl
 import com.dot.gallery.core.startup.StartupMediaCache
 import com.dot.gallery.core.startup.StartupWorkGate
 import com.dot.gallery.data.data_source.KeychainHolder
+import com.dot.gallery.data.mediastore.MediaQuery
 import com.dot.gallery.domain.uri.path
 import com.dot.gallery.domain.uri.query
 import com.dot.gallery.core.MediaRepositoryRuntimeImpl
@@ -192,6 +193,42 @@ class MediaStoreRequestRoutingTest {
     }
 
     @Test
+    fun classifiedJxlRoutesThroughMediaStoreRequests() = runBlocking<Unit> {
+        assumeTrue("request APIs unsupported", SdkCompat.supportsMediaStoreRequests)
+        val insertedUri = insertTestClassifiedJxl("route_classified.jxl")
+        val fileUri = ContentUris.withAppendedId(
+            MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY),
+            ContentUris.parseId(insertedUri)
+        )
+        assumeTrue(
+            "MediaStore must classify the JXL as an image",
+            readIntColumn(fileUri, MediaStore.Files.FileColumns.MEDIA_TYPE) ==
+                MediaStore.Files.FileColumns.MEDIA_TYPE_IMAGE
+        )
+        assumeTrue(
+            "display name must keep the .jxl extension",
+            readStringColumn(fileUri, MediaStore.MediaColumns.DISPLAY_NAME).orEmpty().endsWith(".jxl")
+        )
+
+        val resolved = repository.getMediaListByUris(
+            listOf(insertedUri), reviewMode = false, onlyMatching = true
+        ).firstOrNull()?.data
+        assertEquals(1, resolved?.size)
+        val media = resolved!!.first()
+        assertFalse(MediaQuery.isFilesCollectionUri(media.uri))
+        assertEquals(insertedUri, media.uri)
+
+        val trashLauncher = CapturingLauncher()
+        val trashResult = repository.trashMedia(trashLauncher, listOf(media), true)
+        assertEquals(MediaMutationResult.REQUEST_LAUNCHED, trashResult)
+        assertEquals(1, trashLauncher.requests.size)
+
+        val favoriteLauncher = CapturingLauncher()
+        repository.toggleFavorite(favoriteLauncher, listOf(media), true)
+        assertEquals(1, favoriteLauncher.requests.size)
+    }
+
+    @Test
     fun filesCollectionTrashFailsWithoutAllFiles() = runBlocking<Unit> {
         assumeTrue("request APIs unsupported", SdkCompat.supportsMediaStoreRequests)
         assumeFalse(
@@ -290,6 +327,16 @@ class MediaStoreRequestRoutingTest {
         return -1
     }
 
+    private fun readStringColumn(uri: Uri, column: String): String? {
+        val args = Bundle().apply {
+            putInt(MediaStore.QUERY_ARG_MATCH_TRASHED, MediaStore.MATCH_INCLUDE)
+        }
+        resolver.query(uri, arrayOf(column), args, null)?.use { c ->
+            if (c.moveToFirst()) return c.getString(0)
+        }
+        return null
+    }
+
     private fun rowExists(uri: Uri): Boolean =
         resolver.query(uri, arrayOf(MediaStore.MediaColumns._ID), null, null)
             ?.use { it.moveToFirst() } == true
@@ -310,6 +357,28 @@ class MediaStoreRequestRoutingTest {
                 compress(Bitmap.CompressFormat.JPEG, 90, out)
             }
         } ?: error("openOutputStream failed")
+        resolver.update(
+            uri,
+            ContentValues().apply { put(MediaStore.Images.Media.IS_PENDING, 0) },
+            null,
+            null
+        )
+        insertedUris += uri
+        return uri
+    }
+
+    private fun insertTestClassifiedJxl(displayName: String): Uri {
+        val collection =
+            MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+        val values = ContentValues().apply {
+            put(MediaStore.Images.Media.DISPLAY_NAME, displayName)
+            put(MediaStore.Images.Media.MIME_TYPE, "image/jxl")
+            put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/ReFraRequestTest")
+            put(MediaStore.Images.Media.IS_PENDING, 1)
+        }
+        val uri = resolver.insert(collection, values) ?: error("MediaStore insert failed")
+        resolver.openOutputStream(uri)?.use { it.write(byteArrayOf(0, 1, 2, 3)) }
+            ?: error("openOutputStream failed")
         resolver.update(
             uri,
             ContentValues().apply { put(MediaStore.Images.Media.IS_PENDING, 0) },

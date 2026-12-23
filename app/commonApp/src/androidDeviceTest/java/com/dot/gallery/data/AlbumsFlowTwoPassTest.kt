@@ -124,7 +124,7 @@ class AlbumsFlowTwoPassTest {
                 val thumbnailDateIndex =
                     it.getColumnIndex(MediaStore.Files.FileColumns.DATE_MODIFIED)
                 val sizeIndex = it.getColumnIndex(MediaStore.Files.FileColumns.SIZE)
-                val mimeTypeIndex = it.getColumnIndex(MediaStore.Files.FileColumns.MIME_TYPE)
+                val mediaTypeIndex = it.getColumnIndex(MediaStore.Files.FileColumns.MEDIA_TYPE)
                 while (it.moveToNext()) {
                     val bucket = it.getLong(albumIdIndex)
                     this[bucket]?.also { album ->
@@ -141,11 +141,11 @@ class AlbumsFlowTwoPassTest {
                         val thumbnailDateTaken = it.getLongOrNull(thumbnailDateTakenIndex)
                         val thumbnailDate = it.getLong(thumbnailDateIndex)
                         val size = it.getLong(sizeIndex)
-                        val rowMimeType = it.tryGetString(mimeTypeIndex).orEmpty()
+                        val rowMediaType = it.getInt(mediaTypeIndex)
                         this[bucket] = Album(
                             id = bucket,
                             label = label ?: Build.MODEL,
-                            uri = MediaQuery.mediaStoreItemUri(id, rowMimeType, thumbnailPath, volumeName),
+                            uri = MediaQuery.mediaStoreItemUri(id, rowMediaType, volumeName),
                             pathToThumbnail = thumbnailPath,
                             relativePath = thumbnailRelativePath,
                             timestamp = thumbnailDateTaken?.div(1000) ?: thumbnailDate,

@@ -59,7 +59,7 @@ private class CoverColumns(cursor: Cursor) {
     val thumbnailRelativePath = cursor.getColumnIndex(MediaStore.Files.FileColumns.RELATIVE_PATH)
     val thumbnailDateTaken = cursor.getColumnIndex(MediaStore.Files.FileColumns.DATE_TAKEN)
     val thumbnailDate = cursor.getColumnIndex(MediaStore.Files.FileColumns.DATE_MODIFIED)
-    val mimeType = cursor.getColumnIndex(MediaStore.Files.FileColumns.MIME_TYPE)
+    val mediaType = cursor.getColumnIndex(MediaStore.Files.FileColumns.MEDIA_TYPE)
 }
 
 private fun coverAlbum(c: Cursor, col: CoverColumns): Album {
@@ -72,11 +72,11 @@ private fun coverAlbum(c: Cursor, col: CoverColumns): Album {
     val thumbnailRelativePath = c.tryGetString(col.thumbnailRelativePath).orEmpty()
     val thumbnailDateTaken = c.getLongOrNull(col.thumbnailDateTaken)
     val thumbnailDate = c.getLong(col.thumbnailDate)
-    val mimeType = c.tryGetString(col.mimeType).orEmpty()
+    val mediaType = c.getInt(col.mediaType)
     return Album(
         id = albumId,
         label = label ?: Build.MODEL,
-        uri = MediaQuery.mediaStoreItemUri(id, mimeType, thumbnailPath, volumeName),
+        uri = MediaQuery.mediaStoreItemUri(id, mediaType, volumeName),
         pathToThumbnail = thumbnailPath,
         relativePath = thumbnailRelativePath,
         timestamp = thumbnailDateTaken?.div(1000) ?: thumbnailDate,

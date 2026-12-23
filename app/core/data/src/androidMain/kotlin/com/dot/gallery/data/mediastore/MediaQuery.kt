@@ -37,6 +37,7 @@ object MediaQuery {
         MediaStore.Files.FileColumns.DURATION,
         MediaStore.Files.FileColumns.SIZE,
         MediaStore.Files.FileColumns.MIME_TYPE,
+        MediaStore.Files.FileColumns.MEDIA_TYPE,
     )
 
     val MediaProjection: Array<String>
@@ -92,11 +93,12 @@ object MediaQuery {
         MediaStore.Files.FileColumns.DATE_MODIFIED,
         MediaStore.Files.FileColumns.SIZE,
         MediaStore.Files.FileColumns.MIME_TYPE,
+        MediaStore.Files.FileColumns.MEDIA_TYPE,
     )
 
     /**
-     * Image formats that Android's media scanner leaves as [MediaStore.Files.FileColumns.MEDIA_TYPE_NONE]
-     * (i.e. it does NOT classify them as images), but that ReFra can still decode and display via its
+     * Image formats that Android's media scanner may leave as [MediaStore.Files.FileColumns.MEDIA_TYPE_NONE]
+     * (it does not always classify them as images), but that ReFra can still decode and display via its
      * custom Sketch/Glide decoders. These rows exist in `MediaStore.Files` with full metadata
      * (bucket, dates, size, favorite/trash flags) — they're just not tagged as images — so surfacing
      * them keeps every MediaStore feature and the same query performance. Only used when
@@ -150,26 +152,22 @@ object MediaQuery {
     }
 
     /**
-     * Builds the correct MediaStore content URI for a media row.
+     * Builds the content URI for a media row in the collection MediaStore filed it under.
      *
-     * Files in [ExtraImageExtensions] (e.g. JPEG-XL) are filed by the media scanner under
-     * `MEDIA_TYPE_NONE`, so they exist ONLY in the `MediaStore.Files` collection — they are NOT
-     * in `Images`/`Video`. Appending their id to `Images.Media.EXTERNAL_CONTENT_URI` yields a URI
-     * that resolves to "No item at …" and `openInputStream` throws [java.io.FileNotFoundException]
-     * (blank grid tile / viewer). Routing them to the `Files` collection URI resolves correctly and
-     * is safe for regular images/videos too (Files is a superset), so it's used whenever the file's
-     * extension is one of the unclassified formats regardless of how MediaStore classified the row.
+     * The collection follows [mediaType]: `MEDIA_TYPE_IMAGE` rows use `Images`, `MEDIA_TYPE_VIDEO`
+     * rows use `Video`, and everything else (`MEDIA_TYPE_NONE`, audio) uses `Files`. Routing by file
+     * extension is wrong because MediaStore classifies some extension-matched files (e.g. JPEG XL) as
+     * images, and the MediaStore request APIs (trash, delete, favorite, write) reject `Files`-collection
+     * URIs for image rows (#1600). Only `MEDIA_TYPE_NONE` rows exist solely in `Files`.
      */
     fun mediaStoreItemUri(
         id: Long,
-        mimeType: String,
-        pathOrDisplayName: String,
+        mediaType: Int,
         volumeName: String = MediaStore.VOLUME_EXTERNAL
     ): Uri {
-        val kind = when {
-            hasExtraImageExtension(pathOrDisplayName) -> MediaCollectionKind.FILES
-            mimeType.contains("image") -> MediaCollectionKind.IMAGES
-            mimeType.contains("video") -> MediaCollectionKind.VIDEO
+        val kind = when (mediaType) {
+            MediaStore.Files.FileColumns.MEDIA_TYPE_IMAGE -> MediaCollectionKind.IMAGES
+            MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO -> MediaCollectionKind.VIDEO
             else -> MediaCollectionKind.FILES
         }
         return ContentUris.withAppendedId(collectionUri(kind, volumeName), id)
@@ -187,18 +185,6 @@ object MediaQuery {
                 MediaCollectionKind.VIDEO -> MediaStore.Video.Media.getContentUri(volumeName)
             }
         }
-
-    private val dottedExtraImageExtensions = ExtraImageExtensions.map { ".$it" }
-
-    private fun hasExtraImageExtension(pathOrDisplayName: String): Boolean {
-        if (dottedExtraImageExtensions.any { pathOrDisplayName.endsWith(it, ignoreCase = true) }) {
-            return true
-        }
-        // substringAfterLast('.') semantics: a name without a dot matches on the
-        // whole name (e.g. a file literally named "jxl").
-        return '.' !in pathOrDisplayName &&
-                ExtraImageExtensions.any { pathOrDisplayName.equals(it, ignoreCase = true) }
-    }
 
     fun isFilesCollectionUri(uri: Uri): Boolean =
         uri.authority == MediaStore.AUTHORITY && uri.pathSegments.getOrNull(1) == "file"

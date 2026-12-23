@@ -863,10 +863,12 @@ class EditViewModel @Inject constructor(
             // to OOM/stall the editor on the loading screen. Full resolution is preserved at save
             // time by replaying the adjustment recipe onto the original (see bakeFullRes).
             val proxyDim = proxyMaxDim()
+            val realMimeType = activeMedia.value?.mimeType?.takeIf { it.isNotBlank() }
             val request = ImageRequest(context, mediaUri.toString()) {
                 size(proxyDim, proxyDim)
                 // AT_MOST: downsample only — never upscale a smaller source.
                 precision(Precision.SMALLER_SIZE)
+                realMimeType?.let { setExtra("realMimeType", it) }
                 memoryCachePolicy(CachePolicy.DISABLED)
                 resultCachePolicy(CachePolicy.DISABLED)
                 downloadCachePolicy(CachePolicy.DISABLED)

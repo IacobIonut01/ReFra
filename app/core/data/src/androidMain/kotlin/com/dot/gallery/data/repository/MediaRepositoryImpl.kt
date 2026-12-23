@@ -13,7 +13,6 @@ import android.database.ContentObserver
 import android.database.sqlite.SQLiteFullException
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.graphics.ImageDecoder
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import android.location.Geocoder
@@ -35,6 +34,7 @@ import com.dot.gallery.cloud.util.CloudMediaDownloadHook
 import com.dot.gallery.core.presentation.components.util.hasMediaAccess
 import com.dot.gallery.core.util.SdkCompat
 import com.dot.gallery.core.Resource
+import com.dot.gallery.core.decoder.MediaBitmapDecoder
 import com.dot.gallery.core.decoder.format.ImageReencoder
 import com.dot.gallery.core.metadata.MetadataCategory
 import com.dot.gallery.core.metadata.MetadataSaveMode
@@ -1040,11 +1040,8 @@ class MediaRepositoryImpl(
             capability == CaptureDateEditCapability.UNSUPPORTED
         ) return@withContext CaptureDateEditResult.Failed("Dated copy is unavailable")
 
-        val bitmap = runCatching {
-            ImageDecoder.decodeBitmap(ImageDecoder.createSource(contentResolver, local.uri)) { decoder, _, _ ->
-                decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
-            }
-        }.getOrNull() ?: return@withContext CaptureDateEditResult.Failed("Unable to decode a dated copy")
+        val bitmap = MediaBitmapDecoder.decodeFullResolution(context, local.uri, local.mimeType, local.label)
+            ?: return@withContext CaptureDateEditResult.Failed("Unable to decode a dated copy")
         val baseName = local.label.substringBeforeLast('.', local.label)
         val targetUri = try {
             contentResolver.saveImageEncoded(

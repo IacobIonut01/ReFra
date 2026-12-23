@@ -7,12 +7,13 @@ package com.dot.gallery.cloud.local
 
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Rect
 import com.dot.gallery.data.dao.DetectedFaceDao
 import com.dot.gallery.core.MediaHandler
+import com.dot.gallery.core.decoder.MediaBitmapDecoder
 import com.dot.gallery.core.decoder.format.ImageReencoder
+import com.dot.gallery.domain.model.Media
 import com.dot.gallery.feature.editor.EditedFolder
 import com.dot.gallery.domain.model.editor.MarkupBrush
 import com.dot.gallery.data.repository.MediaRepository
@@ -60,7 +61,7 @@ class LocalPeopleBlurrer @Inject constructor(
             try {
                 val faces = faceDao.getByMedia(media.id).filter { it.personId == personId }
                 if (faces.isEmpty()) return@forEachIndexed
-                val src = decodeMutable(media.getUri()) ?: return@forEachIndexed
+                val src = decodeMutable(media) ?: return@forEachIndexed
                 val canvas = Canvas(src)
                 faces.forEach { f ->
                     val left = (f.left * src.width).toInt().coerceIn(0, src.width - 1)
@@ -94,13 +95,16 @@ class LocalPeopleBlurrer @Inject constructor(
         return written
     }
 
-    private fun decodeMutable(uri: android.net.Uri): Bitmap? = try {
-        context.contentResolver.openInputStream(uri)?.use { input ->
-            val opts = BitmapFactory.Options().apply { inMutable = true }
-            BitmapFactory.decodeStream(input, null, opts)
-        }
-    } catch (e: Exception) {
-        printWarning("LocalPeopleBlurrer: decode failed: ${e.message}")
-        null
+    private fun decodeMutable(media: Media): Bitmap? {
+        val decoded = MediaBitmapDecoder.decodeFullResolution(
+            context,
+            media.getUri(),
+            media.mimeType,
+            media.label,
+        ) ?: return null
+        if (decoded.isMutable) return decoded
+        val mutable = decoded.copy(Bitmap.Config.ARGB_8888, true)
+        decoded.recycle()
+        return mutable
     }
 }
