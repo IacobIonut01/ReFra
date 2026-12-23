@@ -64,7 +64,8 @@ val nativeStacks = listOf(
     Triple("HeifEncode", "build-heif-encode.sh", "heifenc"),
     Triple("Libraw", "build-libraw.sh", "rawcodec"),
     Triple("Jp2", "build-jp2.sh", "jp2codec"),
-    Triple("Zxing", "build-zxing.sh", "zxingcpp")
+    Triple("Zxing", "build-zxing.sh", "zxingcpp"),
+    Triple("Jxl", "build-jxl.sh", "jxlcodec")
 )
 val nativeAbiTaskSuffixes = mapOf(
     "arm64-v8a" to "Arm64V8a",
@@ -84,7 +85,11 @@ val nativeSourceOverrides = listOf(
     "LIBRAW_SOURCE_DIR",
     "LIBTIFF_SOURCE_DIR",
     "JP2FORANDROID_SOURCE_DIR",
-    "ZXING_CPP_SOURCE_DIR"
+    "ZXING_CPP_SOURCE_DIR",
+    "LIBJXL_SOURCE_DIR",
+    "LIBJXL_BROTLI_SOURCE_DIR",
+    "LIBJXL_HIGHWAY_SOURCE_DIR",
+    "LIBJXL_SKCMS_SOURCE_DIR"
 )
 // On Windows a bare "bash" resolves to C:\Windows\System32\bash.exe (the WSL launcher),
 // which cannot open a script at a Windows path. Prefer a real POSIX shell, and let

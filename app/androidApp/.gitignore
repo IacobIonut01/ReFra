@@ -21,3 +21,6 @@
 /src/main/cpp/jp2codec/
 # Produced by scripts/native/build-zxing.sh; not committed.
 /src/main/cpp/zxingcpp/
+# Prebuilt native libjxl (decode-only) + brotli + highway + skcms static libs + headers.
+# Produced by scripts/native/build-jxl.sh; not committed to avoid repo bloat.
+/src/main/cpp/jxlcodec/

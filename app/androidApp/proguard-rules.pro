@@ -38,6 +38,9 @@
 
 # Keep custom Glide decoders and model loaders (HEIF/JXL/Encrypted)
 -keep class com.dot.gallery.core.decoder.glide.** { *; }
+-keep class com.dot.gallery.core.decoder.NativeJxlDecoder { *; }
+-keep interface com.dot.gallery.core.decoder.NativeJxlDecoder$TileSink { *; }
+-keep class * implements com.dot.gallery.core.decoder.NativeJxlDecoder$TileSink { *; }
 -keep class com.radzivon.bartoshyk.avif.** { *; }
 -keep class com.awxkee.jxlcoder.** { *; }
 -dontwarn com.radzivon.bartoshyk.avif.**

@@ -13,6 +13,8 @@ import androidx.exifinterface.media.ExifInterface
 import com.awxkee.jxlcoder.JxlCoder
 import com.dot.gallery.cloud.core.CloudTrace
 import com.dot.gallery.cloud.core.ThumbnailSize
+import com.dot.gallery.core.decoder.JxlDecodePolicy
+import com.dot.gallery.core.decoder.NativeJxlDecoder
 import com.dot.gallery.core.decoder.SketchHeifDecoder
 import com.dot.gallery.core.decoder.format.HeifDecodeEngine
 import com.dot.gallery.core.decoder.format.ImageFormatSniffer
@@ -148,13 +150,21 @@ internal object NetFsThumbnailer {
         val decoded = runCatching {
             softwareDecodePermits.acquire()
             try {
-                val size = JxlCoder.getSize(bytes) ?: return null
+                val nativeHeader = NativeJxlDecoder.probe(bytes)
+                val size = nativeHeader?.size ?: runCatching { JxlCoder.getSize(bytes) }.getOrNull()
+                    ?: return null
                 val scale = minOf(1f, target.toFloat() / maxOf(size.width, size.height))
-                JxlCoder.decodeSampled(
-                    bytes,
-                    maxOf(1, (size.width * scale).toInt()),
-                    maxOf(1, (size.height * scale).toInt()),
-                )
+                val tw = maxOf(1, (size.width * scale).toInt())
+                val th = maxOf(1, (size.height * scale).toInt())
+                if (NativeJxlDecoder.isAvailable &&
+                    JxlDecodePolicy.shouldUseStreamingDecode(size.width, size.height, bytes.size.toLong(), target)
+                ) {
+                    NativeJxlDecoder.decodeSampled(bytes, tw, th, fastDc = target <= 512)
+                        ?: runCatching { JxlCoder.decodeSampled(bytes, tw, th) }.getOrNull()
+                } else {
+                    runCatching { JxlCoder.decodeSampled(bytes, tw, th) }.getOrNull()
+                        ?: NativeJxlDecoder.decodeSampled(bytes, tw, th, fastDc = target <= 512)
+                }
             } finally {
                 softwareDecodePermits.release()
             }

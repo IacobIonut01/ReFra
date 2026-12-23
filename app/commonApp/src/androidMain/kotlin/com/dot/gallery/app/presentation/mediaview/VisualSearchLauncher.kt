@@ -11,6 +11,7 @@ import android.graphics.BitmapFactory
 import android.net.Uri
 import androidx.core.content.FileProvider
 import com.awxkee.jxlcoder.JxlCoder
+import com.dot.gallery.core.decoder.NativeJxlDecoder
 import com.dot.gallery.core.decoder.NativeRawDecoder
 import com.dot.gallery.core.decoder.RawDevelopParams
 import com.dot.gallery.core.decoder.format.ImageReencoder
@@ -167,13 +168,20 @@ class VisualSearchLauncher @Inject constructor(
      * BitmapFactory covering whatever remains.
      */
     private fun decodeForVisualSearch(uri: Uri, media: Media): Bitmap? {
-        val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-            ?: return null
         val mime = media.mimeType.lowercase()
         val ext = media.label.substringAfterLast('.', "").lowercase()
+        // Stream JXL directly via fd first so ultra-large JXLs never OOM on readBytes().
+        if ((mime.contains("jxl") || ext == "jxl") && NativeJxlDecoder.isAvailable) {
+            NativeJxlDecoder.decodeSampled(context, uri, VISUAL_SEARCH_MAX_DIM, VISUAL_SEARCH_MAX_DIM)
+                ?.let { return it }
+        }
+        val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+            ?: return null
         return when {
             mime.contains("jxl") || ext == "jxl" ->
-                JxlCoder.getSize(bytes)?.let { JxlCoder.decodeSampled(bytes, it.width, it.height) }
+                runCatching {
+                    JxlCoder.getSize(bytes)?.let { JxlCoder.decodeSampled(bytes, it.width, it.height) }
+                }.getOrNull()
 
             mime.contains("heic") || mime.contains("heif") || mime.contains("avif") ||
                 mime.contains("avis") || ext in HEIF_EXTENSIONS -> {
@@ -239,6 +247,7 @@ class VisualSearchLauncher @Inject constructor(
     companion object {
         private const val LEGACY_TEMP_DIR_NAME = "visual_search"
         private const val MAX_TEMP_AGE_MS = 24L * 60L * 60L * 1000L
+        private const val VISUAL_SEARCH_MAX_DIM = 2048
         private val ENCODE_CONFIG = ImageReencoder.ReencodeConfig(lossyQuality = 95)
 
         private val HEIF_EXTENSIONS = setOf("heic", "heif", "hif", "avif", "avis")

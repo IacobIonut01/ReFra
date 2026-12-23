@@ -1,7 +1,12 @@
+/*
+ * SPDX-FileCopyrightText: 2023-2026 IacobIacob01
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 package com.dot.gallery.core.decoder
 
 import com.awxkee.jxlcoder.JxlAnimatedImage
-import com.awxkee.jxlcoder.JxlCoder
+import com.dot.gallery.core.decoder.SketchJxlDecoder.Factory.Companion.JXL_MIMETYPE
 import com.github.panpf.sketch.ComponentRegistry
 import com.github.panpf.sketch.asImage
 import com.github.panpf.sketch.decode.Decoder
@@ -20,9 +25,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.launch
 import okio.buffer
-import com.dot.gallery.core.decoder.SketchJxlDecoder.Factory.Companion.JXL_MIMETYPE
-
-
 
 fun ComponentRegistry.Builder.supportAnimatedJxlDecoder(): ComponentRegistry.Builder = apply {
     add(SketchAnimatedJxlDecoder.Factory())
@@ -62,21 +64,30 @@ class SketchAnimatedJxlDecoder(
     }
 
     override suspend fun decode(): ImageData {
+        // Fast header-only check: avoid reading a 500+ MB still JXL onto the Java heap just to
+        // discover it has a single frame.
+        val header = SketchJxlDecoder.probeHeader(requestContext, dataSource)
+        if (header != null && !header.isAnimated) {
+            return SketchJxlDecoder.decodeStaticJxl(requestContext, dataSource)
+        }
+
+        // Guard against OOM on pathologically huge animated JXL files: decode frame 0 statically.
+        val fileBytes = SketchJxlDecoder.queryFileLength(requestContext, dataSource)
+        if (fileBytes > JxlDecodePolicy.MAX_ANIMATED_JXL_BYTES) {
+            return SketchJxlDecoder.decodeStaticJxl(requestContext, dataSource)
+        }
+
         val bytes = dataSource.openSource().use { src ->
             src.buffer().readByteArray()
         }
 
-        val animatedImage = JxlAnimatedImage(bytes)
+        val animatedImage = runCatching { JxlAnimatedImage(bytes) }.getOrNull()
+            ?: return SketchJxlDecoder.decodeStaticJxl(requestContext, dataSource)
 
         if (animatedImage.numberOfFrames <= 1) {
             animatedImage.close()
             // Not animated, delegate to static decoding
-            return dataSource.withCustomDecoder(
-                requestContext = requestContext,
-                mimeType = JXL_MIMETYPE,
-                getSize = JxlCoder::getSize,
-                decodeSampled = JxlCoder::decodeSampled
-            )
+            return SketchJxlDecoder.decodeStaticJxl(requestContext, dataSource)
         }
 
         // Build a lazy drawable that decodes one frame at a time.
@@ -115,11 +126,6 @@ class SketchAnimatedJxlDecoder(
     }
 
     override suspend fun getImageInfo(): ImageInfo {
-        return dataSource.getImageInfo(
-            requestContext = requestContext,
-            mimeType = JXL_MIMETYPE,
-            getSize = JxlCoder::getSize
-        )
+        return SketchJxlDecoder.getJxlImageInfo(requestContext, dataSource)
     }
-
 }
