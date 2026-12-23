@@ -62,6 +62,7 @@ internal fun BoxScope.PhotoToolImageOverlay(
 ) {
     when {
         viewport.compareBefore || viewport.compareSplit -> Unit
+        !workspace.toolPanelExpanded -> Unit
         workspace.panel == EditorWorkspacePanel.Layers ->
             PhotoLayerSelectionOverlay(
                 layout = layout,
@@ -117,7 +118,8 @@ internal fun BoxScope.PhotoToolImageOverlay(
                 actions = actions,
                 workspace = workspace,
                 toolUiState = toolUiState,
-                tool = workspace.activeTool
+                tool = workspace.activeTool,
+                viewport = viewport
             )
     }
 }

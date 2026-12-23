@@ -25,7 +25,7 @@ import com.dot.gallery.editor.render.photo.PhotoEditorState
  *
  * The quad is derived through [PhotoLayerMapping.outputPoint] — the exact
  * forward counterpart of the compositor's inverse sampling — evaluated at
- * the full base-output size, then scaled into the canvas's fit box, so
+ * the full base-output size, then scaled into the canvas's zoomed box, so
  * the painted frame tracks what the composite actually renders.
  */
 @Composable
@@ -66,12 +66,12 @@ internal fun PhotoLayerSelectionOverlay(
             .fillMaxSize()
             .testTag(TAG_LAYER_SELECTION)
     ) {
-        // Output pixels -> overlay dp: the fit box spans the whole output.
+        // Output pixels -> overlay dp: the zoomed box spans the whole output.
         fun toOffset(x: Double, y: Double): Offset = Offset(
-            (layout.left.toPx() +
-                (x / outputSize.width) * layout.width.toPx()).toFloat(),
-            (layout.top.toPx() +
-                (y / outputSize.height) * layout.height.toPx()).toFloat()
+            (layout.zoomedLeft.toPx() +
+                (x / outputSize.width) * layout.zoomedWidth.toPx()).toFloat(),
+            (layout.zoomedTop.toPx() +
+                (y / outputSize.height) * layout.zoomedHeight.toPx()).toFloat()
         )
         val points = corners.map { toOffset(it.x, it.y) }
         val path = Path().apply {

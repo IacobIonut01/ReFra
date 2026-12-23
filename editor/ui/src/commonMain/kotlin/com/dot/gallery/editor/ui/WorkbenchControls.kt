@@ -36,7 +36,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PlainTooltip
-import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TooltipBox
@@ -452,7 +451,7 @@ internal fun WorkbenchSlider(
         disabledActiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
         disabledInactiveTrackColor = MaterialTheme.colorScheme.surfaceContainerHigh
     )
-    Slider(
+    SlotSlider(
         value = value.coerceIn(valueRange.start, valueRange.endInclusive),
         onValueChange = onValueChange,
         onValueChangeFinished = onValueChangeFinished,
@@ -468,17 +467,16 @@ internal fun WorkbenchSlider(
                 enabled = enabled
             )
         },
-        track = { sliderState ->
+        track = { sliderValue ->
             // M3's slider layout forces the track child to at least its
             // 16 dp token height — shrinking the modifier cannot win. So
             // the slot fills its lane and *paints* a centred 3 dp line;
             // the painted track is thin while the hit region stays ≥48 dp.
             // The active half ends under the thumb centre, matching the
             // Slider's own thumb travel (thumb inset half-width each side).
-            val span = sliderState.valueRange.endInclusive -
-                sliderState.valueRange.start
+            val span = valueRange.endInclusive - valueRange.start
             val fraction = if (span > 0f) {
-                ((sliderState.value - sliderState.valueRange.start) / span)
+                ((sliderValue - valueRange.start) / span)
                     .coerceIn(0f, 1f)
             } else {
                 0f

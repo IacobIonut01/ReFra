@@ -990,7 +990,8 @@ fun PhotoEditorContent(
                                         actions = actions,
                                         workspace = workspace,
                                         toolUiState = toolUiState,
-                                        tool = workspace.activeTool
+                                        tool = workspace.activeTool,
+                                        viewport = viewport
                                     )
                                 } else {
                                     PhotoLayerSelectionOverlay(
@@ -2126,6 +2127,7 @@ private fun PhotoToolCompact(args: PhotoCompactArgs) {
                                         workspace = args.workspace,
                                         toolUiState = args.toolUiState,
                                         tool = activeTool,
+                                        viewport = args.viewport,
                                         toolTitle = photoToolTitle(activeTool)
                                     )
                             }
@@ -3267,6 +3269,7 @@ internal fun LayerToolCanvasOverlay(
     workspace: EditorWorkspaceState,
     toolUiState: PhotoToolUiState,
     tool: EditorToolId,
+    viewport: EditorViewportState,
     toolTitle: String? = null
 ) {
     val title = toolTitle ?: photoToolTitle(tool)
@@ -3276,7 +3279,8 @@ internal fun LayerToolCanvasOverlay(
             state = state,
             actions = actions,
             selectedLayerId = workspace.selectedLayerId,
-            toolTitle = title
+            toolTitle = title,
+            viewport = viewport
         )
         EditorToolIds.PhotoLayerMask -> LayerMaskBrushSurface(
             layout = layout,
@@ -3284,7 +3288,8 @@ internal fun LayerToolCanvasOverlay(
             actions = actions,
             selectedLayerId = workspace.selectedLayerId,
             toolUiState = toolUiState,
-            toolTitle = title
+            toolTitle = title,
+            viewport = viewport
         )
         else -> PhotoLayerSelectionOverlay(
             layout = layout,

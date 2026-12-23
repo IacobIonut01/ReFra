@@ -57,6 +57,9 @@ kotlin {
         commonTest.dependencies {
             implementation(kotlin("test"))
         }
+        androidMain.dependencies {
+            implementation(libs.compose.material3)
+        }
         named("desktopMain") {
             dependencies {
                 implementation(compose.desktop.currentOs)
@@ -80,6 +83,8 @@ kotlin {
                 implementation(libs.androidx.test.ext.junit)
                 implementation(libs.androidx.test.runner)
                 implementation(libs.kotlinx.coroutines.core)
+                implementation(libs.compose.ui.test.junit4)
+                implementation(libs.compose.ui.test.manifest)
             }
         }
     }

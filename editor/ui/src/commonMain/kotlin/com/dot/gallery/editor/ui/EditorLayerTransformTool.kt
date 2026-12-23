@@ -392,7 +392,7 @@ private val EDGE_HANDLE_TAGS = listOf(
  * Each drag is one local interaction: begin on first claim, draft the
  * transform through `updateEdits` while the pointer moves, commit on
  * release, cancel on disposal or gesture loss. Pointer deltas convert
- * through the layout's fit box into full base-output pixels — the same
+ * through the layout's zoomed image box into full base-output pixels — the same
  * units the X/Y rows and the recipe use.
  */
 @Composable
@@ -402,6 +402,7 @@ internal fun LayerTransformOverlay(
     actions: PhotoEditorActions,
     selectedLayerId: String?,
     toolTitle: String,
+    viewport: EditorViewportState,
     modifier: Modifier = Modifier
 ) {
     val placement = layerPlacement(state, selectedLayerId) ?: return
@@ -439,16 +440,21 @@ internal fun LayerTransformOverlay(
     }
 
     val density = LocalDensity.current
-    val boxWpx = with(density) { layout.width.toPx() }
-    val boxHpx = with(density) { layout.height.toPx() }
+    val boxWpx = with(density) { layout.zoomedWidth.toPx() }
+    val boxHpx = with(density) { layout.zoomedHeight.toPx() }
     val handlePx = with(density) { 48.dp.toPx() }
     val guideTolerancePx = with(density) { 2.dp.toPx() }
+    val latestBoxWpx by rememberUpdatedState(boxWpx)
+    val latestBoxHpx by rememberUpdatedState(boxHpx)
+    val geometry = layout.zoomedGeometry(density)
+    val latestGeometry by rememberUpdatedState(geometry)
 
-    // Full-output px -> layout-box px (the fit box spans the output).
+    // Full-output px -> layout-box px (the zoomed box spans the output).
     fun toLayout(x: Double, y: Double): Offset = Offset(
         (x / outputSize.width * boxWpx).toFloat(),
         (y / outputSize.height * boxHpx).toFloat()
     )
+    val latestToLayout by rememberUpdatedState(::toLayout)
 
     val points = placement.corners.map { toLayout(it.x, it.y) }
     val midpoints = List(4) { i ->
@@ -459,9 +465,12 @@ internal fun LayerTransformOverlay(
     }
 
     Box(
-        modifier = modifier
-            .offset(x = layout.left, y = layout.top)
-            .size(width = layout.width, height = layout.height)
+        modifier = modifier.placedAt(
+            layout.zoomedLeft,
+            layout.zoomedTop,
+            layout.zoomedWidth,
+            layout.zoomedHeight
+        )
     ) {
         // The move surface — first so the handle boxes above it win the
         // corner hits; a down outside the layer's own pixels passes
@@ -470,7 +479,7 @@ internal fun LayerTransformOverlay(
             modifier = Modifier
                 .fillMaxSize()
                 .testTag(TAG_LAYER_MOVE)
-                .pointerInput(layer.id, boxWpx, boxHpx) {
+                .pointerInput(layer.id) {
                     // Raw scope, not awaitEachGesture: event coalescing
                     // can overwrite a down with its own release before
                     // the handler resumes, and awaitFirstDown would hang
@@ -480,6 +489,10 @@ internal fun LayerTransformOverlay(
                     awaitPointerEventScope {
                         while (true) {
                             val event = awaitPointerEvent()
+                            if (!gestureOpen && event.changes.count { it.pressed } > 1) {
+                                zoomAndPanWithPinch(viewport) { latestGeometry }
+                                continue
+                            }
                             val down = event.changes.firstOrNull {
                                 it.changedToDownIgnoreConsumed()
                             } ?: continue
@@ -489,9 +502,9 @@ internal fun LayerTransformOverlay(
                             if (!canStart()) continue
                             // Down in output-pixel indices — the inverse
                             // mapping's own hit domain.
-                            val outX = down.position.x / boxWpx *
+                            val outX = down.position.x / latestBoxWpx *
                                 current.outputSize.width - .5
-                            val outY = down.position.y / boxHpx *
+                            val outY = down.position.y / latestBoxHpx *
                                 current.outputSize.height - .5
                             if (outX < 0 ||
                                 outX >= current.outputSize.width ||
@@ -524,9 +537,16 @@ internal fun LayerTransformOverlay(
                             }
                             var acc = Offset.Zero
                             var committed = false
+                            var pinched = false
                             try {
                                 while (true) {
                                 val nextEvent = awaitPointerEvent()
+                                if (nextEvent.changes.count { it.pressed } > 1) {
+                                    latestActions.cancelEdit()
+                                    pinched = true
+                                    zoomAndPanWithPinch(viewport) { latestGeometry }
+                                    break
+                                }
                                 val change = nextEvent.changes.firstOrNull {
                                     it.id == down.id
                                 }
@@ -544,9 +564,9 @@ internal fun LayerTransformOverlay(
                                     acc += delta
                                     change.consume()
                                     val dxOut =
-                                        acc.x / boxWpx * current.outputSize.width
+                                        acc.x / latestBoxWpx * current.outputSize.width
                                     val dyOut =
-                                        acc.y / boxHpx * current.outputSize.height
+                                        acc.y / latestBoxHpx * current.outputSize.height
                                     latestActions.draftLayerEdit(
                                         latestState, layer.id
                                     ) {
@@ -564,26 +584,28 @@ internal fun LayerTransformOverlay(
                                     // The 1 dp guide appears when the
                                     // layer centre approaches the canvas
                                     // centre within 2 dp.
-                                    val c = toLayout(
+                                    val c = latestToLayout(
                                         current.outputSize.width / 2.0 +
                                             startTransform.translationX + dxOut,
                                         current.outputSize.height / 2.0 +
                                             startTransform.translationY + dyOut
                                     )
                                     guideOn =
-                                        abs(c.x - boxWpx / 2f) <=
+                                        abs(c.x - latestBoxWpx / 2f) <=
                                             guideTolerancePx &&
-                                        abs(c.y - boxHpx / 2f) <=
+                                        abs(c.y - latestBoxHpx / 2f) <=
                                             guideTolerancePx
                                 }
                                 }
                             } finally {
                                 gestureOpen = false
                                 guideOn = false
-                                if (committed) {
-                                    latestActions.commitEdit()
-                                } else {
-                                    latestActions.cancelEdit()
+                                if (!pinched) {
+                                    if (committed) {
+                                        latestActions.commitEdit()
+                                    } else {
+                                        latestActions.cancelEdit()
+                                    }
                                 }
                             }
                         }
@@ -640,7 +662,7 @@ internal fun LayerTransformOverlay(
                     .size(48.dp)
                     .testTag(CORNER_HANDLE_TAGS[index])
                     .semantics { contentDescription = "Scale" }
-                    .pointerInput("corner-$index", boxWpx, boxHpx) {
+                    .pointerInput("corner-$index") {
                         // Same raw-scope contract as the move surface —
                         // a coalesced down never reaches the handler, so
                         // only an observed down edge opens a gesture.
@@ -674,7 +696,7 @@ internal fun LayerTransformOverlay(
                                 // opposite corner holds still while the
                                 // dragged corner's distance ratio scales.
                                 val startCorners = start.corners.map {
-                                    toLayout(it.x, it.y)
+                                    latestToLayout(it.x, it.y)
                                 }
                                 val origin = startCorners[index] -
                                     Offset(handlePx / 2f, handlePx / 2f)

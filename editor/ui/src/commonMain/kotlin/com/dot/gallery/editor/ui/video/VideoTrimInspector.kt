@@ -22,7 +22,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RangeSlider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -55,6 +54,7 @@ import androidx.compose.ui.unit.sp
 import com.dot.gallery.editor.core.time.EditorTime
 import com.dot.gallery.editor.core.time.TimeRange
 import com.dot.gallery.editor.render.video.VideoEditorState
+import com.dot.gallery.editor.ui.SlotRangeSlider
 import com.dot.gallery.editor.ui.generated.resources.Res
 import com.dot.gallery.editor.ui.generated.resources.editor_video_duration
 import com.dot.gallery.editor.ui.generated.resources.editor_video_in_minus_frame
@@ -279,7 +279,7 @@ internal fun VideoTrimInspector(
                     .background(handleColor, RoundedCornerShape(3.dp))
             )
         }
-        RangeSlider(
+        SlotRangeSlider(
             value = committedIn..committedOut,
             onValueChange = ::pushRange,
             onValueChangeFinished = {
@@ -305,7 +305,7 @@ internal fun VideoTrimInspector(
             enabled = sliderEnabled,
             startThumb = { handle() },
             endThumb = { handle() },
-            track = { rangeSliderState ->
+            track = { trackStart, trackEnd ->
                 Box(Modifier.fillMaxWidth().height(TRIM_STRIP_HEIGHT)) {
                     TrimFilmstrip(
                         frames = frames,
@@ -314,8 +314,8 @@ internal fun VideoTrimInspector(
                     )
                     Canvas(Modifier.fillMaxSize()) {
                         val border = 3.dp.toPx()
-                        val lo = rangeSliderState.activeRangeStart * size.width
-                        val hi = rangeSliderState.activeRangeEnd * size.width
+                        val lo = trackStart * size.width
+                        val hi = trackEnd * size.width
                         if (hi > lo) {
                             drawRoundRect(
                                 color = handleColor,
@@ -328,6 +328,7 @@ internal fun VideoTrimInspector(
                     }
                 }
             },
+            valueRange = 0f..1f,
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = TRIM_STRIP_HEIGHT)
