@@ -95,6 +95,10 @@ class BackupModelsTest {
             PortableSettingType.BOOLEAN,
             PortableBackupSettings.typeFor("viewer_double_tap_zoom")
         )
+        assertEquals(
+            PortableSettingType.BOOLEAN,
+            PortableBackupSettings.typeFor("viewer_raw_full_develop")
+        )
     }
 
     @Test

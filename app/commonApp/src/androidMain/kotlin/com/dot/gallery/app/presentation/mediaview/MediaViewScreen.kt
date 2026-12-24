@@ -178,6 +178,7 @@ import com.dot.gallery.cloud.core.CloudRuntimeSettings
 import com.dot.gallery.core.LocalEventHandler
 import com.dot.gallery.core.LocalMediaDistributor
 import com.dot.gallery.core.Settings
+import com.dot.gallery.core.decoder.NativeRawDecoder
 import com.dot.gallery.core.decoder.format.ImageReencoder
 import com.dot.gallery.core.metadata.MetadataCategory
 import com.dot.gallery.core.metadata.MetadataSaveMode
@@ -206,6 +207,7 @@ import com.dot.gallery.app.presentation.frameextract.FramePickerActivity
 import com.dot.gallery.app.presentation.frameextract.FrameSourceSpec
 import com.dot.gallery.feature.viewer.GroupMemberSelectionBar
 import com.dot.gallery.feature.viewer.MediaViewAppBar
+import com.dot.gallery.feature.viewer.RawDevelopButton
 import com.dot.gallery.feature.viewer.SlideshowControls
 import com.dot.gallery.feature.viewer.VisualSearchConvertSheet
 import com.dot.gallery.feature.viewer.components.media.CutoutController
@@ -284,6 +286,7 @@ import com.dot.gallery.core.Settings.Misc.rememberVisualSearchAllowVault
 import com.dot.gallery.core.Settings.Misc.rememberVisualSearchConvertFormat
 import com.dot.gallery.core.Settings.Misc.rememberVisualSearchConvertMode
 import com.dot.gallery.core.Settings.Misc.rememberVisualSearchEnabled
+import com.dot.gallery.core.Settings.Misc.rememberViewerRawFullDevelop
 import com.dot.gallery.core.Settings.Misc.rememberVisualSearchProvider
 import com.dot.gallery.feature.viewer.MediaViewViewModel
 import com.dot.gallery.feature.viewer.MediaViewViewModel.MediaViewEvent
@@ -297,6 +300,7 @@ import com.dot.gallery.core.ViewerDismissBridge
 import com.dot.gallery.core.LocalMediaViewerNavigate
 import com.dot.gallery.domain.util.isCloud
 import com.dot.gallery.domain.util.isEncrypted
+import com.dot.gallery.domain.util.isRaw
 import com.dot.gallery.domain.util.isImage
 import com.dot.gallery.domain.util.isTrashed
 import com.dot.gallery.domain.util.isVideo
@@ -3093,6 +3097,7 @@ fun <T : Media> MediaViewScreen(
                             followThemeOverride = followTheme,
                         )
                     }
+                var rawFullDevelop by rememberViewerRawFullDevelop()
                 // Keep the top app bar above the BottomSheet so its back/info buttons stay tappable
                 // when the info panel is expanded (the sheet is drawn after the app bar and would
                 // otherwise intercept taps in the overlapping top region). Empty app bar areas have no
@@ -3183,6 +3188,19 @@ fun <T : Media> MediaViewScreen(
                         visualSearchProgress = visualSearchPreparing?.progress,
                         visualSearchStageLabel = visualSearchStageLabel,
                         onCancelVisualSearch = cancelVisualSearch,
+                        rawButton = if (currentMedia?.let { it.isRaw && !it.isEncrypted } == true &&
+                            NativeRawDecoder.isAvailable
+                        ) {
+                            { followTheme ->
+                                RawDevelopButton(
+                                    fullDevelop = rawFullDevelop,
+                                    followTheme = followTheme,
+                                    onToggle = { rawFullDevelop = it },
+                                )
+                            }
+                        } else {
+                            null
+                        },
                         scanButton = if (insightController != null && codeScanOnTap &&
                             currentMedia?.let(::insightSupported) == true
                         ) {

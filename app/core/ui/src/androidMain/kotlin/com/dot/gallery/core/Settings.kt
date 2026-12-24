@@ -949,6 +949,10 @@ object Settings {
         fun rememberDisableSmoothing() =
             rememberPreference(SettingsKeys.disableSmoothing)
 
+        @Composable
+        fun rememberViewerRawFullDevelop() =
+            rememberPreference(SettingsKeys.viewerRawFullDevelop)
+
         // One of LONG_PRESS_ACTION_CUTOUT (default when installed), _NONE (default when not) or
         // _ROTATE. Falls back to the legacy long_press_cutout switch until the user picks an action.
         @Composable

@@ -116,6 +116,8 @@ object SettingsKeys {
     val defaultVideoEditor = PrefKey.string("default_video_editor", default = EDITOR_STUDIO)
     val darkMediaViewer = PrefKey.bool("dark_media_viewer", default = true)
     val disableSmoothing = PrefKey.bool("disable_smoothing", default = false)
+    /** Show camera RAW photos as a full LibRaw develop instead of their embedded JPEG preview. */
+    val viewerRawFullDevelop = PrefKey.bool("viewer_raw_full_develop", default = false)
     /** Legacy boolean superseded by [longPressAction]; still read to derive its default. */
     val longPressCutout = PrefKey.bool("long_press_cutout", default = false)
     /**
