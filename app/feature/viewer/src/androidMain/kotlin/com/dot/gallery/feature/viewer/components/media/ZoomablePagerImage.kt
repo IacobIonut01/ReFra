@@ -122,6 +122,7 @@ import com.dot.gallery.core.decoder.JxlRegionDecoder
 import com.dot.gallery.core.decoder.NativeRawDecoder
 import com.dot.gallery.core.decoder.RAW_FULL_DEVELOP_EXTRA
 import com.dot.gallery.core.decoder.RawDevelopStore
+import com.dot.gallery.core.decoder.RawPreviewRegionDecoder
 import com.dot.gallery.core.decoder.RawRegionDecoder
 import com.dot.gallery.core.decoder.format.ImageFormatSniffer
 import com.dot.gallery.core.decoder.format.TiffImageDecoder
@@ -594,7 +595,7 @@ fun <T : Media> ZoomablePagerImage(
             // develop, each matching the base image, so fit and zoom never mix the two renders.
             media.isRaw && rawFullDevelop && rawParams != null ->
                 RawRegionDecoder.forRaw(rawParams)
-            media.isRaw -> FullImageRegionDecoder.forRawPreview()
+            media.isRaw -> RawPreviewRegionDecoder.Factory()
             else -> null
         }
     }

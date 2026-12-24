@@ -1928,7 +1928,14 @@ fun <T : Media> MediaViewScreen(
                     snapshotFlow { pagerState.currentPage }.collectLatest {
                         printWarning("Trying to set HDR mode for page $it")
                         val media = currentMedia
-                        if (media?.isImage == true) {
+                        if (media?.isRaw == true) {
+                            // RAW previews and LibRaw develops never carry a gain map, so skip the full-size probe decode.
+                            hdrCache[media.id] = false
+                            withContext(Dispatchers.Main.immediate) {
+                                context.setHdrMode(false)
+                            }
+                            printWarning("Setting HDR Mode to false (raw)")
+                        } else if (media?.isImage == true) {
                             val cached = hdrCache[media.id]
                             if (cached != null) {
                                 withContext(Dispatchers.Main.immediate) {

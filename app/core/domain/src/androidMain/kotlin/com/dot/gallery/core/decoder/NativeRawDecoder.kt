@@ -65,14 +65,25 @@ object NativeRawDecoder {
      */
     fun getThumbnail(data: ByteArray, reqW: Int = 0, reqH: Int = 0): Bitmap? {
         if (!isAvailable) return null
+        val pick = reqW > 0 && reqH > 0 && maxOf(reqW, reqH) <= TiffImageDecoder.PREVIEW_PICK_MAX_DIM
         val flip = IntArray(1)
-        val thumb = runCatching { nativeGetThumbnail(data, flip) }.getOrNull() ?: return null
+        val thumb = runCatching {
+            nativeGetThumbnail(data, flip, if (pick) reqW else 0, if (pick) reqH else 0)
+        }.getOrNull() ?: return null
         val bmp = when (thumb) {
             is IntArray -> packedToBitmap(thumb)
             is ByteArray -> decodeJpeg(thumb, reqW, reqH)
             else -> null
         } ?: return null
         return RawOrientation.applyToBitmap(bmp, RawOrientation.displayOrientation(data) { flip[0] })
+    }
+
+    /** The largest embedded JPEG thumbnail's bytes and LibRaw's flip, or null for bitmap thumbnails. */
+    fun thumbnailJpeg(data: ByteArray): Pair<ByteArray, Int>? {
+        if (!isAvailable) return null
+        val flip = IntArray(1)
+        val thumb = runCatching { nativeGetThumbnail(data, flip, 0, 0) }.getOrNull() as? ByteArray ?: return null
+        return thumb to flip[0]
     }
 
     private fun decodeJpeg(bytes: ByteArray, reqW: Int, reqH: Int): Bitmap? {
@@ -168,7 +179,7 @@ object NativeRawDecoder {
 
     private external fun nativeSelfTest(): Boolean
     private external fun nativeGetInfo(data: ByteArray): IntArray?
-    private external fun nativeGetThumbnail(data: ByteArray, flipOut: IntArray): Any?
+    private external fun nativeGetThumbnail(data: ByteArray, flipOut: IntArray, reqW: Int, reqH: Int): Any?
     private external fun nativeDemosaic(
         data: ByteArray,
         intParams: IntArray,
