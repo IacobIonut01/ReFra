@@ -59,13 +59,21 @@ data class PersonMergeSuggestion(
  */
 @Singleton
 class LocalPeopleProvider @Inject constructor(
-    private val personDao: PersonDao,
-    private val faceDao: DetectedFaceDao,
-    private val cloudMediaDao: CloudMediaDao,
-    private val mediaRepository: MediaRepository,
+    personDao: Lazy<PersonDao>,
+    faceDao: Lazy<DetectedFaceDao>,
+    cloudMediaDao: Lazy<CloudMediaDao>,
+    mediaRepository: Lazy<MediaRepository>,
     private val modelManager: ModelManager,
-    private val database: InternalDatabase
+    database: Lazy<InternalDatabase>
 ) : LocalCapabilityProvider(), PeopleCapableProvider {
+
+    // The database-backed dependencies resolve on first use, not here: the provider is created and
+    // registered in Application.onCreate, where opening the database would block the main thread.
+    private val personDao by personDao
+    private val faceDao by faceDao
+    private val cloudMediaDao by cloudMediaDao
+    private val mediaRepository by mediaRepository
+    private val database by database
 
     override val providerType: ProviderType = ProviderType.LOCAL_PEOPLE
     override val displayName: String = ProviderType.LOCAL_PEOPLE.displayName
