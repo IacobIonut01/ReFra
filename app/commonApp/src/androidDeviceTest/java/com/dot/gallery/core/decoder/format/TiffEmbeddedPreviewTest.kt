@@ -86,4 +86,12 @@ class TiffEmbeddedPreviewTest {
         assertEquals(1600, bitmap.width)
         assertEquals(1200, bitmap.height)
     }
+
+    @Test
+    fun portraitRequestDownsamplesLandscapeJpeg() {
+        val landscape = buildTiff(solidJpeg(2400, 1600, Color.RED), solidJpeg(240, 180, Color.BLUE))
+        val bitmap = TiffImageDecoder.decodePreview(landscape, 540, 1200)!!
+        assertEquals(1200, bitmap.width)
+        assertEquals(800, bitmap.height)
+    }
 }

@@ -19,6 +19,7 @@
 
 #ifdef HAVE_LIBRAW
 
+#include <algorithm>
 #include <cmath>
 #include <android/log.h>
 #include <libraw/libraw.h>
@@ -334,10 +335,11 @@ Java_com_dot_gallery_core_decoder_NativeRawDecoder_nativeGetInfo(
 
 // Decodes the embedded camera thumbnail. Returns [w, h, ARGB...] for 8-bit RGB bitmaps, the thumbnail's
 // JPEG bytes (decoded on the Kotlin side) for JPEG thumbnails, or null. Writes LibRaw's parsed flip to
-// flipOut[0] once the container opens.
+// flipOut[0] once the container opens. With a request (reqW, reqH > 0) it unpacks the smallest JPEG item
+// that covers the request, so grid and preview requests do not decode the full-size JPEG.
 extern "C" JNIEXPORT jobject JNICALL
 Java_com_dot_gallery_core_decoder_NativeRawDecoder_nativeGetThumbnail(
-        JNIEnv *env, jclass, jbyteArray dataArr, jintArray flipOut) {
+        JNIEnv *env, jclass, jbyteArray dataArr, jintArray flipOut, jint reqW, jint reqH) {
     if (dataArr == nullptr) return nullptr;
     const jsize size = env->GetArrayLength(dataArr);
     if (size <= 0) return nullptr;
@@ -352,7 +354,29 @@ Java_com_dot_gallery_core_decoder_NativeRawDecoder_nativeGetThumbnail(
             const jint flip = static_cast<jint>(raw.imgdata.sizes.flip);
             env->SetIntArrayRegion(flipOut, 0, 1, &flip);
         }
-        if (raw.unpack_thumb() == LIBRAW_SUCCESS) {
+        // Smallest JPEG item with known dims that covers the request in either orientation.
+        int pick = -1;
+        if (reqW > 0 && reqH > 0) {
+            const int reqMin = std::min(static_cast<int>(reqW), static_cast<int>(reqH));
+            const int reqMax = std::max(static_cast<int>(reqW), static_cast<int>(reqH));
+            unsigned long bestArea = 0;
+            const auto &list = raw.imgdata.thumbs_list;
+            for (int i = 0; i < list.thumbcount && i < LIBRAW_THUMBNAIL_MAXCOUNT; ++i) {
+                const auto &item = list.thumblist[i];
+                if (item.tformat != LIBRAW_INTERNAL_THUMBNAIL_JPEG || item.twidth == 0 || item.theight == 0) continue;
+                const int w = item.twidth;
+                const int h = item.theight;
+                if (std::min(w, h) < reqMin || std::max(w, h) < reqMax) continue;
+                const unsigned long area = static_cast<unsigned long>(w) * static_cast<unsigned long>(h);
+                if (pick < 0 || area < bestArea) {
+                    pick = i;
+                    bestArea = area;
+                }
+            }
+        }
+        bool unpacked = pick >= 0 && raw.unpack_thumb_ex(pick) == LIBRAW_SUCCESS;
+        if (!unpacked) unpacked = raw.unpack_thumb() == LIBRAW_SUCCESS;
+        if (unpacked) {
             int err = 0;
             libraw_processed_image_t *thumb = raw.dcraw_make_mem_thumb(&err);
             if (thumb != nullptr && err == 0) {
@@ -511,7 +535,7 @@ Java_com_dot_gallery_core_decoder_NativeRawDecoder_nativeGetInfo(JNIEnv*, jclass
     return nullptr;
 }
 extern "C" JNIEXPORT jobject JNICALL
-Java_com_dot_gallery_core_decoder_NativeRawDecoder_nativeGetThumbnail(JNIEnv*, jclass, jbyteArray, jintArray) {
+Java_com_dot_gallery_core_decoder_NativeRawDecoder_nativeGetThumbnail(JNIEnv*, jclass, jbyteArray, jintArray, jint, jint) {
     return nullptr;
 }
 extern "C" JNIEXPORT jintArray JNICALL

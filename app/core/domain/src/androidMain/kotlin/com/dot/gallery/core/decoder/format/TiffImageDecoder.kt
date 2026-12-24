@@ -56,7 +56,7 @@ object TiffImageDecoder {
     private const val MAX_PIXELS = 40_000_000
 
     /** Requests up to this size pick the smallest covering embedded JPEG (see [previewOrder]). */
-    private const val PREVIEW_PICK_MAX_DIM = 1024
+    internal const val PREVIEW_PICK_MAX_DIM = 1024
 
     private fun getSize(exif: ExifInterface): Size? {
         val w = exif.getAttributeInt(ExifInterface.TAG_IMAGE_WIDTH, 0)
@@ -267,6 +267,35 @@ object TiffImageDecoder {
         return exifThumbnail(bytes)?.let { RawOrientation.applyToBitmap(it, orientation()) }
     }
 
+    /** Embedded JPEG candidates as [offset, length], largest byte length first, with a valid SOI. */
+    private fun validEmbeddedJpegs(bytes: ByteArray): List<IntArray> {
+        // Non-TIFF containers (CR3, RAF, …) have no IFDs to walk; LibRaw reads their previews instead.
+        val tiffByteOrder = bytes.size >= 8 && bytes[0] == bytes[1] &&
+            (bytes[0] == 'I'.code.toByte() || bytes[0] == 'M'.code.toByte())
+        if (!tiffByteOrder) return emptyList()
+        val candidates = ArrayList<IntArray>() // [offset, length]
+        TiffIfdWalker(bytes).collectJpegCandidates(candidates)
+        candidates.sortByDescending { it[1] } // largest first = best quality
+        return candidates.filter { c ->
+            val off = c[0]
+            val len = c[1]
+            off >= 0 && len > 2 && off.toLong() + len <= bytes.size &&
+                (bytes[off].toInt() and 0xFF) == 0xFF &&
+                (bytes[off + 1].toInt() and 0xFF) == 0xD8
+        }
+    }
+
+    /**
+     * The JPEG [decodePreview] uses for screen-size requests (the first decodable candidate in
+     * large-request order), as [offset, length]. The preview zoom tiles from this same JPEG.
+     */
+    internal fun largestEmbeddedJpeg(bytes: ByteArray): IntArray? = try {
+        validEmbeddedJpegs(bytes).firstOrNull { c -> jpegBounds(bytes, c[0], c[1]) != null }
+    } catch (e: Throwable) {
+        printWarn(TAG, "embedded JPEG lookup failed: ${e.message}")
+        null
+    }
+
     /**
      * Extracts an embedded JPEG preview from a TIFF/DNG/RAW container and decodes it with
      * [BitmapFactory]. Covers JPEG-compressed TIFF (compression 6/7), DNG previews stored in
@@ -276,17 +305,8 @@ object TiffImageDecoder {
      */
     private fun embeddedJpeg(bytes: ByteArray, reqW: Int, reqH: Int): Bitmap? {
         return try {
-            val candidates = ArrayList<IntArray>() // [offset, length]
-            TiffIfdWalker(bytes).collectJpegCandidates(candidates)
-            if (candidates.isEmpty()) return null
-            candidates.sortByDescending { it[1] } // largest first = best quality
-            val valid = candidates.filter { c ->
-                val off = c[0]
-                val len = c[1]
-                off >= 0 && len > 2 && off.toLong() + len <= bytes.size &&
-                    (bytes[off].toInt() and 0xFF) == 0xFF &&
-                    (bytes[off + 1].toInt() and 0xFF) == 0xD8
-            }
+            val valid = validEmbeddedJpegs(bytes)
+            if (valid.isEmpty()) return null
             for (c in previewOrder(bytes, valid, reqW, reqH)) {
                 decodeJpegRegion(bytes, c[0], c[1], reqW, reqH)?.let { return it }
             }
@@ -349,10 +369,15 @@ object TiffImageDecoder {
         return BitmapFactory.decodeByteArray(bytes, off, len, opts)
     }
 
+    /** Largest power-of-two sample that keeps both sides covering the request in either orientation. */
     internal fun computeSampleSize(srcW: Int, srcH: Int, reqW: Int, reqH: Int): Int {
         if (reqW <= 0 || reqH <= 0) return 1
+        val srcMin = minOf(srcW, srcH)
+        val srcMax = maxOf(srcW, srcH)
+        val reqMin = minOf(reqW, reqH)
+        val reqMax = maxOf(reqW, reqH)
         var sample = 1
-        while (srcW / (sample * 2) >= reqW && srcH / (sample * 2) >= reqH) sample *= 2
+        while (srcMin / (sample * 2) >= reqMin && srcMax / (sample * 2) >= reqMax) sample *= 2
         return sample
     }
 
