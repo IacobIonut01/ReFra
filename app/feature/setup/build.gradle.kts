@@ -11,7 +11,9 @@ plugins {
 kotlin {
     android {
         namespace = "com.dot.gallery.feature.setup"
-        compileSdk = 37
+        compileSdk {
+            version = release(37) { minorApiLevel = 2 }
+        }
         minSdk = 29
         compilerOptions {
             jvmTarget.set(JvmTarget.JVM_17)

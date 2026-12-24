@@ -10,7 +10,9 @@ plugins {
 // EditorActivity host for :editor:ui.
 android {
     namespace = "com.dot.gallery.editor.android"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) { minorApiLevel = 2 }
+    }
     ndkVersion = providers.gradleProperty("refra.ndkVersion").get()
 
     defaultConfig {

@@ -17,9 +17,8 @@ import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.core.ExperimentalDeferredTransitionApi
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.rememberTransition
+import androidx.compose.animation.core.rememberDeferredTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
@@ -204,7 +203,6 @@ const val AppBarOverlayContentTag = "AppBarContainer.Overlay"
 @OptIn(
     ExperimentalMaterial3WindowSizeClassApi::class,
     ExperimentalSharedTransitionApi::class,
-    ExperimentalDeferredTransitionApi::class,
 )
 @Stable
 @Composable
@@ -324,7 +322,7 @@ fun AppBarContainer(
     if (overlayVisibilityState.targetState != overlayVisible) {
         overlayVisibilityState.animateTo(overlayVisible)
     }
-    val overlayTransition = rememberTransition(overlayVisibilityState)
+    val overlayTransition = rememberDeferredTransition(overlayVisibilityState)
     val viewerAnimationsEnabled by rememberSharedElements()
     val overlayActive =
         overlayVisibilityState.currentState || overlayVisibilityState.targetState

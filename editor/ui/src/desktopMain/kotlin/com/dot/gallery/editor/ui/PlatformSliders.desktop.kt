@@ -3,8 +3,11 @@ package com.dot.gallery.editor.ui
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.RangeSlider
+import androidx.compose.material3.RangeSliderState
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -20,14 +23,15 @@ internal actual fun SlotSlider(
     track: @Composable (value: Float) -> Unit,
     modifier: Modifier
 ) {
+    val state = remember(valueRange) { SliderState(value, trackRange = valueRange) }
+    state.value = value
     Slider(
-        value = value,
+        state = state,
         onValueChange = onValueChange,
-        onValueChangeFinished = onValueChangeFinished,
-        valueRange = valueRange,
-        interactionSource = interactionSource,
-        enabled = enabled,
         modifier = modifier,
+        enabled = enabled,
+        onValueChangeFinished = onValueChangeFinished,
+        interactionSource = interactionSource,
         thumb = { thumb() },
         track = { track(it.value) }
     )
@@ -48,17 +52,26 @@ internal actual fun SlotRangeSlider(
     track: @Composable (start: Float, end: Float) -> Unit,
     modifier: Modifier
 ) {
+    val state = remember(valueRange) {
+        RangeSliderState(value.start, value.endInclusive, trackRange = valueRange)
+    }
+    if (value.start > state.endValue) {
+        state.endValue = value.endInclusive
+        state.startValue = value.start
+    } else {
+        state.startValue = value.start
+        state.endValue = value.endInclusive
+    }
     RangeSlider(
-        value = value,
+        state = state,
         onValueChange = onValueChange,
-        onValueChangeFinished = onValueChangeFinished,
-        valueRange = valueRange,
-        startInteractionSource = startInteractionSource,
-        endInteractionSource = endInteractionSource,
-        enabled = enabled,
         modifier = modifier,
+        enabled = enabled,
+        onValueChangeFinished = onValueChangeFinished,
+        startThumbInteractionSource = startInteractionSource,
+        endThumbInteractionSource = endInteractionSource,
         startThumb = { startThumb() },
         endThumb = { endThumb() },
-        track = { track(it.activeRangeStart, it.activeRangeEnd) }
+        track = { track(it.startValue, it.endValue) }
     )
 }

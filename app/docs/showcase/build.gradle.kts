@@ -15,7 +15,9 @@ kotlin {
     // the same commonMain scene registry the wasmJs live host serves.
     android {
         namespace = "com.dot.gallery.docs.showcase"
-        compileSdk = 37
+        compileSdk {
+            version = release(37) { minorApiLevel = 2 }
+        }
         minSdk = 29
         compilerOptions {
             jvmTarget.set(JvmTarget.JVM_17)

@@ -31,7 +31,9 @@ val desktopClassifier = run {
 kotlin {
     android {
         namespace = "com.dot.gallery.editor.videocodec"
-        compileSdk = 37
+        compileSdk {
+            version = release(37) { minorApiLevel = 2 }
+        }
         minSdk = 29
         withHostTest {}
         compilerOptions {

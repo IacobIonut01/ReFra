@@ -10,7 +10,9 @@ plugins {
 kotlin {
     android {
         namespace = "com.dot.gallery.editor.core"
-        compileSdk = 37
+        compileSdk {
+            version = release(37) { minorApiLevel = 2 }
+        }
         minSdk = 29
         withHostTest {}
         compilerOptions {

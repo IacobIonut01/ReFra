@@ -11,7 +11,9 @@ plugins {
 // :app:androidApp assemble is needed.
 android {
     namespace = "com.dot.gallery.docs.capture"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) { minorApiLevel = 2 }
+    }
 
     defaultConfig {
         minSdk = 29

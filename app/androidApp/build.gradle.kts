@@ -183,7 +183,9 @@ android {
     // The app shell's namespace — the bulk `com.dot.gallery` namespace (and its
     // R class) lives in :app:commonApp, which owns the app's sources and res.
     namespace = "com.dot.gallery.app"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) { minorApiLevel = 2 }
+    }
 
     // Native HEIC tiled decoder (libheif + libde265, built via CMake/NDK). Pinned to the latest
     // stable NDK r29 line and CMake 3.31.x. CMake 4.x is intentionally avoided because it drops

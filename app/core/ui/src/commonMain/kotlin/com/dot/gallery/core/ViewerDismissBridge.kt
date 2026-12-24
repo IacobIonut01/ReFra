@@ -6,7 +6,6 @@
 package com.dot.gallery.core
 
 import androidx.compose.animation.core.DeferredTransitionState
-import androidx.compose.animation.core.ExperimentalDeferredTransitionApi
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
@@ -29,7 +28,6 @@ import androidx.compose.ui.unit.IntSize
  * cell->fullscreen flight replaces it), because its deferred handoff bookkeeping cannot track a
  * fullscreen element whose match partner lives behind a translating mosaic grid.
  */
-@OptIn(ExperimentalDeferredTransitionApi::class)
 @Stable
 class ViewerDismissBridge {
     val transitionState = DeferredTransitionState(initialState = false)
