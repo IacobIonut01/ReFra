@@ -54,6 +54,9 @@ object TiffImageDecoder {
     /** Guard against OOM when software-decoding very large rasters into a Bitmap. */
     private const val MAX_PIXELS = 40_000_000
 
+    /** Requests up to this size pick the smallest covering embedded JPEG (see [previewOrder]). */
+    private const val PREVIEW_PICK_MAX_DIM = 1024
+
     private fun getSize(exif: ExifInterface): Size? {
         val w = exif.getAttributeInt(ExifInterface.TAG_IMAGE_WIDTH, 0)
         val h = exif.getAttributeInt(ExifInterface.TAG_IMAGE_LENGTH, 0)
@@ -264,7 +267,8 @@ object TiffImageDecoder {
      * Extracts an embedded JPEG preview from a TIFF/DNG/RAW container and decodes it with
      * [BitmapFactory]. Covers JPEG-compressed TIFF (compression 6/7), DNG previews stored in
      * SubIFDs, and full-resolution JPEGs referenced by the JPEGInterchangeFormat tags. Walks both
-     * classic TIFF and BigTIFF IFDs. Picks the largest candidate that decodes successfully.
+     * classic TIFF and BigTIFF IFDs. Picks the largest candidate that decodes successfully, except
+     * for small requests (see [previewOrder]).
      */
     private fun embeddedJpeg(bytes: ByteArray, reqW: Int, reqH: Int): Bitmap? {
         return try {
@@ -272,20 +276,46 @@ object TiffImageDecoder {
             TiffIfdWalker(bytes).collectJpegCandidates(candidates)
             if (candidates.isEmpty()) return null
             candidates.sortByDescending { it[1] } // largest first = best quality
-            for (c in candidates) {
+            val valid = candidates.filter { c ->
                 val off = c[0]
                 val len = c[1]
-                if (off < 0 || len <= 2 || off.toLong() + len > bytes.size) continue
-                if ((bytes[off].toInt() and 0xFF) != 0xFF ||
-                    (bytes[off + 1].toInt() and 0xFF) != 0xD8
-                ) continue
-                decodeJpegRegion(bytes, off, len, reqW, reqH)?.let { return it }
+                off >= 0 && len > 2 && off.toLong() + len <= bytes.size &&
+                    (bytes[off].toInt() and 0xFF) == 0xFF &&
+                    (bytes[off + 1].toInt() and 0xFF) == 0xD8
+            }
+            for (c in previewOrder(bytes, valid, reqW, reqH)) {
+                decodeJpegRegion(bytes, c[0], c[1], reqW, reqH)?.let { return it }
             }
             null
         } catch (e: Throwable) {
             printWarn(TAG, "embedded JPEG extraction failed: ${e.message}")
             null
         }
+    }
+
+    /**
+     * Thumbnail-sized requests (grid cells, the 600 px viewer preview) take the smallest embedded
+     * JPEG that covers them, so they decode a ~1.6 MP preview instead of Huffman-decoding a
+     * full-size JPEG. Larger requests keep the largest JPEG: the viewer's screen-size base and the
+     * zoom region decoder must come from the same JPEG, because zoomimage refuses subsampling when
+     * their aspect ratios differ by more than 2 px (e.g. a 1616x1080 preview vs a 6000x4000 JPEG).
+     */
+    private fun previewOrder(bytes: ByteArray, valid: List<IntArray>, reqW: Int, reqH: Int): List<IntArray> {
+        if (reqW <= 0 || reqH <= 0 || maxOf(reqW, reqH) > PREVIEW_PICK_MAX_DIM) return valid
+        val reqMin = minOf(reqW, reqH)
+        val reqMax = maxOf(reqW, reqH)
+        val covering = valid.mapNotNull { c ->
+            val bounds = jpegBounds(bytes, c[0], c[1]) ?: return@mapNotNull null
+            val (w, h) = bounds
+            if (minOf(w, h) >= reqMin && maxOf(w, h) >= reqMax) c to w.toLong() * h else null
+        }.sortedBy { it.second }.map { it.first }
+        return covering + valid.filter { c -> covering.none { it === c } }
+    }
+
+    private fun jpegBounds(bytes: ByteArray, off: Int, len: Int): Pair<Int, Int>? {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, off, len, bounds)
+        return if (bounds.outWidth > 0 && bounds.outHeight > 0) bounds.outWidth to bounds.outHeight else null
     }
 
     /**
