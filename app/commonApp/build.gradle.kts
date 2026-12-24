@@ -17,7 +17,9 @@ plugins {
 kotlin {
     android {
         namespace = "com.dot.gallery"
-        compileSdk = 37
+        compileSdk {
+            version = release(37) { minorApiLevel = 2 }
+        }
         minSdk = 29
         // Android res/ support is opt-in on the KMP library — this owns the app's
         // resources (strings, drawables, xml) so its R class stays com.dot.gallery.R.
@@ -91,6 +93,8 @@ kotlin {
             api(libs.compose.activity)
             api(libs.compose.ui)
             api(libs.compose.ui.graphics)
+            api(libs.compose.foundation)
+            api(libs.compose.animation)
             api(libs.compose.ui.tooling.preview)
             api(libs.compose.material.icons.extended)
             api(libs.androidx.graphics.shapes)

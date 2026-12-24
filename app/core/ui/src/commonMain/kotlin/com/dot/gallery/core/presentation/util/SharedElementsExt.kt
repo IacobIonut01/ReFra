@@ -7,7 +7,6 @@ import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.SharedTransitionScope.OverlayClip
 import androidx.compose.animation.SharedTransitionScope.SharedContentConfig
 import androidx.compose.animation.SharedTransitionScope.SharedContentState
-import androidx.compose.animation.core.ExperimentalDeferredTransitionApi
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
@@ -216,7 +215,6 @@ private fun boundsProgress(current: Size, small: Size, large: Size): Float {
  * simply rides the finger, while the committed return flight is driven manually by
  * [ViewerDismissBridge.flight] — no bounds animation tracks the gesture.
  */
-@OptIn(ExperimentalDeferredTransitionApi::class)
 private class DismissAwareSharedContentConfig(
     private val dismissBridge: ViewerDismissBridge?,
     private val permitTransform: Boolean,
@@ -239,7 +237,7 @@ private class DismissAwareSharedContentConfig(
 
 context(namedSharedTransitionScope: SharedTransitionScope)
 @Composable
-@OptIn(ExperimentalSharedTransitionApi::class, ExperimentalDeferredTransitionApi::class)
+@OptIn(ExperimentalSharedTransitionApi::class)
 private fun Modifier.mediaSharedElement(
     allowAnimation: Boolean = true,
     key: MediaSharedElementKey,

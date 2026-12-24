@@ -18,8 +18,7 @@ import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.SharedTransitionScope
-import androidx.compose.animation.core.ExperimentalDeferredTransitionApi
-import androidx.compose.animation.core.rememberTransition
+import androidx.compose.animation.core.rememberDeferredTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -130,7 +129,7 @@ import com.dot.gallery.feature.vault.generated.resources.vault_wrong_password_at
  *   exit stand-in and the committed return-flight layer for that overlay.
  */
 @OptIn(
-    ExperimentalSharedTransitionApi::class, ExperimentalDeferredTransitionApi::class,
+    ExperimentalSharedTransitionApi::class,
     ExperimentalComposeUiApi::class
 )
 @Composable
@@ -236,7 +235,7 @@ fun VaultContent(
         if (vaultViewerVisibility.targetState != (vaultViewerMediaId != null)) {
             vaultViewerVisibility.animateTo(vaultViewerMediaId != null)
         }
-        val vaultViewerTransition = rememberTransition(vaultViewerVisibility)
+        val vaultViewerTransition = rememberDeferredTransition(vaultViewerVisibility)
         val viewerAnimationsEnabled by rememberPreference(SettingsKeys.sharedElements)
         val vaultViewerActive = vaultViewerVisibility.currentState || vaultViewerVisibility.targetState
         val vaultDualPane by rememberPreference(SettingsKeys.galleryDualPane)
