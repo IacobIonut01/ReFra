@@ -148,6 +148,7 @@
     <string name="code_wifi_password">Password: %1$s</string>
     <string name="code_scan">Scan for codes</string>
     <string name="code_scan_stop">Stop scanning</string>
+    <string name="raw_full_develop">Full RAW</string>
     <string name="code_none_found">No codes in this photo</string>
     <string name="code_copied">Copied</string>
     <string name="code_no_app">No app can open this</string>

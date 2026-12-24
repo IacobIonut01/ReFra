@@ -142,4 +142,28 @@ class RawDevelopParamsTest {
         assertEquals(a.hashCode(), b.hashCode())
         assertFalse(a == c)
     }
+
+    @Test
+    fun `cacheKey is equal for equal recipes with separate userMul arrays`() {
+        val a = RawDevelopParams(whiteBalance = RawWhiteBalance.CUSTOM, userMul = floatArrayOf(1f, 2f, 3f, 4f))
+        val b = RawDevelopParams(whiteBalance = RawWhiteBalance.CUSTOM, userMul = floatArrayOf(1f, 2f, 3f, 4f))
+        assertEquals(a.cacheKey, b.cacheKey)
+    }
+
+    @Test
+    fun `cacheKey differs when userMul differs`() {
+        val a = RawDevelopParams(whiteBalance = RawWhiteBalance.CUSTOM, userMul = floatArrayOf(1f, 2f, 3f, 4f))
+        val c = RawDevelopParams(whiteBalance = RawWhiteBalance.CUSTOM, userMul = floatArrayOf(9f, 2f, 3f, 4f))
+        assertFalse(a.cacheKey == c.cacheKey)
+    }
+
+    @Test
+    fun `cacheKey of AUTO has no array identity hash`() {
+        assertFalse(RawDevelopParams.AUTO.cacheKey.contains("[F@"))
+    }
+
+    @Test
+    fun `cacheKey changes with exposure`() {
+        assertFalse(RawDevelopParams.AUTO.cacheKey == RawDevelopParams(exposureEv = 0.5f).cacheKey)
+    }
 }

@@ -100,6 +100,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -120,6 +121,7 @@ import com.dot.gallery.core.decoder.HeifDebug
 import com.dot.gallery.core.decoder.HeifRegionDecoder
 import com.dot.gallery.core.decoder.JxlRegionDecoder
 import com.dot.gallery.core.decoder.NativeRawDecoder
+import com.dot.gallery.core.decoder.RAW_FULL_DEVELOP_EXTRA
 import com.dot.gallery.core.decoder.RawDevelopStore
 import com.dot.gallery.core.decoder.RawRegionDecoder
 import com.dot.gallery.core.decoder.format.ImageFormatSniffer
@@ -573,7 +575,9 @@ fun <T : Media> ZoomablePagerImage(
     // RAW develop recipe (per-image, session-scoped). Reading it here makes the region decoder
     // rebuild whenever the Develop sheet tunes the recipe, live re-rendering the zoomed image.
     val rawParams = if (media.isRaw) RawDevelopStore.paramsFor(media.id) else null
-    val customRegionFactory = remember(media, rawParams, forceStandard) {
+    val rawFullDevelopPref by Settings.Misc.rememberViewerRawFullDevelop()
+    val rawFullDevelop = media.isRaw && rawFullDevelopPref && !isEncrypted && NativeRawDecoder.isAvailable
+    val customRegionFactory = remember(media, rawParams, rawFullDevelop, forceStandard) {
         when {
             // Mislabeled standard image: keep the platform BitmapRegionDecoder (generic branch).
             forceStandard -> null
@@ -586,9 +590,9 @@ fun <T : Media> ZoomablePagerImage(
             media.isTiff && media.size <= TiffImageDecoder.MAX_BYTES.toLong() ->
                 FullImageRegionDecoder.forTiff()
             media.isSvg -> FullImageRegionDecoder.forSvg()
-            // RAW: demosaic via LibRaw for crisp zoom. When LibRaw is unavailable (ABI without
-            // prebuilt libs) the embedded preview zooms instead.
-            media.isRaw && NativeRawDecoder.isAvailable && rawParams != null ->
+            // RAW: Preview (default) zooms the camera's embedded JPEG and Full RAW zooms the LibRaw
+            // develop, each matching the base image, so fit and zoom never mix the two renders.
+            media.isRaw && rawFullDevelop && rawParams != null ->
                 RawRegionDecoder.forRaw(rawParams)
             media.isRaw -> FullImageRegionDecoder.forRawPreview()
             else -> null
@@ -625,6 +629,7 @@ fun <T : Media> ZoomablePagerImage(
 
     // Full-res painter with state tracking
     val fullImageState = rememberAsyncImageState()
+    val windowSize = LocalWindowInfo.current.containerSize
     val fullPainter = rememberAsyncImagePainter(
         request = ComposableImageRequest(mediaUri) {
             if (isEncrypted || isAnimated || isAnimatedRaster) {
@@ -645,6 +650,17 @@ fun <T : Media> ZoomablePagerImage(
             if (isEncrypted) {
                 setExtra(key = "mediaKeyPreviewEnc", value = media.idLessKey)
             }
+            if (rawFullDevelop && rawParams != null) {
+                // The full painter is only drawn after it loads, and rememberAsyncImagePainter takes
+                // its size from the first draw, so the develop request needs an explicit size to start.
+                size(windowSize.width, windowSize.height)
+                setExtra(
+                    key = RAW_FULL_DEVELOP_EXTRA,
+                    value = rawParams,
+                    cacheKey = rawParams.cacheKey,
+                    requestKey = rawParams.cacheKey,
+                )
+            }
         },
         state = fullImageState,
         contentScale = ContentScale.Fit,
@@ -657,6 +673,12 @@ fun <T : Media> ZoomablePagerImage(
     val currentOnFullImageLoaded by rememberUpdatedState(onFullImageLoaded)
     LaunchedEffect(isFullImageLoaded) {
         if (isFullImageLoaded) currentOnFullImageLoaded()
+    }
+    val fullDevelopLoading = rawFullDevelop && !isCloudMedia && isSelected &&
+        fullImageState.painterState.let { it !is PainterState.Success && it !is PainterState.Error }
+    DisposableEffect(fullDevelopLoading) {
+        if (fullDevelopLoading) onSubsamplingLoadingChange(true)
+        onDispose { if (fullDevelopLoading) onSubsamplingLoadingChange(false) }
     }
     val imageLoadFailed by rememberedDerivedState(
         previewImageState.painterState,
@@ -778,7 +800,7 @@ fun <T : Media> ZoomablePagerImage(
                 onSubsamplingLoadingChange(false)
             }
         }
-        LaunchedEffect(zoomState.subsampling, media, cloudSubsamplingMode) {
+        LaunchedEffect(zoomState.subsampling, media, cloudSubsamplingMode, customRegionFactory) {
             when (cloudSubsamplingMode) {
                 CloudSubsamplingMode.JXL -> zoomState.subsampling.setRegionDecoders(
                     listOf(JxlRegionDecoder.Factory(context))
@@ -806,10 +828,10 @@ fun <T : Media> ZoomablePagerImage(
     } else if (customRegionFactory != null) {
         // PSD/JP2/TIFF/SVG: no native BitmapRegionDecoder support, so subsample via a
         // full-decode-then-crop (PSD/JP2/TIFF) or high-res render (SVG) region decoder.
-        LaunchedEffect(media, isFullImageLoaded, zoomState.subsampling) {
+        LaunchedEffect(media, isFullImageLoaded, zoomState.subsampling, customRegionFactory) {
             zoomState.setSubsamplingImage(media.asSubsamplingImage(context))
         }
-        LaunchedEffect(zoomState.subsampling, media) {
+        LaunchedEffect(zoomState.subsampling, media, customRegionFactory) {
             zoomState.subsampling.setRegionDecoders(listOf(customRegionFactory))
         }
     } else if (viewerUsesHeifTiles(media.isHeif, media.isAvif, isAnimated)) {

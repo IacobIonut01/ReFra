@@ -52,6 +52,7 @@ object PortableBackupSettings {
         "allow_blur",
         "auto_contrast",
         "disable_smoothing",
+        "viewer_raw_full_develop",
         "long_press_cutout",
         "old_navbar",
         "allow_vibrations",

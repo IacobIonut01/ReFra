@@ -54,6 +54,10 @@ data class RawDevelopParams(
         get() = contrast != 0f || saturation != 0f || vibrance != 0f ||
             shadows != 0f || highlightsTone != 0f || sharpen != 0f
 
+    /** Image-cache key. [toString] prints [userMul]'s identity, so its contents are used instead. */
+    val cacheKey: String
+        get() = copy(userMul = null).toString() + "|mul=" + userMul?.contentToString()
+
     /**
      * True when [other] differs only in post-demosaic tone fields (the base demosaic — white
      * balance, exposure, demosaic algo, colour space, highlight, noise reduction, half-size — is

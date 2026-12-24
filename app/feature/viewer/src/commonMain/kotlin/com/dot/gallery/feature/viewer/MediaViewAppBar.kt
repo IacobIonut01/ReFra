@@ -115,8 +115,10 @@ fun MediaViewAppBar(
     visualSearchProgress: Int? = null,
     visualSearchStageLabel: String? = null,
     onCancelVisualSearch: () -> Unit = {},
-    // "Scan for codes" when code scanning runs only on request; first in the trailing group.
+    // "Scan for codes" when code scanning runs only on request; after the RAW switch in the trailing group.
     scanButton: @Composable ((followTheme: Boolean) -> Unit)? = null,
+    // RAW preview / Full RAW switch for camera RAW photos; first in the trailing group.
+    rawButton: @Composable ((followTheme: Boolean) -> Unit)? = null,
     topEndAction: @Composable ((followTheme: Boolean) -> Unit)? = null,
     castBanner: @Composable (() -> Unit)? = null
 ) {
@@ -266,6 +268,7 @@ fun MediaViewAppBar(
                     surfaceModifier = groupSurface,
                     segmentSize = 48.dp,
                 ) {
+                    rawButton?.invoke(followTheme)
                     scanButton?.invoke(followTheme)
                     topEndAction?.invoke(followTheme)
 
