@@ -100,7 +100,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -152,6 +151,7 @@ import com.github.panpf.sketch.AsyncImage
 import com.github.panpf.sketch.PainterState
 import com.github.panpf.sketch.rememberAsyncImagePainter
 import com.github.panpf.sketch.rememberAsyncImageState
+import com.github.panpf.sketch.request.LoadState
 import com.github.panpf.sketch.request.ComposableImageRequest
 import com.github.panpf.sketch.resize.Precision
 import com.github.panpf.zoomimage.ZoomImage
@@ -629,7 +629,6 @@ fun <T : Media> ZoomablePagerImage(
 
     // Full-res painter with state tracking
     val fullImageState = rememberAsyncImageState()
-    val windowSize = LocalWindowInfo.current.containerSize
     val fullPainter = rememberAsyncImagePainter(
         request = ComposableImageRequest(mediaUri) {
             if (isEncrypted || isAnimated || isAnimatedRaster) {
@@ -651,9 +650,6 @@ fun <T : Media> ZoomablePagerImage(
                 setExtra(key = "mediaKeyPreviewEnc", value = media.idLessKey)
             }
             if (rawFullDevelop && rawParams != null) {
-                // The full painter is only drawn after it loads, and rememberAsyncImagePainter takes
-                // its size from the first draw, so the develop request needs an explicit size to start.
-                size(windowSize.width, windowSize.height)
                 setExtra(
                     key = RAW_FULL_DEVELOP_EXTRA,
                     value = rawParams,
@@ -675,17 +671,18 @@ fun <T : Media> ZoomablePagerImage(
         if (isFullImageLoaded) currentOnFullImageLoaded()
     }
     val fullDevelopLoading = rawFullDevelop && !isCloudMedia && isSelected &&
-        fullImageState.painterState.let { it !is PainterState.Success && it !is PainterState.Error }
+        fullImageState.loadState.let { it !is LoadState.Success && it !is LoadState.Error && it !is LoadState.Canceled }
     DisposableEffect(fullDevelopLoading) {
         if (fullDevelopLoading) onSubsamplingLoadingChange(true)
         onDispose { if (fullDevelopLoading) onSubsamplingLoadingChange(false) }
     }
+    // Sketch leaves painterState unset on errors without an error image, so failures are read from loadState.
     val imageLoadFailed by rememberedDerivedState(
-        previewImageState.painterState,
-        fullImageState.painterState,
+        previewImageState.loadState,
+        fullImageState.loadState,
     ) {
-        previewImageState.painterState is PainterState.Error &&
-            fullImageState.painterState is PainterState.Error
+        previewImageState.loadState is LoadState.Error &&
+            fullImageState.loadState is LoadState.Error
     }
     LaunchedEffect(imageLoadFailed, imageRequestAttempt) {
         if (imageLoadFailed) onLoadFailed()
@@ -863,6 +860,7 @@ fun <T : Media> ZoomablePagerImage(
     var swipeOffsetY by remember { mutableIntStateOf(0) }
     val imageModifier = Modifier
         .fillMaxSize()
+        .requestSizeFrom(fullImageState)
         .pointerInput(Unit) {
             awaitEachGesture {
                 val down = awaitFirstDown(
