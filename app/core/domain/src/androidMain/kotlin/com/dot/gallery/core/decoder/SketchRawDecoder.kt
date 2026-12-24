@@ -11,6 +11,7 @@ import com.dot.gallery.core.decoder.format.ImageFormatSniffer
 import com.dot.gallery.core.decoder.format.Jp2ImageDecoder
 import com.dot.gallery.core.decoder.format.PsdImageDecoder
 import com.dot.gallery.core.decoder.format.TiffImageDecoder
+import com.dot.gallery.core.decoder.glide.RawMime
 import com.github.panpf.sketch.ComponentRegistry
 import com.github.panpf.sketch.asImage
 import com.github.panpf.sketch.decode.Decoder
@@ -47,7 +48,7 @@ class SketchRawDecoder(
         override fun create(requestContext: RequestContext, fetchResult: FetchResult): Decoder? {
             val realMime = requestContext.request.extras?.get("realMimeType") as String?
             val mime = realMime ?: fetchResult.mimeType ?: return null
-            if (!isCameraRawMime(mime)) return null
+            if (!RawMime.isCameraRaw(mime)) return null
             // MediaStore sometimes reports a RAW MIME (image/x-* / image/vnd.*) for a file
             // that is really a standard JPEG/PNG/WebP/GIF/BMP. Routing it here extracts only the
             // small embedded/EXIF thumbnail. Peek the header and defer to Sketch's native decoder

@@ -7,12 +7,11 @@ package com.dot.gallery.core.decoder
 
 import android.graphics.Bitmap
 import android.util.Size as AndroidSize
-import com.dot.gallery.core.decoder.format.CameraRawImageDecoder
-import com.dot.gallery.core.decoder.format.CameraRawMime
 import com.dot.gallery.core.decoder.format.Jp2ImageDecoder
 import com.dot.gallery.core.decoder.format.PsdImageDecoder
 import com.dot.gallery.core.decoder.format.SvgImageDecoder
 import com.dot.gallery.core.decoder.format.TiffImageDecoder
+import com.dot.gallery.core.logging.printWarn
 import com.github.panpf.zoomimage.subsampling.ImageInfo
 import com.github.panpf.zoomimage.subsampling.ImageSource
 import com.github.panpf.zoomimage.subsampling.RegionDecoder
@@ -33,19 +32,19 @@ import com.dot.gallery.core.util.and
  * crops the requested region from the shared bitmap and samples it down by `sampleSize` — the same
  * proven approach used by [JxlRegionDecoder].
  *
- * Configure one via the [forPsd]/[forJp2]/[forTiff]/[forSvg] factory builders.
+ * Configure one via the [forPsd]/[forJp2]/[forTiff]/[forSvg]/[forRawPreview] factory builders.
  */
 class FullImageRegionDecoder(
     val subsamplingImage: SubsamplingImage,
     val imageSource: ImageSource,
     private val mimeType: String,
     private val decodeFull: (ByteArray) -> Bitmap?,
-    private val sizeOf: (ByteArray) -> AndroidSize?,
+    private val sizeOf: ((ByteArray) -> AndroidSize?)?,
     private val shared: SharedFullBitmap = SharedFullBitmap(imageSource, decodeFull),
 ) : RegionDecoder {
 
     private val cachedImageInfo: ImageInfo by lazy {
-        val size = sizeOf(shared.bytes) ?: AndroidSize(0, 0)
+        val size = (if (sizeOf != null) sizeOf.invoke(shared.bytes) else shared.size()) ?: AndroidSize(0, 0)
         ImageInfo(size.width, size.height, mimeType)
     }
 
@@ -125,14 +124,23 @@ class FullImageRegionDecoder(
         private var refCount = 0
         private val lock = Any()
 
-        fun acquire(): Bitmap = synchronized(lock) {
-            fullBitmap?.let {
-                refCount++
-                return it
-            }
+        private fun decodeLocked(): Bitmap {
+            fullBitmap?.let { return it }
             val bitmap = decodeFull(bytes)
                 ?: throw IllegalStateException("Unable to decode image for subsampling")
             fullBitmap = bitmap
+            return bitmap
+        }
+
+        /** Decoded dimensions (decodes once if needed, keeps the bitmap for later tile requests). */
+        fun size(): AndroidSize? = synchronized(lock) {
+            runCatching { decodeLocked() }
+                .onFailure { printWarn("decode.raw", "preview decode failed: ${it.message}") }
+                .getOrNull()?.let { AndroidSize(it.width, it.height) }
+        }
+
+        fun acquire(): Bitmap = synchronized(lock) {
+            val bitmap = decodeLocked()
             refCount++
             bitmap
         }
@@ -151,16 +159,13 @@ class FullImageRegionDecoder(
         private val mimeType: String,
         private val supportedMimeTypes: Set<String>,
         private val decodeFull: (ByteArray) -> Bitmap?,
-        private val sizeOf: (ByteArray) -> AndroidSize?,
-        private val customCheckSupport: ((String) -> Boolean?)? = null,
+        private val sizeOf: ((ByteArray) -> AndroidSize?)?,
     ) : RegionDecoder.Factory {
 
         override suspend fun accept(subsamplingImage: SubsamplingImage): Boolean = true
 
-        override fun checkSupport(mimeType: String): Boolean? {
-            customCheckSupport?.invoke(mimeType)?.let { return it }
-            return if (mimeType in supportedMimeTypes) true else null
-        }
+        override fun checkSupport(mimeType: String): Boolean? =
+            if (mimeType in supportedMimeTypes) true else null
 
         override suspend fun create(
             subsamplingImage: SubsamplingImage,
@@ -219,12 +224,12 @@ class FullImageRegionDecoder(
             sizeOf = { SvgImageDecoder.renderSize(it, SvgImageDecoder.REGION_MAX_DIM, SvgImageDecoder.REGION_MAX_DIM) },
         )
 
-        fun forCameraRaw(): Factory = Factory(
-            mimeType = "image/x-camera-raw",
-            supportedMimeTypes = emptySet(),
-            decodeFull = { CameraRawImageDecoder.decode(it, 0, 0) },
-            sizeOf = { CameraRawImageDecoder.getSize(it) },
-            customCheckSupport = { if (CameraRawMime.isCameraRaw(it)) true else null },
+        /** Zooms the embedded RAW preview when LibRaw is unavailable; the size comes from the decoded bitmap. */
+        fun forRawPreview(): Factory = Factory(
+            mimeType = RawRegionDecoder.RAW_MIMETYPE,
+            supportedMimeTypes = setOf(RawRegionDecoder.RAW_MIMETYPE),
+            decodeFull = { TiffImageDecoder.decodePreview(it, 0, 0) ?: NativeRawDecoder.getThumbnail(it) },
+            sizeOf = null,
         )
     }
 }
