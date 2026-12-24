@@ -11,7 +11,6 @@ import android.net.Uri
 import com.awxkee.jxlcoder.JxlCoder
 import com.dot.gallery.core.decoder.JxlDecodePolicy
 import com.dot.gallery.core.decoder.NativeJxlDecoder
-import com.dot.gallery.core.decoder.NativeRawDecoder
 import com.dot.gallery.core.decoder.format.HeifDecodeEngine
 import com.dot.gallery.core.decoder.format.Jp2ImageDecoder
 import com.dot.gallery.core.decoder.format.PsdImageDecoder
@@ -70,9 +69,8 @@ internal object HeavyThumbnailDecoder {
         HeavyThumbFormat.JXL -> decodeJxl(context, bytes, maxPx)
         HeavyThumbFormat.PSD -> PsdImageDecoder.decode(bytes, maxPx, maxPx)
         HeavyThumbFormat.JP2 -> Jp2ImageDecoder.decode(bytes, maxPx, maxPx)
-        // Embedded JPEG preview first (fast); LibRaw's decoded thumbnail covers non-TIFF RAW.
+        // Embedded JPEG preview first (fast); decodePreview then falls back to LibRaw's thumbnail for non-TIFF RAW.
         HeavyThumbFormat.RAW -> TiffImageDecoder.decodePreview(bytes, maxPx, maxPx)
-            ?: NativeRawDecoder.getThumbnail(bytes)
         HeavyThumbFormat.HEIF_SW -> decodeHeifSoftware(context, bytes, maxPx)
         HeavyThumbFormat.TIFF -> null // unreachable — mmap path above
     }

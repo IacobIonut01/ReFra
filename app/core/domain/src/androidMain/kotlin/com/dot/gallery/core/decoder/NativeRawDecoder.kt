@@ -6,7 +6,9 @@
 package com.dot.gallery.core.decoder
 
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.util.Size
+import com.dot.gallery.core.decoder.format.TiffImageDecoder
 import com.dot.gallery.core.logging.printWarn
 import com.dot.gallery.core.util.and
 import com.dot.gallery.core.util.or
@@ -43,22 +45,45 @@ object NativeRawDecoder {
         if (!isAvailable) return null
         val info = runCatching { nativeGetInfo(data) }.getOrNull() ?: return null
         if (info.size < 2 || info[0] <= 0 || info[1] <= 0) return null
-        return if (RawOrientation.swapsDimensions(RawOrientation.exifOrientation(data))) {
+        return if (RawOrientation.swapsDimensions(RawOrientation.displayOrientation(data) { info.getOrNull(5) })) {
             Size(info[1], info[0])
         } else {
             Size(info[0], info[1])
         }
     }
 
-    /**
-     * Decodes the embedded camera thumbnail bitmap (fast), or null when LibRaw returns JPEG. The
-     * result is rotated to match the container's EXIF orientation so it agrees with every other path.
-     */
-    fun getThumbnail(data: ByteArray): Bitmap? {
+    /** LibRaw's parsed `user_flip` for [data], or null when LibRaw is unavailable or cannot open it. */
+    fun libRawFlip(data: ByteArray): Int? {
         if (!isAvailable) return null
-        val packed = runCatching { nativeGetThumbnail(data) }.getOrNull() ?: return null
-        val bmp = packedToBitmap(packed) ?: return null
-        return RawOrientation.applyToBitmap(bmp, RawOrientation.exifOrientation(data))
+        return runCatching { nativeGetInfo(data) }.getOrNull()?.getOrNull(5)
+    }
+
+    /**
+     * Decodes the embedded camera thumbnail: an 8-bit bitmap from LibRaw, or a JPEG thumbnail decoded
+     * with [BitmapFactory] and downsampled toward [reqW]x[reqH] (0 keeps full size). The result is
+     * rotated to the container's display orientation so it agrees with every other path.
+     */
+    fun getThumbnail(data: ByteArray, reqW: Int = 0, reqH: Int = 0): Bitmap? {
+        if (!isAvailable) return null
+        val flip = IntArray(1)
+        val thumb = runCatching { nativeGetThumbnail(data, flip) }.getOrNull() ?: return null
+        val bmp = when (thumb) {
+            is IntArray -> packedToBitmap(thumb)
+            is ByteArray -> decodeJpeg(thumb, reqW, reqH)
+            else -> null
+        } ?: return null
+        return RawOrientation.applyToBitmap(bmp, RawOrientation.displayOrientation(data) { flip[0] })
+    }
+
+    private fun decodeJpeg(bytes: ByteArray, reqW: Int, reqH: Int): Bitmap? {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+        val opts = BitmapFactory.Options().apply {
+            inSampleSize = TiffImageDecoder.computeSampleSize(bounds.outWidth, bounds.outHeight, reqW, reqH)
+            inPreferredConfig = Bitmap.Config.ARGB_8888
+        }
+        return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
     }
 
     /**
@@ -143,7 +168,7 @@ object NativeRawDecoder {
 
     private external fun nativeSelfTest(): Boolean
     private external fun nativeGetInfo(data: ByteArray): IntArray?
-    private external fun nativeGetThumbnail(data: ByteArray): IntArray?
+    private external fun nativeGetThumbnail(data: ByteArray, flipOut: IntArray): Any?
     private external fun nativeDemosaic(
         data: ByteArray,
         intParams: IntArray,

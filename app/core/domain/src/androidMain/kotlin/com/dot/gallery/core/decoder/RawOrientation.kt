@@ -10,43 +10,61 @@ import android.graphics.Matrix
 import androidx.exifinterface.media.ExifInterface
 import java.io.ByteArrayInputStream
 import com.dot.gallery.core.util.and
-import com.dot.gallery.core.util.ext.getAttributeInt
 
 
 /**
  * Single source of truth for RAW display orientation. Some RAW containers (notably certain DNGs)
  * carry a correct EXIF/TIFF `Orientation` tag while LibRaw's parsed `flip` is `0`, and the embedded
- * JPEG preview / native thumbnail are stored un-rotated — leaving those paths rotated 90° off.
+ * JPEG preview / native thumbnail are stored un-rotated, leaving those paths rotated 90° off. EXIF
+ * wins whenever the container has the tag. LibRaw's parsed flip is used only when the container has
+ * no readable tag (e.g. CR3, which ExifInterface cannot read).
  *
- * We resolve orientation once from the container's EXIF tag and apply it uniformly:
  * - LibRaw paths (demosaic / subsampling / TIFF export) receive [libRawUserFlip] so LibRaw itself
- *   rotates the output consistently (overriding its possibly-wrong parsed flip).
- * - Kotlin-decoded bitmaps (embedded preview, native thumbnail) are rotated via [applyToBitmap].
+ *   rotates the output consistently; -1 keeps LibRaw's own flip when there is no EXIF tag.
+ * - Kotlin-decoded bitmaps (embedded preview, native thumbnail) are rotated via [applyToBitmap] by
+ *   [displayOrientation].
  */
 object RawOrientation {
 
-    /** Reads the container EXIF orientation, defaulting to [ExifInterface.ORIENTATION_NORMAL]. */
-    fun exifOrientation(data: ByteArray): Int = runCatching {
+    /**
+     * The container's EXIF orientation tag, or null when the tag is absent, unreadable or undefined.
+     * ExifInterface reports "0" for a missing tag, which is not a valid orientation (1–8).
+     */
+    fun exifOrientationOrNull(data: ByteArray): Int? = runCatching {
         ByteArrayInputStream(data).use {
-            ExifInterface(it).getAttributeInt(
-                ExifInterface.TAG_ORIENTATION,
-                ExifInterface.ORIENTATION_NORMAL,
-            )
+            ExifInterface(it).getAttribute(ExifInterface.TAG_ORIENTATION)?.toIntOrNull()
         }
-    }.getOrDefault(ExifInterface.ORIENTATION_NORMAL)
+    }.getOrNull()?.takeIf { it in 1..8 }
+
+    /** Reads the container EXIF orientation, defaulting to [ExifInterface.ORIENTATION_NORMAL]. */
+    fun exifOrientation(data: ByteArray): Int =
+        exifOrientationOrNull(data) ?: ExifInterface.ORIENTATION_NORMAL
+
+    /** Maps LibRaw's `user_flip` (0=none, 3=180°, 5=90° CCW, 6=90° CW) to an EXIF orientation. */
+    fun fromLibRawFlip(flip: Int?): Int = when (flip) {
+        3 -> ExifInterface.ORIENTATION_ROTATE_180
+        5 -> ExifInterface.ORIENTATION_ROTATE_270
+        6 -> ExifInterface.ORIENTATION_ROTATE_90
+        else -> ExifInterface.ORIENTATION_NORMAL
+    }
+
+    /** EXIF orientation when the container has the tag, otherwise LibRaw's parsed flip via [libRawFlip]. */
+    fun displayOrientation(data: ByteArray, libRawFlip: () -> Int?): Int =
+        exifOrientationOrNull(data) ?: fromLibRawFlip(libRawFlip())
 
     /**
-     * Maps an EXIF orientation to LibRaw's `user_flip` (0=none, 3=180°, 5=90° CCW, 6=90° CW).
-     * Mirrored EXIF variants are approximated to their nearest pure rotation (rare in RAW).
-     * Returns `-1` for normal/undefined so LibRaw keeps its parsed orientation only when there is
-     * genuinely nothing to override — here we always return an explicit flip (0 for normal) so the
-     * parsed value can never reintroduce the bug.
+     * Maps the container's EXIF orientation to LibRaw's `user_flip` (0=none, 3=180°, 5=90° CCW,
+     * 6=90° CW). Mirrored EXIF variants are approximated to their nearest pure rotation (rare in RAW).
+     * Returns `-1` when the container has no readable tag, so LibRaw keeps its parsed orientation.
      */
-    fun libRawUserFlip(data: ByteArray): Int = when (exifOrientation(data)) {
-        ExifInterface.ORIENTATION_ROTATE_180, ExifInterface.ORIENTATION_FLIP_VERTICAL -> 3
-        ExifInterface.ORIENTATION_ROTATE_90, ExifInterface.ORIENTATION_TRANSPOSE -> 6
-        ExifInterface.ORIENTATION_ROTATE_270, ExifInterface.ORIENTATION_TRANSVERSE -> 5
-        else -> 0 // ORIENTATION_NORMAL / FLIP_HORIZONTAL / UNDEFINED
+    fun libRawUserFlip(data: ByteArray): Int {
+        val orientation = exifOrientationOrNull(data) ?: return -1
+        return when (orientation) {
+            ExifInterface.ORIENTATION_ROTATE_180, ExifInterface.ORIENTATION_FLIP_VERTICAL -> 3
+            ExifInterface.ORIENTATION_ROTATE_90, ExifInterface.ORIENTATION_TRANSPOSE -> 6
+            ExifInterface.ORIENTATION_ROTATE_270, ExifInterface.ORIENTATION_TRANSVERSE -> 5
+            else -> 0 // ORIENTATION_NORMAL / FLIP_HORIZONTAL / UNDEFINED
+        }
     }
 
     /** True when the orientation swaps width and height (90° / 270°). */
