@@ -66,6 +66,14 @@ object ImageFormatSniffer {
                 header[10] == 0x87.toByte() && header[11] == 0x0A.toByte()
     }
 
+    /** Canon CR3: ISO-BMFF with an `ftyp` box whose brand is `crx `. */
+    fun isCr3(header: ByteArray, length: Int = header.size): Boolean =
+        length >= 12 &&
+                header[4] == 'f'.code.toByte() && header[5] == 't'.code.toByte() &&
+                header[6] == 'y'.code.toByte() && header[7] == 'p'.code.toByte() &&
+                header[8] == 'c'.code.toByte() && header[9] == 'r'.code.toByte() &&
+                header[10] == 'x'.code.toByte() && header[11] == ' '.code.toByte()
+
     /** JPEG: SOI marker `FF D8 FF`. */
     fun isJpeg(header: ByteArray, length: Int = header.size): Boolean =
         length >= 3 &&

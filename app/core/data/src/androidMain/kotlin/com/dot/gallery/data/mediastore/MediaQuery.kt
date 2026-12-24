@@ -110,6 +110,7 @@ object MediaQuery {
      *  - `psd psb`                              -> Adobe Photoshop (PsdImageDecoder)
      *  - `apng`                                 -> animated PNG (supportApng); `.png`-named APNGs are
      *                                              already classified as images by MediaStore.
+     *  - `cr3`                                  -> Canon CR3 (embedded preview via LibRaw / LibRaw develop)
      */
     val ExtraImageExtensions = listOf(
         // JPEG XL
@@ -120,6 +121,8 @@ object MediaQuery {
         "psd", "psb",
         // Animated PNG (only the `.apng`-named variant is unclassified)
         "apng",
+        // Canon CR3 (ISO-BMFF RAW, filed as application/octet-stream)
+        "cr3",
     )
 
     /**
@@ -148,7 +151,11 @@ object MediaQuery {
     fun normalizeImageMimeType(pathOrDisplayName: String, rawMimeType: String): String {
         if (rawMimeType.startsWith("image/") || rawMimeType.startsWith("video/")) return rawMimeType
         val ext = pathOrDisplayName.substringAfterLast('.', "").lowercase()
-        return if (ext in ExtraImageExtensions) "image/$ext" else rawMimeType
+        return when {
+            ext == "cr3" -> "image/x-canon-cr3"
+            ext in ExtraImageExtensions -> "image/$ext"
+            else -> rawMimeType
+        }
     }
 
     /**

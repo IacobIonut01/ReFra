@@ -76,11 +76,10 @@ class SketchRawDecoder(
         val bytes = dataSource.openSource().buffer().use { it.readByteArray() }
         val (w, h) = requestContext.targetDims()
         val fullDevelop = requestContext.request.extras?.get(RAW_FULL_DEVELOP_EXTRA) as? RawDevelopParams
-        // Prefer the embedded JPEG preview (fastest); fall back to LibRaw's decoded thumbnail for
-        // non-TIFF RAW (RAF/CRW/X3F) that has no extractable embedded JPEG.
+        // Prefer the embedded JPEG preview (fastest); decodePreview then falls back to LibRaw's thumbnail
+        // for non-TIFF RAW (CR3/RAF/CRW/X3F).
         val bitmap = fullDevelop?.takeIf { NativeRawDecoder.isAvailable }?.let { developFull(bytes, it, w, h) }
             ?: TiffImageDecoder.decodePreview(bytes, w, h)
-            ?: NativeRawDecoder.getThumbnail(bytes)
             ?: throw IllegalStateException("Unable to decode RAW preview")
         return dataSource.toImageData(bitmap, RAW_MIMETYPE, requestContext)
     }

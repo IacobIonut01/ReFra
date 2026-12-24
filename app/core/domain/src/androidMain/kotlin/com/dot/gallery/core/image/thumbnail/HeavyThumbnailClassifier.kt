@@ -137,6 +137,7 @@ object HeavyThumbnailClassifier {
         // A TIFF container without a TIFF MIME is more likely camera RAW (CR2/NEF/ARW/DNG share
         // the magic); the embedded-preview route is correct for both.
         ImageFormatSniffer.isTiffMagic(head, length) -> HeavyThumbFormat.RAW
+        ImageFormatSniffer.isCr3(head, length) -> HeavyThumbFormat.RAW
         HeifSniffer.findBrand(head, length) != null -> HeavyThumbFormat.HEIF_SW
         else -> null
     }

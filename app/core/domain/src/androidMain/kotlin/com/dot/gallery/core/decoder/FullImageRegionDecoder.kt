@@ -224,11 +224,11 @@ class FullImageRegionDecoder(
             sizeOf = { SvgImageDecoder.renderSize(it, SvgImageDecoder.REGION_MAX_DIM, SvgImageDecoder.REGION_MAX_DIM) },
         )
 
-        /** Zooms the embedded RAW preview when LibRaw is unavailable; the size comes from the decoded bitmap. */
+        /** Zooms the embedded RAW preview ([TiffImageDecoder.decodePreview]); the size comes from the decoded bitmap. */
         fun forRawPreview(): Factory = Factory(
             mimeType = RawRegionDecoder.RAW_MIMETYPE,
             supportedMimeTypes = setOf(RawRegionDecoder.RAW_MIMETYPE),
-            decodeFull = { TiffImageDecoder.decodePreview(it, 0, 0) ?: NativeRawDecoder.getThumbnail(it) },
+            decodeFull = { TiffImageDecoder.decodePreview(it, 0, 0) },
             sizeOf = null,
         )
     }

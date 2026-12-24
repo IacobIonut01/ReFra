@@ -14,6 +14,7 @@ import android.os.Build
 import android.util.Size
 import androidx.annotation.RequiresApi
 import androidx.exifinterface.media.ExifInterface
+import com.dot.gallery.core.decoder.NativeRawDecoder
 import com.dot.gallery.core.decoder.RawOrientation
 import com.dot.gallery.core.logging.printError
 import com.dot.gallery.core.logging.printWarn
@@ -245,9 +246,11 @@ object TiffImageDecoder {
     }
 
     /**
-     * Public entry for any TIFF-based container (including camera RAW: CR2/NEF/ARW/DNG/ORF/PEF/…):
-     * returns the largest decodable embedded JPEG preview, falling back to the EXIF thumbnail.
-     * Used by the RAW Sketch decoder, which never reaches [decode]'s TIFF-MIME gate.
+     * Public entry for any RAW container (TIFF-based CR2/NEF/ARW/DNG/ORF/PEF/…, and the non-TIFF ones
+     * LibRaw reads). Returns a decodable embedded JPEG preview (picked by [previewOrder]), then
+     * LibRaw's embedded thumbnail (covers CR3/RAF/CRW/X3F, where ExifInterface finds only a tiny
+     * thumbnail or nothing), and finally the ~160 px EXIF thumbnail. Used by the RAW Sketch decoder,
+     * which never reaches [decode]'s TIFF-MIME gate.
      */
     fun decodePreview(bytes: ByteArray, reqW: Int, reqH: Int): Bitmap? {
         // safety net: if the "RAW/TIFF" container is actually a standard natively-decodable
@@ -257,10 +260,11 @@ object TiffImageDecoder {
         if (ImageFormatSniffer.isNativelyDecodable(bytes)) {
             decodeStandard(bytes, reqW, reqH)?.let { return it }
         }
-        val bmp = embeddedJpeg(bytes, reqW, reqH) ?: exifThumbnail(bytes) ?: return null
-        // The container's Orientation tag is the source of truth; embedded JPEGs/thumbnails are
-        // stored un-rotated, so apply it here to agree with the demosaic + export paths.
-        return RawOrientation.applyToBitmap(bmp, RawOrientation.exifOrientation(bytes))
+        fun orientation() = RawOrientation.displayOrientation(bytes) { NativeRawDecoder.libRawFlip(bytes) }
+        // Embedded JPEGs and EXIF thumbnails are stored un-rotated; LibRaw's thumbnail is already oriented.
+        embeddedJpeg(bytes, reqW, reqH)?.let { return RawOrientation.applyToBitmap(it, orientation()) }
+        NativeRawDecoder.getThumbnail(bytes, reqW, reqH)?.let { return it }
+        return exifThumbnail(bytes)?.let { RawOrientation.applyToBitmap(it, orientation()) }
     }
 
     /**
@@ -345,7 +349,7 @@ object TiffImageDecoder {
         return BitmapFactory.decodeByteArray(bytes, off, len, opts)
     }
 
-    private fun computeSampleSize(srcW: Int, srcH: Int, reqW: Int, reqH: Int): Int {
+    internal fun computeSampleSize(srcW: Int, srcH: Int, reqW: Int, reqH: Int): Int {
         if (reqW <= 0 || reqH <= 0) return 1
         var sample = 1
         while (srcW / (sample * 2) >= reqW && srcH / (sample * 2) >= reqH) sample *= 2

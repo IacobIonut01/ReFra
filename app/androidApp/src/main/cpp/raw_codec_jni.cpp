@@ -332,10 +332,12 @@ Java_com_dot_gallery_core_decoder_NativeRawDecoder_nativeGetInfo(
     return out;
 }
 
-// Decodes the embedded camera thumbnail. Returns [w, h, ARGB...] or null.
-extern "C" JNIEXPORT jintArray JNICALL
+// Decodes the embedded camera thumbnail. Returns [w, h, ARGB...] for 8-bit RGB bitmaps, the thumbnail's
+// JPEG bytes (decoded on the Kotlin side) for JPEG thumbnails, or null. Writes LibRaw's parsed flip to
+// flipOut[0] once the container opens.
+extern "C" JNIEXPORT jobject JNICALL
 Java_com_dot_gallery_core_decoder_NativeRawDecoder_nativeGetThumbnail(
-        JNIEnv *env, jclass, jbyteArray dataArr) {
+        JNIEnv *env, jclass, jbyteArray dataArr, jintArray flipOut) {
     if (dataArr == nullptr) return nullptr;
     const jsize size = env->GetArrayLength(dataArr);
     if (size <= 0) return nullptr;
@@ -344,18 +346,29 @@ Java_com_dot_gallery_core_decoder_NativeRawDecoder_nativeGetThumbnail(
     env->GetByteArrayRegion(dataArr, 0, size, reinterpret_cast<jbyte *>(data));
 
     LibRaw raw;
-    jintArray out = nullptr;
-    if (raw.open_buffer(data, size) == LIBRAW_SUCCESS &&
-        raw.unpack_thumb() == LIBRAW_SUCCESS) {
-        int err = 0;
-        libraw_processed_image_t *thumb = raw.dcraw_make_mem_thumb(&err);
-        if (thumb != nullptr && err == 0) {
-            if (thumb->type == LIBRAW_IMAGE_BITMAP && thumb->colors == 3 && thumb->bits == 8) {
-                out = toArgbIntArray(env, thumb->data, thumb->width, thumb->height);
-            }
-            // JPEG-typed thumbnails are decoded on the Kotlin side (BitmapFactory) instead.
+    jobject out = nullptr;
+    if (raw.open_buffer(data, size) == LIBRAW_SUCCESS) {
+        if (flipOut != nullptr && env->GetArrayLength(flipOut) >= 1) {
+            const jint flip = static_cast<jint>(raw.imgdata.sizes.flip);
+            env->SetIntArrayRegion(flipOut, 0, 1, &flip);
         }
-        if (thumb != nullptr) LibRaw::dcraw_clear_mem(thumb);
+        if (raw.unpack_thumb() == LIBRAW_SUCCESS) {
+            int err = 0;
+            libraw_processed_image_t *thumb = raw.dcraw_make_mem_thumb(&err);
+            if (thumb != nullptr && err == 0) {
+                if (thumb->type == LIBRAW_IMAGE_BITMAP && thumb->colors == 3 && thumb->bits == 8) {
+                    out = toArgbIntArray(env, thumb->data, thumb->width, thumb->height);
+                } else if (thumb->type == LIBRAW_IMAGE_JPEG && thumb->data_size > 0) {
+                    jbyteArray bytes = env->NewByteArray(static_cast<jsize>(thumb->data_size));
+                    if (bytes != nullptr) {
+                        env->SetByteArrayRegion(bytes, 0, static_cast<jsize>(thumb->data_size),
+                                                reinterpret_cast<const jbyte *>(thumb->data));
+                    }
+                    out = bytes;
+                }
+            }
+            if (thumb != nullptr) LibRaw::dcraw_clear_mem(thumb);
+        }
     }
     raw.recycle();
     free(data);
@@ -497,8 +510,8 @@ extern "C" JNIEXPORT jintArray JNICALL
 Java_com_dot_gallery_core_decoder_NativeRawDecoder_nativeGetInfo(JNIEnv*, jclass, jbyteArray) {
     return nullptr;
 }
-extern "C" JNIEXPORT jintArray JNICALL
-Java_com_dot_gallery_core_decoder_NativeRawDecoder_nativeGetThumbnail(JNIEnv*, jclass, jbyteArray) {
+extern "C" JNIEXPORT jobject JNICALL
+Java_com_dot_gallery_core_decoder_NativeRawDecoder_nativeGetThumbnail(JNIEnv*, jclass, jbyteArray, jintArray) {
     return nullptr;
 }
 extern "C" JNIEXPORT jintArray JNICALL

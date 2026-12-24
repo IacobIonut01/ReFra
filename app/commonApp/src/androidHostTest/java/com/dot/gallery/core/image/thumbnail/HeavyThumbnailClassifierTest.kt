@@ -160,6 +160,16 @@ class HeavyThumbnailClassifierTest {
     }
 
     @Test
+    fun sniffCr3BrandIsRaw() {
+        // size(24) 'ftyp' 'crx ' — Canon CR3 is ISO-BMFF, so it must not fall through to the HEIF brand check.
+        val cr3 = byteArrayOf(0, 0, 0, 0x18) +
+                "ftyp".toByteArray(Charsets.US_ASCII) +
+                "crx ".toByteArray(Charsets.US_ASCII) +
+                byteArrayOf(0, 0, 0, 1)
+        assertEquals(HeavyThumbFormat.RAW, HeavyThumbnailClassifier.sniffKind(cr3, cr3.size))
+    }
+
+    @Test
     fun sniffJpegAndPngAreNotHeavy() {
         val jpeg = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xE0.toByte())
         val png = byteArrayOf(
