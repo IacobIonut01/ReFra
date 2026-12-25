@@ -454,6 +454,7 @@ fun <T> ChooserPreferenceDetailScreen(
     customContent: (@Composable () -> Unit)? = null,
     optionPreview: (@Composable BoxScope.(T) -> Unit)? = null,
     optionCanvasHeight: Dp = if (options.size > 2) 112.dp else TileCanvasHeight,
+    onBack: (() -> Unit)? = null,
 ) {
     val initialFocusRequester = remember { FocusRequester() }
     val listState = rememberLazyListState()
@@ -463,7 +464,7 @@ fun <T> ChooserPreferenceDetailScreen(
         enabled = options.isNotEmpty(),
         prepareFocus = { listState.scrollToItem(if (preview != null && !tiles) 1 else 0) },
     )
-    PreferenceDetailScaffold(title = title, listState = listState) {
+    PreferenceDetailScaffold(title = title, listState = listState, onBack = onBack) {
         if (tiles) {
             item(key = "tiles") {
                 PreferencePreviewStage {
@@ -569,12 +570,14 @@ fun <T> ChooserPreferenceDetailScreen(
 private fun PreferenceDetailScaffold(
     title: String,
     listState: androidx.compose.foundation.lazy.LazyListState,
+    onBack: (() -> Unit)? = null,
     content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit,
 ) {
     Scaffold(
         topBar = {
             GalleryPageTopBar(
                 title = title,
+                onBack = onBack,
                 hazeState = LocalHazeState.current,
                 scrolled = rememberScrolledUnderTopBar(listState),
             )
