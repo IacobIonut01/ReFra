@@ -6,6 +6,7 @@
 package com.dot.gallery.core.decoder
 
 import android.graphics.Bitmap
+import com.dot.gallery.core.logging.printDebug
 import com.github.panpf.zoomimage.subsampling.ImageInfo
 import com.github.panpf.zoomimage.subsampling.ImageSource
 import com.github.panpf.zoomimage.subsampling.RegionDecoder
@@ -122,8 +123,11 @@ class RawRegionDecoder(
 
         private fun decodeLocked(): Bitmap {
             fullBitmap?.let { return it }
+            val started = System.nanoTime()
             val bitmap = NativeRawDecoder.demosaic(bytes, resolvedParams, userFlip)
                 ?: throw IllegalStateException("Unable to demosaic RAW for subsampling")
+            val ms = (System.nanoTime() - started) / 1_000_000
+            printDebug("decode.raw", "zoom develop ${bitmap.width}x${bitmap.height} in $ms ms")
             fullBitmap = bitmap
             return bitmap
         }

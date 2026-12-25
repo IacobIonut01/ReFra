@@ -830,8 +830,18 @@ fun <T : Media> ZoomablePagerImage(
     } else if (customRegionFactory != null) {
         // PSD/JP2/TIFF/SVG: no native BitmapRegionDecoder support, so subsample via a
         // full-decode-then-crop (PSD/JP2/TIFF) or high-res render (SVG) region decoder.
-        LaunchedEffect(media, isFullImageLoaded, zoomState.subsampling, customRegionFactory) {
-            zoomState.setSubsamplingImage(media.asSubsamplingImage(context))
+        // Full RAW tiles need a full-resolution develop, so it starts on the first zoom.
+        val deferTiles = customRegionFactory is RawRegionDecoder.Factory
+        var tilesWanted by remember(media.id, customRegionFactory) { mutableStateOf(!deferTiles) }
+        if (!tilesWanted) {
+            LaunchedEffect(zoomState.zoomable, isSelected) {
+                if (!isSelected) return@LaunchedEffect
+                snapshotFlow { zoomState.zoomable.userTransform }.first { it.scaleX > 1.01f || it.scaleY > 1.01f }
+                tilesWanted = true
+            }
+        }
+        LaunchedEffect(media, isFullImageLoaded, zoomState.subsampling, customRegionFactory, tilesWanted) {
+            zoomState.setSubsamplingImage(if (tilesWanted) media.asSubsamplingImage(context) else null as SubsamplingImage?)
         }
         LaunchedEffect(zoomState.subsampling, media, customRegionFactory) {
             zoomState.subsampling.setRegionDecoders(listOf(customRegionFactory))
