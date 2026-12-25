@@ -207,7 +207,7 @@ import com.dot.gallery.app.presentation.frameextract.FramePickerActivity
 import com.dot.gallery.app.presentation.frameextract.FrameSourceSpec
 import com.dot.gallery.feature.viewer.GroupMemberSelectionBar
 import com.dot.gallery.feature.viewer.MediaViewAppBar
-import com.dot.gallery.feature.viewer.RawDevelopButton
+import com.dot.gallery.feature.viewer.RawDevelopPill
 import com.dot.gallery.feature.viewer.SlideshowControls
 import com.dot.gallery.feature.viewer.VisualSearchConvertSheet
 import com.dot.gallery.feature.viewer.components.media.CutoutController
@@ -3195,19 +3195,19 @@ fun <T : Media> MediaViewScreen(
                         visualSearchProgress = visualSearchPreparing?.progress,
                         visualSearchStageLabel = visualSearchStageLabel,
                         onCancelVisualSearch = cancelVisualSearch,
-                        rawButton = if (currentMedia?.let { it.isRaw && !it.isEncrypted } == true &&
+                        rawSwitch = if (currentMedia?.let { it.isRaw && !it.isEncrypted } == true &&
                             NativeRawDecoder.isAvailable
                         ) {
-                            { followTheme ->
-                                RawDevelopButton(
+                            {
+                                RawDevelopPill(
                                     fullDevelop = rawFullDevelop,
-                                    followTheme = followTheme,
                                     onToggle = { rawFullDevelop = it },
                                 )
                             }
                         } else {
                             null
                         },
+                        isZoomed = isImageZoomed,
                         scanButton = if (insightController != null && codeScanOnTap &&
                             currentMedia?.let(::insightSupported) == true
                         ) {
