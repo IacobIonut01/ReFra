@@ -1,5 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Manifest/widget/XML-referenced strings. UI strings live in commonMain/composeResources. -->
 <resources>
     <string name="app_name">ReFra</string>
     <string name="app_name_gallery">图库</string>
@@ -10,4 +9,13 @@
     <string name="widget_grid_label">照片网格</string>
     <string name="widget_grid_description">在主屏幕上显示照片网格（2×2, 4×4 或 6×6 布局，视尺寸而定）</string>
     <string name="editor_crop">裁剪</string>
+    <string name="editor_export_channel_progress">正在保存副本</string>
+    <string name="editor_export_channel_done">已保存副本</string>
+    <string name="editor_export_saving_photo">正在保存照片…</string>
+    <string name="editor_export_saving_video">正在导出视频…</string>
+    <string name="editor_export_photo_saved">照片已保存</string>
+    <string name="editor_export_video_saved">视频已保存</string>
+    <string name="editor_export_tap_to_open">轻触打开</string>
+    <string name="editor_export_failed_photo">照片保存失败</string>
+    <string name="editor_export_failed_video">视频导出失败</string>
 </resources>

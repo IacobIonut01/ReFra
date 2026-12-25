@@ -1,18 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="cutout_save_choice_title">另存剪裁为</string>
-    <string name="cutout_save_transparent_png">透明 PNG</string>
-    <string name="cutout_save_flatten_white">白色背景合并</string>
-    <string name="cutout_save_flatten_black">黑色背景合并</string>
-    <string name="overwrite_unavailable_title">无法覆盖此格式</string>
-    <string name="overwrite_unavailable_summary">此图像格式无法在您的设备上重新编码，因此无法覆盖原文件。将改为创建新的 PNG 复制。</string>
-    <string name="overwrite_unavailable_create_copy">创建副本</string>
-    <string name="copied_to_clipboard">已复制到剪贴板</string>
-    <string name="error_copying_to_clipboard">无法复制到剪贴板</string>
-    <string name="cutout_copy_failed">复制裁剪对象失败</string>
-    <string name="cutout_share_failed">共享裁剪对象失败</string>
-    <string name="cutout_save_failed">保存裁剪对象失败</string>
-    <string name="cutout_saved">已将剪裁保存到图片/剪裁文件夹</string>
     <string name="app_name">ReFra</string>
     <string name="app_dev">作者：%1$s</string>
     <string name="app_dev_name">IacobIonut01</string>
@@ -21,6 +8,7 @@
     <string name="donate_button_cd">“捐赠”按钮</string>
     <string name="github">GitHub</string>
     <string name="github_button_cd">GitHub 按钮</string>
+    <string name="github_url">https://github.com/IacobIonut01/Gallery</string>
     <string name="dismiss_banner_title">移动横幅？</string>
     <string name="dismiss_banner_message">“捐赠”和“GitHub”按钮将移至“设置”页面底部的紧凑型工具栏中。</string>
     <string name="dismiss_banner_confirm">移至底部</string>
@@ -72,8 +60,10 @@
     <string name="open_with">打开方式</string>
     <string name="rename">重命名</string>
     <string name="visual_search">视觉搜索</string>
+    <string name="cast">投屏</string>
     <string name="action_desc_share_item">将当前项目分享给其他应用</string>
     <string name="action_desc_visual_search_item">在网上搜索当前项目</string>
+    <string name="action_desc_cast_item">在附近的屏幕上投屏显示当前项目</string>
     <string name="action_desc_copy_item">将当前项目复制到剪贴板</string>
     <string name="action_desc_favorite_item">切换当前项目的收藏状态</string>
     <string name="action_desc_open_item">在另一款应用中打开当前项目</string>
@@ -81,6 +71,7 @@
     <string name="action_desc_download_item">将当前的云端项目下载到您的设备上</string>
     <string name="action_desc_rename_item">重命名当前文件</string>
     <string name="action_desc_edit_item">在照片编辑器中打开当前项目</string>
+    <string name="action_desc_rotate_item">将当前项目顺时针旋转 90°</string>
     <string name="action_desc_trash_item">将当前项目移至垃圾桶</string>
     <string name="private_folder_move_out">搬出去</string>
     <string name="rename_section">重命名章节</string>
@@ -92,6 +83,10 @@
     <string name="move_to_section">转到该部分</string>
     <string name="section_auto">自动</string>
     <string name="section_auto_summary">ReFra 按文件夹进行分类</string>
+    <plurals name="section_album_count">
+        <item quantity="one">%1$d 张专辑</item>
+        <item quantity="other">%1$d 张专辑</item>
+    </plurals>
     <string name="create_section_body">“分区”会在“所有专辑”中添加一个标题。您可以通过各专辑的选项将专辑移动到该分区中。</string>
     <string name="error_title">出了点差错 :(</string>
     <string name="retry">重试</string>
@@ -109,11 +104,18 @@
     <string name="customize_library">自定义库</string>
     <string name="filter_type_date">日期</string>
     <string name="filter_type_name">姓名</string>
+    <string name="sort_custom">自定义</string>
+    <string name="sort_clears_custom_order">将清除自定义排序</string>
     <string name="header_today">今天</string>
     <string name="header_yesterday">昨天</string>
     <string name="video">视频</string>
     <string name="collecting_metadata">正在收集元数据……</string>
     <string name="search">搜索</string>
+    <string name="home_shortcut_favorites">收藏</string>
+    <string name="home_shortcut_trash">回收站</string>
+    <string name="home_shortcut_vault">保险箱</string>
+    <string name="home_shortcut_camera">相机</string>
+    <string name="home_shortcut_none">无</string>
     <string name="search_media">搜索媒体</string>
     <string name="gallery_pane_resize">调整图库和查看器窗格的大小</string>
     <string name="gallery_pane_resize_state">图库占用了 %1$d% 的宽度</string>
@@ -139,18 +141,21 @@
     <string name="delete_scope_hint_cloud">仅会删除云端副本</string>
     <string name="delete_scope_hint_both">云端副本也将被删除</string>
     <string name="delete_scope_hint_device">云端副本将被保留</string>
+    <string name="cutout_save_choice_title">另存剪裁为</string>
+    <string name="cutout_save_transparent_png">透明 PNG</string>
+    <string name="cutout_save_flatten_white">白色背景合并</string>
+    <string name="cutout_save_flatten_black">黑色背景合并</string>
+    <string name="overwrite_unavailable_title">无法覆盖此格式</string>
+    <string name="overwrite_unavailable_summary">此图像格式无法在您的设备上重新编码，因此无法覆盖原文件。将改为创建新的 PNG 复制。</string>
+    <string name="overwrite_unavailable_create_copy">创建副本</string>
+    <string name="copied_to_clipboard">已复制到剪贴板</string>
+    <string name="error_copying_to_clipboard">无法复制到剪贴板</string>
+    <string name="cutout_copy_failed">复制裁剪对象失败</string>
+    <string name="cutout_share_failed">共享裁剪对象失败</string>
+    <string name="cutout_save_failed">保存裁剪对象失败</string>
+    <string name="cutout_saved">已将剪裁保存到图片/剪裁文件夹</string>
     <string name="preference_preview_off">关闭</string>
     <string name="preference_preview_on">关于</string>
-    <string name="timeline_summary_separator">%1$s · %2$s</string>
-    <string name="timeline_places_two">%1$s, %2$s</string>
-    <string name="timeline_play_month_recap">播放幻灯片 %1$s</string>
-    <string name="timeline_open_place">显示在 %1$s 拍摄的照片</string>
-    <string name="timeline_open_months">显示所有月份</string>
-    <string name="timeline_select_month">选择 %1$s</string>
-    <plurals name="section_album_count">
-        <item quantity="one">%1$d 张专辑</item>
-        <item quantity="other">%1$d 张专辑</item>
-    </plurals>
     <plurals name="timeline_month_photos">
         <item quantity="one">%1$d 照片</item>
         <item quantity="other">%1$d 张照片</item>
@@ -163,8 +168,14 @@
         <item quantity="one">%1$d 件</item>
         <item quantity="other">%1$d 件</item>
     </plurals>
+    <string name="timeline_summary_separator">%1$s · %2$s</string>
+    <string name="timeline_places_two">%1$s、%2$s</string>
     <plurals name="timeline_places_and_more">
         <item quantity="one">%2$s、%3$s 和 %1$d 更多</item>
         <item quantity="other">%2$s、%3$s 和 %1$d 更多</item>
     </plurals>
+    <string name="timeline_play_month_recap">播放幻灯片 %1$s</string>
+    <string name="timeline_open_place">显示在 %1$s 拍摄的照片</string>
+    <string name="timeline_open_months">显示所有月份</string>
+    <string name="timeline_select_month">选择 %1$s</string>
 </resources>

@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="timeline_controls">时间轴控制</string>
+    <string name="order_by">排序方式</string>
+    <string name="capture_time">拍摄时间</string>
+    <string name="capture_time_summary">优先使用照片或视频内嵌日期，缺失时回退至修改时间</string>
+    <string name="sort_by_date_modified">修改日期</string>
+    <string name="modified_time_summary">文件上次修改的时间</string>
+    <string name="sort_descending">从新到旧</string>
+    <string name="sort_ascending">从旧到新</string>
+    <string name="sort_by_file_name">文件名</string>
+    <string name="file_name_summary">按文件名顺序排列</string>
+    <string name="sort_name_ascending">从 A 到 Z</string>
+    <string name="sort_name_descending">从 Z 到 A</string>
+    <string name="filter_display">显示</string>
+    <string name="show_date_headers">显示日期标题</string>
+    <string name="show_date_headers_summary">按日期标题对网格分组</string>
+    <string name="capture_time_indexing">正在检查拍摄日期：%1$d%</string>
+    <string name="filter_type">类型</string>
+    <string name="filter_all">全部</string>
+    <string name="photos">照片</string>
+    <string name="videos">视频</string>
+    <string name="filter_status">状态</string>
+    <string name="favorites">收藏</string>
+    <string name="filter_time">时间</string>
+    <string name="filter_source">来源</string>
+    <string name="filter_reset">重置</string>
+    <string name="remember_filters">记住筛选条件</string>
+    <string name="save_for_this_album">为此相册保存</string>
+    <string name="save_for_this_album_summary">为“%1$s”保留当前排序与筛选条件</string>
+    <string name="month_highlights_eyebrow">月度精选</string>
+    <string name="month_best_of">%1$s精选</string>
+    <string name="month_places_title">地点</string>
+    <string name="month_all_photos">全部照片</string>
+    <string name="month_photo_position">第 %1$s/%2$s 张照片</string>
+    <string name="month_place_more">+%1$s</string>
+    <string name="month_open_photo">打开照片</string>
+    <string name="month_show_places">查看本月的拍摄地点</string>
+    <string name="month_open_place">打开 %1$s</string>
+    <string name="remember_filters_summary">离开时间轴后再次返回时保留当前筛选条件</string>
+    <string name="sort_and_filter">排序与筛选</string>
+    <string name="story_this_year">今年</string>
+    <string name="story_highlight_count">从 %2$d 项中精选出 %1$d 项</string>
+    <plurals name="story_years_ago">
+        <item quantity="one">%1$d 年前</item>
+        <item quantity="other">%1$d 年前</item>
+    </plurals>
+    <plurals name="story_item_count">
+        <item quantity="one">%1$d 项</item>
+        <item quantity="other">%1$d 项</item>
+    </plurals>
+    <string name="timeline_months_title">月份</string>
+    <string name="timeline_months_close">返回时间轴</string>
+    <string name="timeline_months_this_month">本月</string>
+</resources>
