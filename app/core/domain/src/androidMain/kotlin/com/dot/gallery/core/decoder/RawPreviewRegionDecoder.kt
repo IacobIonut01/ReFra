@@ -9,8 +9,9 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.BitmapRegionDecoder
 import android.graphics.Rect
-import com.dot.gallery.core.decoder.format.TiffImageDecoder
 import com.dot.gallery.core.logging.printWarn
+import com.github.panpf.zoomimage.subsampling.ContentImageSource
+import com.github.panpf.zoomimage.subsampling.FileImageSource
 import com.github.panpf.zoomimage.subsampling.ImageInfo
 import com.github.panpf.zoomimage.subsampling.ImageSource
 import com.github.panpf.zoomimage.subsampling.RegionDecoder
@@ -20,12 +21,13 @@ import com.github.panpf.zoomimage.subsampling.internal.ExifOrientationHelper
 import com.github.panpf.zoomimage.util.IntRectCompat
 import com.github.panpf.zoomimage.util.IntSizeCompat
 import okio.buffer
+import java.io.File
 
 /**
- * Tiles a camera RAW's embedded JPEG for the Preview zoom. The JPEG is the same one the screen-size
- * base decodes ([TiffImageDecoder.largestEmbeddedJpeg], or LibRaw's JPEG thumbnail), so zoom and fit
- * never mix renders. Region decodes go through [BitmapRegionDecoder] and never materialise the
- * whole JPEG. Other RAW containers, or a RAW with no readable JPEG, report 0x0 and skip subsampling.
+ * Tiles a camera RAW's embedded JPEG for the Preview zoom. The JPEG is [RawPreview.screenJpeg], the same
+ * one the screen-size base decodes, so zoom and fit never mix renders. Region decodes go through
+ * [BitmapRegionDecoder] and never materialise the whole JPEG. A RAW with no readable JPEG reports 0x0
+ * and skips subsampling.
  */
 class RawPreviewRegionDecoder(
     private val subsamplingImage: SubsamplingImage,
@@ -37,7 +39,7 @@ class RawPreviewRegionDecoder(
 
     private val cachedImageInfo: ImageInfo by lazy {
         val preview = shared.preview()
-        val size = preview?.let { IntSizeCompat(it.width, it.height) } ?: IntSizeCompat(0, 0)
+        val size = preview?.let { IntSizeCompat(it.screenJpeg.width, it.screenJpeg.height) } ?: IntSizeCompat(0, 0)
         val oriented = preview?.let { ExifOrientationHelper(it.orientation).applyToSize(size) } ?: size
         ImageInfo(oriented, RawRegionDecoder.RAW_MIMETYPE)
     }
@@ -47,7 +49,8 @@ class RawPreviewRegionDecoder(
     override fun prepare() {
         if (regionDecoder != null) return
         val preview = shared.preview() ?: throw IllegalStateException("No embedded JPEG for RAW preview tiles")
-        regionDecoder = BitmapRegionDecoder.newInstance(preview.jpeg, 0, preview.jpeg.size, false)
+        val jpeg = preview.screenJpeg.bytes
+        regionDecoder = BitmapRegionDecoder.newInstance(jpeg, 0, jpeg.size, false)
             ?: throw IllegalStateException("BitmapRegionDecoder rejected the embedded JPEG")
     }
 
@@ -90,46 +93,36 @@ class RawPreviewRegionDecoder(
 
     override fun toString(): String = "RawPreviewRegionDecoder(imageSource=$imageSource)"
 
-    /** The embedded JPEG bytes and its orientation, extracted once and shared by pooled copies. */
+    /**
+     * The file's embedded previews, shared by pooled copies. Read through [RawPreviewCache] for files with
+     * a stable identity, so the same file is not re-read on every tile request.
+     */
     class SharedPreview(private val imageSource: ImageSource) {
 
-        class Preview(val jpeg: ByteArray, val width: Int, val height: Int, val orientation: Int)
-
-        private var cached: Preview? = null
-        private var extracted = false
         private val lock = Any()
+        private var resolved = false
+        private var cached: RawPreview? = null
 
-        fun preview(): Preview? = synchronized(lock) {
-            if (!extracted) {
-                cached = runCatching { extract() }.onFailure {
+        fun preview(): RawPreview? = synchronized(lock) {
+            if (!resolved) {
+                cached = runCatching { load() }.onFailure {
                     printWarn(TAG, "RAW preview extraction failed: ${it.message}")
                 }.getOrNull()
-                extracted = true
+                resolved = true
             }
             cached
         }
 
-        private fun extract(): Preview? {
-            val bytes = imageSource.openSource().buffer().use { it.readByteArray() }
-            val (jpeg, orientation) = embeddedJpeg(bytes) ?: return null
-            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size, bounds)
-            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
-            return Preview(jpeg, bounds.outWidth, bounds.outHeight, orientation())
+        private fun load(): RawPreview? {
+            val identity = when (val s = imageSource) {
+                is ContentImageSource -> RawPreviewCache.identity(s.context, s.uri)
+                is FileImageSource -> RawPreviewCache.identity(File(s.path.toString()))
+                else -> null
+            }
+            return if (identity != null) RawPreviewCache.shared.get(identity, ::readBytes) else RawPreview.extract(readBytes())
         }
 
-        /**
-         * The screen-size JPEG bytes and a lazy orientation. LibRaw is asked for its flip only when the
-         * container has no readable EXIF Orientation tag.
-         */
-        private fun embeddedJpeg(bytes: ByteArray): Pair<ByteArray, () -> Int>? {
-            TiffImageDecoder.largestEmbeddedJpeg(bytes)?.let { (off, len) ->
-                val jpeg = bytes.copyOfRange(off, off + len)
-                return jpeg to { RawOrientation.displayOrientation(bytes) { NativeRawDecoder.libRawFlip(bytes) } }
-            }
-            val (thumb, flip) = NativeRawDecoder.thumbnailJpeg(bytes) ?: return null
-            return thumb to { RawOrientation.displayOrientation(bytes) { flip } }
-        }
+        private fun readBytes(): ByteArray = imageSource.openSource().buffer().use { it.readByteArray() }
 
         companion object {
             private const val TAG = "decode.raw"

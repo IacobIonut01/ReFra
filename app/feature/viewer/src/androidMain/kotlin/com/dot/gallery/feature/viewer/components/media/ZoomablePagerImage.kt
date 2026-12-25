@@ -120,6 +120,7 @@ import com.dot.gallery.core.decoder.HeifDebug
 import com.dot.gallery.core.decoder.HeifRegionDecoder
 import com.dot.gallery.core.decoder.JxlRegionDecoder
 import com.dot.gallery.core.decoder.NativeRawDecoder
+import com.dot.gallery.core.decoder.RAW_FIT_TO_TARGET_EXTRA
 import com.dot.gallery.core.decoder.RAW_FULL_DEVELOP_EXTRA
 import com.dot.gallery.core.decoder.RawDevelopStore
 import com.dot.gallery.core.decoder.RawPreviewRegionDecoder
@@ -657,6 +658,9 @@ fun <T : Media> ZoomablePagerImage(
                     cacheKey = rawParams.cacheKey,
                     requestKey = rawParams.cacheKey,
                 )
+            }
+            if (customRegionFactory is RawPreviewRegionDecoder.Factory && !isCloudMedia && !isEncrypted) {
+                setExtra(key = RAW_FIT_TO_TARGET_EXTRA, value = true)
             }
         },
         state = fullImageState,

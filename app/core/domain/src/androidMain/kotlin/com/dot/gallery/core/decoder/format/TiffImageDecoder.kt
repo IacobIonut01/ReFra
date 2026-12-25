@@ -16,6 +16,7 @@ import androidx.annotation.RequiresApi
 import androidx.exifinterface.media.ExifInterface
 import com.dot.gallery.core.decoder.NativeRawDecoder
 import com.dot.gallery.core.decoder.RawOrientation
+import com.dot.gallery.core.decoder.RawPreview
 import com.dot.gallery.core.logging.printError
 import com.dot.gallery.core.logging.printWarn
 import mil.nga.tiff.TiffReader
@@ -260,11 +261,9 @@ object TiffImageDecoder {
         if (ImageFormatSniffer.isNativelyDecodable(bytes)) {
             decodeStandard(bytes, reqW, reqH)?.let { return it }
         }
-        fun orientation() = RawOrientation.displayOrientation(bytes) { NativeRawDecoder.libRawFlip(bytes) }
-        // Embedded JPEGs and EXIF thumbnails are stored un-rotated; LibRaw's thumbnail is already oriented.
-        embeddedJpeg(bytes, reqW, reqH)?.let { return RawOrientation.applyToBitmap(it, orientation()) }
+        RawPreview.extract(bytes)?.decode(reqW, reqH)?.let { return it }
         NativeRawDecoder.getThumbnail(bytes, reqW, reqH)?.let { return it }
-        return exifThumbnail(bytes)?.let { RawOrientation.applyToBitmap(it, orientation()) }
+        return exifThumbnail(bytes)?.let { RawOrientation.applyToBitmap(it, RawOrientation.displayOrientation(bytes) { NativeRawDecoder.libRawFlip(bytes) }) }
     }
 
     /** Embedded JPEG candidates as [offset, length], largest byte length first, with a valid SOI. */
@@ -286,14 +285,42 @@ object TiffImageDecoder {
     }
 
     /**
-     * The JPEG [decodePreview] uses for screen-size requests (the first decodable candidate in
-     * large-request order), as [offset, length]. The preview zoom tiles from this same JPEG.
+     * Decodable embedded JPEG candidates of a TIFF-family container, largest byte length first, each
+     * copied out of [bytes]. Empty for non-TIFF containers.
      */
-    internal fun largestEmbeddedJpeg(bytes: ByteArray): IntArray? = try {
-        validEmbeddedJpegs(bytes).firstOrNull { c -> jpegBounds(bytes, c[0], c[1]) != null }
+    internal fun embeddedJpegs(bytes: ByteArray): List<RawPreview.Jpeg> = try {
+        validEmbeddedJpegs(bytes).mapNotNull { c ->
+            val (w, h) = jpegBounds(bytes, c[0], c[1]) ?: return@mapNotNull null
+            RawPreview.Jpeg(bytes.copyOfRange(c[0], c[0] + c[1]), w, h)
+        }
     } catch (e: Throwable) {
         printWarn(TAG, "embedded JPEG lookup failed: ${e.message}")
-        null
+        emptyList()
+    }
+
+    /**
+     * Decodes the first candidate that decodes, picked for [reqW]x[reqH] (see [previewOrder]), sampled
+     * to the request. Shared by the RAW preview and the TIFF embedded-preview path.
+     */
+    internal fun decodeJpegs(
+        jpegs: List<RawPreview.Jpeg>,
+        reqW: Int,
+        reqH: Int,
+        order: List<RawPreview.Jpeg> = previewOrder(jpegs, reqW, reqH),
+        sampleSize: (RawPreview.Jpeg) -> Int = { computeSampleSize(it.width, it.height, reqW, reqH) },
+    ): Bitmap? {
+        for (j in order) {
+            try {
+                val opts = BitmapFactory.Options().apply {
+                    inSampleSize = sampleSize(j)
+                    inPreferredConfig = Bitmap.Config.ARGB_8888
+                }
+                BitmapFactory.decodeByteArray(j.bytes, 0, j.bytes.size, opts)?.let { return it }
+            } catch (e: Throwable) {
+                printWarn(TAG, "embedded JPEG decode failed: ${e.message}")
+            }
+        }
+        return null
     }
 
     /**
@@ -303,37 +330,23 @@ object TiffImageDecoder {
      * classic TIFF and BigTIFF IFDs. Picks the largest candidate that decodes successfully, except
      * for small requests (see [previewOrder]).
      */
-    private fun embeddedJpeg(bytes: ByteArray, reqW: Int, reqH: Int): Bitmap? {
-        return try {
-            val valid = validEmbeddedJpegs(bytes)
-            if (valid.isEmpty()) return null
-            for (c in previewOrder(bytes, valid, reqW, reqH)) {
-                decodeJpegRegion(bytes, c[0], c[1], reqW, reqH)?.let { return it }
-            }
-            null
-        } catch (e: Throwable) {
-            printWarn(TAG, "embedded JPEG extraction failed: ${e.message}")
-            null
-        }
-    }
+    private fun embeddedJpeg(bytes: ByteArray, reqW: Int, reqH: Int): Bitmap? =
+        decodeJpegs(embeddedJpegs(bytes), reqW, reqH)
 
     /**
-     * Thumbnail-sized requests (grid cells, the 600 px viewer preview) take the smallest embedded
-     * JPEG that covers them, so they decode a ~1.6 MP preview instead of Huffman-decoding a
-     * full-size JPEG. Larger requests keep the largest JPEG: the viewer's screen-size base and the
-     * zoom region decoder must come from the same JPEG, because zoomimage refuses subsampling when
-     * their aspect ratios differ by more than 2 px (e.g. a 1616x1080 preview vs a 6000x4000 JPEG).
+     * Thumbnail-sized requests (grid cells, the 600 px viewer preview) take the smallest JPEG that
+     * covers them, so they decode a ~1.6 MP preview instead of Huffman-decoding a full-size JPEG.
+     * Larger requests keep the list order (largest first): the viewer's screen-size base and the zoom
+     * tiles must come from the same JPEG, because zoomimage refuses subsampling when their aspect
+     * ratios differ by more than 2 px (e.g. a 1616x1080 preview vs a 6000x4000 JPEG).
      */
-    private fun previewOrder(bytes: ByteArray, valid: List<IntArray>, reqW: Int, reqH: Int): List<IntArray> {
-        if (reqW <= 0 || reqH <= 0 || maxOf(reqW, reqH) > PREVIEW_PICK_MAX_DIM) return valid
+    private fun previewOrder(jpegs: List<RawPreview.Jpeg>, reqW: Int, reqH: Int): List<RawPreview.Jpeg> {
+        if (reqW <= 0 || reqH <= 0 || maxOf(reqW, reqH) > PREVIEW_PICK_MAX_DIM) return jpegs
         val reqMin = minOf(reqW, reqH)
         val reqMax = maxOf(reqW, reqH)
-        val covering = valid.mapNotNull { c ->
-            val bounds = jpegBounds(bytes, c[0], c[1]) ?: return@mapNotNull null
-            val (w, h) = bounds
-            if (minOf(w, h) >= reqMin && maxOf(w, h) >= reqMax) c to w.toLong() * h else null
-        }.sortedBy { it.second }.map { it.first }
-        return covering + valid.filter { c -> covering.none { it === c } }
+        val covering = jpegs.filter { j -> minOf(j.width, j.height) >= reqMin && maxOf(j.width, j.height) >= reqMax }
+            .sortedBy { it.width.toLong() * it.height }
+        return covering + jpegs.filter { j -> covering.none { it === j } }
     }
 
     private fun jpegBounds(bytes: ByteArray, off: Int, len: Int): Pair<Int, Int>? {
@@ -358,15 +371,19 @@ object TiffImageDecoder {
         return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
     }
 
-    private fun decodeJpegRegion(bytes: ByteArray, off: Int, len: Int, reqW: Int, reqH: Int): Bitmap? {
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        BitmapFactory.decodeByteArray(bytes, off, len, bounds)
-        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
-        val opts = BitmapFactory.Options().apply {
-            inSampleSize = computeSampleSize(bounds.outWidth, bounds.outHeight, reqW, reqH)
-            inPreferredConfig = Bitmap.Config.ARGB_8888
-        }
-        return BitmapFactory.decodeByteArray(bytes, off, len, opts)
+    /**
+     * Largest power-of-two sample that still covers the image fitted inside the request (aspect kept),
+     * so the base fills the screen at fit without decoding the full JPEG. Zoom tiles cover the rest.
+     */
+    internal fun computeFitSampleSize(srcW: Int, srcH: Int, reqW: Int, reqH: Int): Int {
+        if (srcW <= 0 || srcH <= 0 || reqW <= 0 || reqH <= 0) return 1
+        val scale = minOf(reqW.toDouble() / srcW, reqH.toDouble() / srcH)
+        if (scale >= 1.0) return 1
+        val fitW = (srcW * scale).toInt()
+        val fitH = (srcH * scale).toInt()
+        var sample = 1
+        while (srcW / (sample * 2) >= fitW && srcH / (sample * 2) >= fitH) sample *= 2
+        return sample
     }
 
     /** Largest power-of-two sample that keeps both sides covering the request in either orientation. */

@@ -78,12 +78,17 @@ object NativeRawDecoder {
         return RawOrientation.applyToBitmap(bmp, RawOrientation.displayOrientation(data) { flip[0] })
     }
 
-    /** The largest embedded JPEG thumbnail's bytes and LibRaw's flip, or null for bitmap thumbnails. */
-    fun thumbnailJpeg(data: ByteArray): Pair<ByteArray, Int>? {
+    /**
+     * Every JPEG thumbnail LibRaw unpacks from one open of [data], largest first, with LibRaw's flip.
+     * An empty list means the file has no JPEG thumbnail; null means unavailable or failed.
+     */
+    fun jpegThumbnails(data: ByteArray): Pair<List<ByteArray>, Int>? {
         if (!isAvailable) return null
         val flip = IntArray(1)
-        val thumb = runCatching { nativeGetThumbnail(data, flip, 0, 0) }.getOrNull() as? ByteArray ?: return null
-        return thumb to flip[0]
+        val thumbs = runCatching { nativeGetJpegThumbnails(data, flip) }
+            .onFailure { printWarn(TAG, "jpegThumbnails failed: ${it.message}") }
+            .getOrNull() ?: return null
+        return thumbs.toList() to flip[0]
     }
 
     private fun decodeJpeg(bytes: ByteArray, reqW: Int, reqH: Int): Bitmap? {
@@ -180,6 +185,7 @@ object NativeRawDecoder {
     private external fun nativeSelfTest(): Boolean
     private external fun nativeGetInfo(data: ByteArray): IntArray?
     private external fun nativeGetThumbnail(data: ByteArray, flipOut: IntArray, reqW: Int, reqH: Int): Any?
+    private external fun nativeGetJpegThumbnails(data: ByteArray, flipOut: IntArray): Array<ByteArray>?
     private external fun nativeDemosaic(
         data: ByteArray,
         intParams: IntArray,

@@ -25,9 +25,11 @@ import com.github.panpf.sketch.request.RequestContext
 import com.github.panpf.sketch.request.get
 import com.github.panpf.sketch.source.ContentDataSource
 import com.github.panpf.sketch.source.DataSource
+import com.github.panpf.sketch.source.FileDataSource
 import com.github.panpf.sketch.source.getFileOrNull
 import com.github.panpf.sketch.util.Size
 import okio.buffer
+import java.io.File
 import com.dot.gallery.core.util.and
 import com.dot.gallery.domain.util.isJp2
 import com.dot.gallery.domain.util.isPsd
@@ -35,6 +37,9 @@ import kotlin.math.roundToInt
 
 /** Request extra carrying a [RawDevelopParams]; asks for a full LibRaw develop instead of the embedded preview. */
 const val RAW_FULL_DEVELOP_EXTRA = "rawFullDevelop"
+
+/** Request extra asking for a base sized to fill the target (zoom tiles cover the rest). */
+const val RAW_FIT_TO_TARGET_EXTRA = "rawFitToTarget"
 
 /**
  * Decodes camera-RAW files (CR2/NEF/ARW/DNG/ORF/PEF/RW2/SRW/…) by extracting their largest
@@ -73,15 +78,31 @@ class SketchRawDecoder(
     }
 
     override suspend fun decode(): ImageData {
-        val bytes = dataSource.openSource().buffer().use { it.readByteArray() }
         val (w, h) = requestContext.targetDims()
         val fullDevelop = requestContext.request.extras?.get(RAW_FULL_DEVELOP_EXTRA) as? RawDevelopParams
-        // Prefer the embedded JPEG preview (fastest); decodePreview then falls back to LibRaw's thumbnail
-        // for non-TIFF RAW (CR3/RAF/CRW/X3F).
-        val bitmap = fullDevelop?.takeIf { NativeRawDecoder.isAvailable }?.let { developFull(bytes, it, w, h) }
-            ?: TiffImageDecoder.decodePreview(bytes, w, h)
-            ?: throw IllegalStateException("Unable to decode RAW preview")
+        val bitmap = if (fullDevelop != null && NativeRawDecoder.isAvailable) {
+            val bytes = readBytes()
+            developFull(bytes, fullDevelop, w, h) ?: TiffImageDecoder.decodePreview(bytes, w, h)
+        } else {
+            // Preview: the embedded JPEG from the process-wide cache when the file has a stable identity,
+            // otherwise a fresh read. Falls back to LibRaw's thumbnail for non-TIFF RAW (CR3/RAF/CRW/X3F).
+            cachedPreview()?.decode(w, h, fitToTarget = requestContext.request.extras?.get(RAW_FIT_TO_TARGET_EXTRA) == true)
+                ?: TiffImageDecoder.decodePreview(readBytes(), w, h)
+        } ?: throw IllegalStateException("Unable to decode RAW preview")
         return dataSource.toImageData(bitmap, RAW_MIMETYPE, requestContext)
+    }
+
+    private fun readBytes(): ByteArray = dataSource.openSource().buffer().use { it.readByteArray() }
+
+    /** The cached preview for this file, or null when it has no stable identity (or is vault media). */
+    private fun cachedPreview(): RawPreview? {
+        if (requestContext.request.extras?.get("mediaKeyPreviewEnc") != null) return null
+        val identity = when (val source = dataSource) {
+            is ContentDataSource -> RawPreviewCache.identity(source.context, source.contentUri)
+            is FileDataSource -> RawPreviewCache.identity(File(source.path.toString()))
+            else -> null
+        } ?: return null
+        return RawPreviewCache.shared.get(identity) { readBytes() }
     }
 
     /** LibRaw develop at half size, fitted to the target; null (logged) when LibRaw fails. */
