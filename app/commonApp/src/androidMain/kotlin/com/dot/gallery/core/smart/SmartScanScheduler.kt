@@ -73,6 +73,25 @@ private val SMART_SCAN_HEAVY_PHASES = setOf(
 internal fun shouldKickDeferredTask(trigger: SmartScanTrigger, state: TaskState): Boolean =
     trigger == SmartScanTrigger.MANUAL && state is TaskState.Enqueued
 
+internal enum class SmartScanResume { KEEP, RECOVER, DEMOTE }
+
+/**
+ * A user-visible run only stays foreground in the process that requested it: after a restart the
+ * inherited task would otherwise come back as a heavy, unconstrained foreground job.
+ */
+internal fun smartScanResumeAction(
+    userVisible: Boolean,
+    requestedThisProcess: Boolean,
+    state: TaskState?,
+): SmartScanResume = when {
+    userVisible && !requestedThisProcess -> SmartScanResume.DEMOTE
+    state != null && !state.isFinished -> SmartScanResume.KEEP
+    else -> SmartScanResume.RECOVER
+}
+
+internal fun runsInForeground(userVisible: Boolean, requestedThisProcess: Boolean): Boolean =
+    userVisible && requestedThisProcess
+
 @Singleton
 class SmartScanSchedulerImpl @Inject constructor(
     private val scheduler: BackgroundTaskScheduler,
@@ -82,6 +101,7 @@ class SmartScanSchedulerImpl @Inject constructor(
     private val appContext: Context
 ) : SmartScanScheduler {
     private val schedulingMutex = Mutex()
+    private val userVisibleThisProcess = mutableSetOf<String>()
 
     override suspend fun automatic(features: Int): SmartScanScheduleResult =
         schedule(features, SmartScanTrigger.AUTOMATIC, userVisible = false, fullRefresh = false)
@@ -164,18 +184,26 @@ class SmartScanSchedulerImpl @Inject constructor(
     override suspend fun resumeActiveRun(): Boolean = schedulingMutex.withLock {
         val run = dao.getActiveRun() ?: return@withLock false
         val state = run.workId?.let { scheduler.observeTaskState(it).first() }
-        // A user-visible run whose task sits deferred recovers like a dead one —
-        // backoff can otherwise leave it idle for hours across restarts.
-        val kickDeferred = run.userVisible && state is TaskState.Enqueued
-        if (state != null && !state.isFinished && !kickDeferred) return@withLock true
-
-        val deferredWorkId = run.workId?.takeIf { kickDeferred }
-        if (!dao.prepareRunRecovery(run.runId, UUID.randomUUID().toString(), System.currentTimeMillis())) {
-            return@withLock false
-        }
-        deferredWorkId?.let { value ->
-            printInfo("smart.scan", "recovering user-visible run ${run.runId.take(8)} behind deferred task ${value.take(8)}")
-            runCatching { scheduler.cancel(value) }
+        val now = System.currentTimeMillis()
+        when (smartScanResumeAction(run.userVisible, run.runId in userVisibleThisProcess, state)) {
+            SmartScanResume.KEEP -> return@withLock true
+            SmartScanResume.RECOVER -> {
+                if (!dao.prepareRunRecovery(run.runId, UUID.randomUUID().toString(), now)) return@withLock false
+            }
+            SmartScanResume.DEMOTE -> {
+                // A live worker releases its own leases when it is cancelled below.
+                if (state !is TaskState.Running &&
+                    !dao.prepareRunRecovery(run.runId, UUID.randomUUID().toString(), now)
+                ) {
+                    return@withLock false
+                }
+                dao.demoteRunToBackground(run.runId, now)
+                run.workId?.takeIf { state != null && !state.isFinished }?.let { value ->
+                    runCatching { scheduler.cancel(value) }
+                        .onFailure { printWarn("smart.scan", "cancelling inherited task ${value.take(8)} failed: $it") }
+                }
+                printInfo("smart.scan", "run ${run.runId.take(8)} continues in the background after a restart")
+            }
         }
         return@withLock enqueueRunLocked(run.runId, replace = true)
     }
@@ -242,6 +270,7 @@ class SmartScanSchedulerImpl @Inject constructor(
             SmartScanPhaseEntity(runId = runId, phase = phase, updatedAt = now)
         }
         val scheduled = dao.coalesceOrCreate(run, phases)
+        if (userVisible) userVisibleThisProcess += scheduled.runId
         val scheduledWorkId = requireNotNull(scheduled.workId)
         val existingState = scheduler.observeTaskState(scheduledWorkId).first()
         val kickDeferred = shouldKickDeferredTask(trigger, existingState)
@@ -261,10 +290,14 @@ class SmartScanSchedulerImpl @Inject constructor(
         val actualWork = if (scheduled.runId == runId && actualWorkId == work.id) {
             work
         } else {
+            val requestedThisProcess = scheduled.runId in userVisibleThisProcess
+            if (scheduledRun.userVisible && !requestedThisProcess) {
+                dao.demoteRunToBackground(scheduled.runId, System.currentTimeMillis())
+            }
             workRequest(
                 scheduled.runId,
                 SmartScanPlan.phasesFor(scheduledRun.requestedFeatures),
-                scheduledRun.userVisible,
+                runsInForeground(scheduledRun.userVisible, requestedThisProcess),
                 actualWorkId
             )
         }
@@ -288,7 +321,11 @@ class SmartScanSchedulerImpl @Inject constructor(
 
     private suspend fun enqueueRunLocked(runId: String, replace: Boolean): Boolean {
         val run = dao.getRun(runId) ?: return false
-        val work = workRequest(runId, SmartScanPlan.phasesFor(run.requestedFeatures), run.userVisible)
+        val work = workRequest(
+            runId,
+            SmartScanPlan.phasesFor(run.requestedFeatures),
+            runsInForeground(run.userVisible, runId in userVisibleThisProcess)
+        )
         if (dao.attachWork(runId, work.id, System.currentTimeMillis()) != 1) return false
         scheduler.enqueue(
             id = work.id,

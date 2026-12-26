@@ -4,7 +4,6 @@ import android.content.ContentResolver
 import android.content.ContentValues
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Build
 import android.os.ParcelFileDescriptor
@@ -23,11 +22,11 @@ import dev.brewkits.kmpworkmanager.background.domain.BackgroundTaskScheduler
 import dev.brewkits.kmpworkmanager.background.domain.TaskTrigger
 import dev.brewkits.kmpworkmanager.background.domain.WorkerEnvironment
 import dev.brewkits.kmpworkmanager.background.domain.WorkerResult
-import com.awxkee.jxlcoder.JxlCoder
 import com.dot.gallery.cloud.core.CloudUri
 import com.dot.gallery.cloud.core.capabilities.SyncCapableProvider
 import com.dot.gallery.cloud.util.CloudMediaDownloader
 import com.dot.gallery.core.Settings
+import com.dot.gallery.core.decoder.MediaBitmapDecoder
 import com.dot.gallery.core.decoder.format.ImageReencoder
 import com.dot.gallery.core.decoder.format.ImageReencoderCodecs
 import com.dot.gallery.core.decoder.format.SourceQualityProbe
@@ -40,7 +39,6 @@ import com.dot.gallery.domain.model.Media
 import com.dot.gallery.domain.util.getUri
 import com.dot.gallery.core.logging.withLogScope
 import com.github.panpf.sketch.util.rotate
-import com.radzivon.bartoshyk.avif.coder.HeifCoder
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -424,9 +422,9 @@ class RotateMediaWorker @Inject constructor(
         return try {
             update(Status.DECODING, "Decoding original")
             val original = if (isCloud) {
-                decodeCloudFullResolution(sourceUri, mime)
+                decodeCloudFullResolution(sourceUri, mime, item.label)
             } else {
-                decodeFullResolution(sourceUri, mime)
+                MediaBitmapDecoder.decodeFullResolution(appContext, sourceUri, mime, item.label)
             } ?: return ItemOutcome.Failed("Decode failed")
 
             update(Status.ROTATING, "Applying rotation=$degrees")
@@ -582,9 +580,15 @@ class RotateMediaWorker @Inject constructor(
         return "rotated_$base.${writeFormat.fileExtension}"
     }
 
-    private fun decodeCloudFullResolution(cloudUri: Uri, mime: String): Bitmap? {
-        val inputStream = openCloudInputStream(cloudUri) ?: return null
-        return inputStream.use { input -> decodeFromStream(input, mime) }
+    private fun decodeCloudFullResolution(cloudUri: Uri, mime: String, label: String?): Bitmap? {
+        val staged = File.createTempFile("rotate-cloud-", ".tmp", appContext.cacheDir)
+        try {
+            val inputStream = openCloudInputStream(cloudUri) ?: return null
+            inputStream.use { input -> staged.outputStream().use { input.copyTo(it) } }
+            return MediaBitmapDecoder.decodeFullResolution(appContext, Uri.fromFile(staged), mime, label)
+        } finally {
+            staged.delete()
+        }
     }
 
     private fun openCloudInputStream(cloudUri: Uri): InputStream? {
@@ -629,39 +633,6 @@ class RotateMediaWorker @Inject constructor(
             printError("worker.rotate", "failed to save rotated copy", e)
             targetUri?.let { runCatching { cr.delete(it, null, null) } }
             null
-        }
-    }
-
-    private fun decodeFullResolution(uri: Uri, mime: String): Bitmap? {
-        val lower = mime.lowercase()
-        return cr.openInputStream(uri)?.use { input -> decodeFromStream(input, mime) }
-    }
-
-    private fun decodeFromStream(input: InputStream, mime: String): Bitmap? {
-        val lower = mime.lowercase()
-        return when {
-            lower.contains("jxl") -> {
-                val bytes = input.readBytes()
-                val size = JxlCoder.getSize(bytes) ?: return null
-                JxlCoder.decodeSampled(bytes, size.width, size.height)
-            }
-
-            lower.contains("heic") || lower.contains("heif") || lower.contains("avif") || lower.contains(
-                "avis"
-            ) -> {
-                val bytes = input.readBytes()
-                val coder = HeifCoder()
-                val size = coder.getSize(bytes) ?: return null
-                coder.decodeSampled(bytes, size.width, size.height)
-            }
-
-            else -> {
-                val opts = BitmapFactory.Options().apply {
-                    inPreferredConfig = Bitmap.Config.ARGB_8888
-                    inMutable = false
-                }
-                BitmapFactory.decodeStream(input, null, opts)
-            }
         }
     }
 

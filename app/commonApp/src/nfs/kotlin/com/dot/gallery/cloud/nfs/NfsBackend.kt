@@ -11,6 +11,11 @@ import com.dot.gallery.cloud.netfs.FileSystemBackend
 import com.dot.gallery.cloud.netfs.NetFsConnection
 import com.dot.gallery.cloud.netfs.NetFsEntry
 import com.dot.gallery.cloud.netfs.NetFsStorage
+import com.emc.ecs.nfsclient.nfs.NfsCreateMode
+import com.emc.ecs.nfsclient.nfs.NfsException
+import com.emc.ecs.nfsclient.nfs.NfsSetAttributes
+import com.emc.ecs.nfsclient.nfs.NfsStatus
+import com.emc.ecs.nfsclient.nfs.NfsTime
 import com.emc.ecs.nfsclient.nfs.io.Nfs3File
 import com.emc.ecs.nfsclient.nfs.io.NfsFileInputStream
 import com.emc.ecs.nfsclient.nfs.io.NfsFileOutputStream
@@ -104,15 +109,20 @@ class NfsBackend : FileSystemBackend {
             parent = if (parent.isEmpty()) segment else "$parent/$segment"
             val parentFile = Nfs3File(c.nfs, nfsPath(parent))
             if (!parentFile.exists()) {
-                parentFile.mkdir()
+                parentFile.mkdir(directoryAttributes())
                 if (!Nfs3File(c.nfs, nfsPath(parent)).exists()) {
                     throw IllegalStateException("Could not create NFS directory $parent")
                 }
             }
         }
         val file = Nfs3File(c.nfs, nfsPath(path))
-        if (!file.exists() && !file.createNewFile()) {
-            throw IllegalStateException("Could not create NFS file $path")
+        if (!file.exists()) {
+            try {
+                file.create(NfsCreateMode.GUARDED, fileAttributes(), null)
+            } catch (e: NfsException) {
+                // Another writer may have created it between the exists check and CREATE.
+                if (e.status != NfsStatus.NFS3ERR_EXIST) throw e
+            }
         }
         NfsFileOutputStream(Nfs3File(c.nfs, nfsPath(path))).use { data.copyTo(it) }
     }
@@ -132,7 +142,7 @@ class NfsBackend : FileSystemBackend {
     override fun mkdir(conn: NetFsConnection, path: String) {
         val c = conn as NfsConnection
         val dir = Nfs3File(c.nfs, nfsPath(path))
-        if (!dir.exists()) dir.mkdir()
+        if (!dir.exists()) dir.mkdir(directoryAttributes())
     }
 
     override fun storage(conn: NetFsConnection): NetFsStorage? = null
@@ -149,5 +159,19 @@ class NfsBackend : FileSystemBackend {
         val uid = raw.substringBefore(':').toIntOrNull() ?: 0
         val gid = raw.substringAfter(':').toIntOrNull() ?: 0
         return uid to gid
+    }
+
+    internal companion object {
+        // EMC nfs-client's no-arg mkdir()/createNewFile() send an empty sattr3 (no mode),
+        // which some servers materialise as 0000 permissions; an all_squash export then
+        // cannot traverse/write what it just created (#1619). Pass explicit POSIX modes.
+        const val DIRECTORY_MODE: Long = 493L // 0755
+        const val FILE_MODE: Long = 420L // 0644
+
+        fun directoryAttributes(): NfsSetAttributes =
+            NfsSetAttributes(DIRECTORY_MODE, null, null, NfsTime.DO_NOT_CHANGE, NfsTime.DO_NOT_CHANGE)
+
+        fun fileAttributes(): NfsSetAttributes =
+            NfsSetAttributes(FILE_MODE, null, null, NfsTime.DO_NOT_CHANGE, NfsTime.DO_NOT_CHANGE)
     }
 }

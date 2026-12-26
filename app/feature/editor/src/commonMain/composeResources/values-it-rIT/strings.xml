@@ -65,4 +65,5 @@
     <string name="editor_mosaic_faces">Volti a mosaico</string>
     <string name="cutout_no_object">Non è stato rilevato alcun oggetto durante la pressione prolungata</string>
     <string name="cutout_init_failed">Impossibile inizializzare il motore di ritaglio</string>
+    <string name="edited_folder_name">Modificate</string>
 </resources>

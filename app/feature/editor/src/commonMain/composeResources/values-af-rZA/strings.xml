@@ -65,4 +65,5 @@
     <string name="editor_mosaic_faces">Mozaïekgesigte</string>
     <string name="cutout_no_object">Geen voorwerp onder langdruk opgespoor nie</string>
     <string name="cutout_init_failed">Misluk om die uitsny-enjin te inisialiseer</string>
+    <string name="edited_folder_name">Geredigeer</string>
 </resources>

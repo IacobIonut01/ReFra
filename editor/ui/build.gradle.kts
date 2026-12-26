@@ -13,7 +13,9 @@ plugins {
 kotlin {
     android {
         namespace = "com.dot.gallery.editor.ui"
-        compileSdk = 37
+        compileSdk {
+            version = release(37) { minorApiLevel = 2 }
+        }
         minSdk = 29
         withHostTest {}
         withDeviceTest {}
@@ -57,6 +59,9 @@ kotlin {
         commonTest.dependencies {
             implementation(kotlin("test"))
         }
+        androidMain.dependencies {
+            implementation(libs.compose.material3)
+        }
         named("desktopMain") {
             dependencies {
                 implementation(compose.desktop.currentOs)
@@ -80,6 +85,8 @@ kotlin {
                 implementation(libs.androidx.test.ext.junit)
                 implementation(libs.androidx.test.runner)
                 implementation(libs.kotlinx.coroutines.core)
+                implementation(libs.compose.ui.test.junit4)
+                implementation(libs.compose.ui.test.manifest)
             }
         }
     }

@@ -65,4 +65,5 @@
     <string name="editor_mosaic_faces">Mozaik yüzler</string>
     <string name="cutout_no_object">Uzun basma sırasında herhangi bir nesne algılanmadı</string>
     <string name="cutout_init_failed">Kesme motoru başlatılamadı</string>
+    <string name="edited_folder_name">Düzenlenenler</string>
 </resources>

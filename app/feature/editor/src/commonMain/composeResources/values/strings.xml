@@ -65,4 +65,5 @@
     <string name="editor_remove">Remove</string>
     <string name="cutout_no_object">No object detected under long-press</string>
     <string name="cutout_init_failed">Failed to initialize cutout engine</string>
+    <string name="edited_folder_name">Edited</string>
 </resources>

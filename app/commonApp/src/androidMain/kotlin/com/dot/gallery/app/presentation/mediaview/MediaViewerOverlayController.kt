@@ -1,7 +1,6 @@
 package com.dot.gallery.app.presentation.mediaview
 
 import androidx.compose.animation.core.DeferredTransitionState
-import androidx.compose.animation.core.ExperimentalDeferredTransitionApi
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.compositionLocalOf
@@ -114,6 +113,7 @@ internal fun canPresentMediaViewerOverlay(route: String, originRoute: String?): 
         args.category != null || args.categoryId != null ->
             originPath.contains("category")
         args.collectionId != null -> originPath == Screen.CollectionViewScreen.route
+        args.monthKey != null -> originPath == Screen.MonthHighlightsScreen.route
         args.personId != null -> originPath == Screen.PersonDetailScreen.route
         args.city != null || args.country != null ->
             originPath == Screen.LocationTimelineScreen.route

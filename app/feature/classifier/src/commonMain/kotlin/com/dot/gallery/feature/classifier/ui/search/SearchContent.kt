@@ -93,8 +93,11 @@ import com.dot.gallery.core.presentation.components.GridPinchZoomLayout
 import com.dot.gallery.core.presentation.components.MediaGridView
 import com.dot.gallery.core.presentation.components.MosaicMediaGrid
 import com.dot.gallery.core.presentation.components.MosaicPinchZoomLayout
+import com.dot.gallery.core.presentation.components.MosaicFloatingDate
 import com.dot.gallery.core.presentation.components.TimelineScroller
+import com.dot.gallery.core.presentation.components.rememberTimelineScrubState
 import com.dot.gallery.core.presentation.components.rememberGridPinchZoomState
+import com.dot.gallery.core.presentation.components.rememberMosaicDisplayItems
 import com.dot.gallery.core.presentation.components.rememberMosaicMonthSegments
 import com.dot.gallery.core.presentation.components.rememberMosaicPinchZoomState
 import com.dot.gallery.core.presentation.util.LocalHazeState
@@ -967,6 +970,7 @@ private fun SearchResults(
             }
             val mosaicBottom = selectionAwareBottomPadding(contentPadding.calculateBottomPadding() + 128.dp)
             val mosaicPaddingValues = remember(mosaicBottom) { PaddingValues(bottom = mosaicBottom) }
+            val scrub = rememberTimelineScrubState()
             MosaicPinchZoomLayout(
                 state = mosaicPinchState,
                 indicatorTopPadding = contentPadding.calculateTopPadding() + 16.dp,
@@ -984,6 +988,7 @@ private fun SearchResults(
                     ),
                     headers = headers,
                     state = mosaicGridState,
+                    scrubState = scrub,
                 ) {
                     MosaicMediaGrid(
                         modifier = Modifier.hazeSource(LocalHazeState.current),
@@ -1008,6 +1013,18 @@ private fun SearchResults(
                         },
                     )
                 }
+                if (!useRelevanceOrder) {
+                    MosaicFloatingDate(
+                        gridState = mosaicGridState,
+                        displayItems = rememberMosaicDisplayItems(
+                            mappedData = mappedData,
+                            columns = currentColumns,
+                            allowHeaders = true,
+                        ),
+                        topPadding = contentPadding.calculateTopPadding(),
+                        scrubState = scrub,
+                    )
+                }
             }
         } else {
             GridPinchZoomLayout(
@@ -1021,6 +1038,7 @@ private fun SearchResults(
                     allowSelection = true,
                     showSearchBar = false,
                     enableStickyHeaders = !useRelevanceOrder,
+                    stickyHeaderTopOffset = contentPadding.calculateTopPadding(),
                     hasToolbarOffset = false,
                     paddingValues = selectionAwareBottomPadding(contentPadding.calculateBottomPadding() + 128.dp)
                         .let { bottom -> remember(bottom) { PaddingValues(bottom = bottom) } },

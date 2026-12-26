@@ -14,7 +14,9 @@ plugins {
 kotlin {
     android {
         namespace = "com.dot.gallery.core.ui"
-        compileSdk = 37
+        compileSdk {
+            version = release(37) { minorApiLevel = 2 }
+        }
         minSdk = 29
         compilerOptions {
             jvmTarget.set(JvmTarget.JVM_17)
@@ -73,6 +75,7 @@ kotlin {
             implementation(libs.sketch.compose)
             implementation(libs.haze)
             implementation(libs.haze.blur)
+            implementation(libs.haze.blur.materials)
             implementation(libs.haze.glass)
             implementation(libs.haze.glass.material3)
         }

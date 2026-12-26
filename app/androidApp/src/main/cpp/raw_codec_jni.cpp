@@ -19,7 +19,9 @@
 
 #ifdef HAVE_LIBRAW
 
+#include <algorithm>
 #include <cmath>
+#include <vector>
 #include <android/log.h>
 #include <libraw/libraw.h>
 #include <tiffio.h>
@@ -332,10 +334,13 @@ Java_com_dot_gallery_core_decoder_NativeRawDecoder_nativeGetInfo(
     return out;
 }
 
-// Decodes the embedded camera thumbnail. Returns [w, h, ARGB...] or null.
-extern "C" JNIEXPORT jintArray JNICALL
+// Decodes the embedded camera thumbnail. Returns [w, h, ARGB...] for 8-bit RGB bitmaps, the thumbnail's
+// JPEG bytes (decoded on the Kotlin side) for JPEG thumbnails, or null. Writes LibRaw's parsed flip to
+// flipOut[0] once the container opens. With a request (reqW, reqH > 0) it unpacks the smallest JPEG item
+// that covers the request, so grid and preview requests do not decode the full-size JPEG.
+extern "C" JNIEXPORT jobject JNICALL
 Java_com_dot_gallery_core_decoder_NativeRawDecoder_nativeGetThumbnail(
-        JNIEnv *env, jclass, jbyteArray dataArr) {
+        JNIEnv *env, jclass, jbyteArray dataArr, jintArray flipOut, jint reqW, jint reqH) {
     if (dataArr == nullptr) return nullptr;
     const jsize size = env->GetArrayLength(dataArr);
     if (size <= 0) return nullptr;
@@ -344,18 +349,110 @@ Java_com_dot_gallery_core_decoder_NativeRawDecoder_nativeGetThumbnail(
     env->GetByteArrayRegion(dataArr, 0, size, reinterpret_cast<jbyte *>(data));
 
     LibRaw raw;
-    jintArray out = nullptr;
-    if (raw.open_buffer(data, size) == LIBRAW_SUCCESS &&
-        raw.unpack_thumb() == LIBRAW_SUCCESS) {
-        int err = 0;
-        libraw_processed_image_t *thumb = raw.dcraw_make_mem_thumb(&err);
-        if (thumb != nullptr && err == 0) {
-            if (thumb->type == LIBRAW_IMAGE_BITMAP && thumb->colors == 3 && thumb->bits == 8) {
-                out = toArgbIntArray(env, thumb->data, thumb->width, thumb->height);
-            }
-            // JPEG-typed thumbnails are decoded on the Kotlin side (BitmapFactory) instead.
+    jobject out = nullptr;
+    if (raw.open_buffer(data, size) == LIBRAW_SUCCESS) {
+        if (flipOut != nullptr && env->GetArrayLength(flipOut) >= 1) {
+            const jint flip = static_cast<jint>(raw.imgdata.sizes.flip);
+            env->SetIntArrayRegion(flipOut, 0, 1, &flip);
         }
-        if (thumb != nullptr) LibRaw::dcraw_clear_mem(thumb);
+        // Smallest JPEG item with known dims that covers the request in either orientation.
+        int pick = -1;
+        if (reqW > 0 && reqH > 0) {
+            const int reqMin = std::min(static_cast<int>(reqW), static_cast<int>(reqH));
+            const int reqMax = std::max(static_cast<int>(reqW), static_cast<int>(reqH));
+            unsigned long bestArea = 0;
+            const auto &list = raw.imgdata.thumbs_list;
+            for (int i = 0; i < list.thumbcount && i < LIBRAW_THUMBNAIL_MAXCOUNT; ++i) {
+                const auto &item = list.thumblist[i];
+                if (item.tformat != LIBRAW_INTERNAL_THUMBNAIL_JPEG || item.twidth == 0 || item.theight == 0) continue;
+                const int w = item.twidth;
+                const int h = item.theight;
+                if (std::min(w, h) < reqMin || std::max(w, h) < reqMax) continue;
+                const unsigned long area = static_cast<unsigned long>(w) * static_cast<unsigned long>(h);
+                if (pick < 0 || area < bestArea) {
+                    pick = i;
+                    bestArea = area;
+                }
+            }
+        }
+        bool unpacked = pick >= 0 && raw.unpack_thumb_ex(pick) == LIBRAW_SUCCESS;
+        if (!unpacked) unpacked = raw.unpack_thumb() == LIBRAW_SUCCESS;
+        if (unpacked) {
+            int err = 0;
+            libraw_processed_image_t *thumb = raw.dcraw_make_mem_thumb(&err);
+            if (thumb != nullptr && err == 0) {
+                if (thumb->type == LIBRAW_IMAGE_BITMAP && thumb->colors == 3 && thumb->bits == 8) {
+                    out = toArgbIntArray(env, thumb->data, thumb->width, thumb->height);
+                } else if (thumb->type == LIBRAW_IMAGE_JPEG && thumb->data_size > 0) {
+                    jbyteArray bytes = env->NewByteArray(static_cast<jsize>(thumb->data_size));
+                    if (bytes != nullptr) {
+                        env->SetByteArrayRegion(bytes, 0, static_cast<jsize>(thumb->data_size),
+                                                reinterpret_cast<const jbyte *>(thumb->data));
+                    }
+                    out = bytes;
+                }
+            }
+            if (thumb != nullptr) LibRaw::dcraw_clear_mem(thumb);
+        }
+    }
+    raw.recycle();
+    free(data);
+    return out;
+}
+
+// Every JPEG thumbnail LibRaw can unpack from one open, largest byte length first. Returns an empty
+// array when the file opens but has no JPEG thumbnail, and null when it cannot be opened.
+extern "C" JNIEXPORT jobjectArray JNICALL
+Java_com_dot_gallery_core_decoder_NativeRawDecoder_nativeGetJpegThumbnails(
+        JNIEnv *env, jclass, jbyteArray dataArr, jintArray flipOut) {
+    if (dataArr == nullptr) return nullptr;
+    const jsize size = env->GetArrayLength(dataArr);
+    if (size <= 0) return nullptr;
+    auto *data = static_cast<uint8_t *>(malloc(size));
+    if (data == nullptr) return nullptr;
+    env->GetByteArrayRegion(dataArr, 0, size, reinterpret_cast<jbyte *>(data));
+
+    LibRaw raw;
+    jobjectArray out = nullptr;
+    if (raw.open_buffer(data, size) == LIBRAW_SUCCESS) {
+        if (flipOut != nullptr && env->GetArrayLength(flipOut) >= 1) {
+            const jint flip = static_cast<jint>(raw.imgdata.sizes.flip);
+            env->SetIntArrayRegion(flipOut, 0, 1, &flip);
+        }
+        std::vector<std::vector<uint8_t>> jpegs;
+        auto collect = [&](libraw_processed_image_t *thumb) {
+            if (thumb != nullptr && thumb->type == LIBRAW_IMAGE_JPEG && thumb->data_size > 0) {
+                jpegs.emplace_back(thumb->data, thumb->data + thumb->data_size);
+            }
+        };
+        const auto &list = raw.imgdata.thumbs_list;
+        for (int i = 0; i < list.thumbcount && i < LIBRAW_THUMBNAIL_MAXCOUNT; ++i) {
+            if (list.thumblist[i].tformat != LIBRAW_INTERNAL_THUMBNAIL_JPEG) continue;
+            if (raw.unpack_thumb_ex(i) != LIBRAW_SUCCESS) continue;
+            int err = 0;
+            libraw_processed_image_t *thumb = raw.dcraw_make_mem_thumb(&err);
+            if (thumb != nullptr && err == 0) collect(thumb);
+            if (thumb != nullptr) LibRaw::dcraw_clear_mem(thumb);
+        }
+        if (jpegs.empty() && raw.unpack_thumb() == LIBRAW_SUCCESS) {
+            int err = 0;
+            libraw_processed_image_t *thumb = raw.dcraw_make_mem_thumb(&err);
+            if (thumb != nullptr && err == 0) collect(thumb);
+            if (thumb != nullptr) LibRaw::dcraw_clear_mem(thumb);
+        }
+        std::sort(jpegs.begin(), jpegs.end(),
+                  [](const std::vector<uint8_t> &a, const std::vector<uint8_t> &b) { return a.size() > b.size(); });
+        jclass byteArrayClass = env->FindClass("[B");
+        out = env->NewObjectArray(static_cast<jsize>(jpegs.size()), byteArrayClass, nullptr);
+        for (jsize i = 0; out != nullptr && i < static_cast<jsize>(jpegs.size()); ++i) {
+            jbyteArray bytes = env->NewByteArray(static_cast<jsize>(jpegs[i].size()));
+            if (bytes == nullptr) break;
+            env->SetByteArrayRegion(bytes, 0, static_cast<jsize>(jpegs[i].size()),
+                                    reinterpret_cast<const jbyte *>(jpegs[i].data()));
+            env->SetObjectArrayElement(out, i, bytes);
+            env->DeleteLocalRef(bytes);
+        }
+        env->DeleteLocalRef(byteArrayClass);
     }
     raw.recycle();
     free(data);
@@ -497,8 +594,12 @@ extern "C" JNIEXPORT jintArray JNICALL
 Java_com_dot_gallery_core_decoder_NativeRawDecoder_nativeGetInfo(JNIEnv*, jclass, jbyteArray) {
     return nullptr;
 }
-extern "C" JNIEXPORT jintArray JNICALL
-Java_com_dot_gallery_core_decoder_NativeRawDecoder_nativeGetThumbnail(JNIEnv*, jclass, jbyteArray) {
+extern "C" JNIEXPORT jobject JNICALL
+Java_com_dot_gallery_core_decoder_NativeRawDecoder_nativeGetThumbnail(JNIEnv*, jclass, jbyteArray, jintArray, jint, jint) {
+    return nullptr;
+}
+extern "C" JNIEXPORT jobjectArray JNICALL
+Java_com_dot_gallery_core_decoder_NativeRawDecoder_nativeGetJpegThumbnails(JNIEnv*, jclass, jbyteArray, jintArray) {
     return nullptr;
 }
 extern "C" JNIEXPORT jintArray JNICALL

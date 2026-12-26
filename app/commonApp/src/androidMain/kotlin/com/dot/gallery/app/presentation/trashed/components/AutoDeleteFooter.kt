@@ -12,7 +12,11 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.dot.gallery.cloud.core.CloudRuntimeSettings
 import com.dot.gallery.core.LocalMediaHandler
 import com.dot.gallery.core.LocalMediaSelector
 import com.dot.gallery.domain.model.Media
@@ -23,6 +27,9 @@ import com.dot.gallery.domain.trash.TrashDialogAction
 import com.dot.gallery.core.ui.util.rememberAppBottomSheetState
 import com.dot.gallery.core.presentation.components.TrashDialog
 import com.dot.gallery.injection.injectViewModel
+import com.dot.gallery.generated.resources.Res
+import com.dot.gallery.generated.resources.cloud_copy_read_only
+import org.jetbrains.compose.resources.stringResource
 
 
 @Composable
@@ -32,6 +39,9 @@ fun <T : Media> AutoDeleteFooter(
     val cloudSelectionViewModel = injectViewModel<CloudSelectionViewModel> {cloudSelectionViewModel}
     val handler = LocalMediaHandler.current
     val selector = LocalMediaSelector.current
+    val context = LocalContext.current
+    val cloudSettingsByConfigId by CloudRuntimeSettings.settingsByConfigId.collectAsStateWithLifecycle()
+    val cloudReadOnlyText = stringResource(Res.string.cloud_copy_read_only)
     val scope = rememberCoroutineScope()
     val deleteSheetState = rememberAppBottomSheetState()
     val restoreSheetState = rememberAppBottomSheetState()
@@ -61,7 +71,8 @@ fun <T : Media> AutoDeleteFooter(
         action = TrashDialogAction.DELETE,
         supportsCloudTrash = { cloudSelectionViewModel.supportsTrash(it) },
     ) {
-        if (handler.deleteMedia(result, it) == MediaMutationResult.COMPLETED) {
+        val writable = it.withoutReadOnlyCloud(context, cloudSettingsByConfigId, cloudReadOnlyText)
+        if (writable.isNotEmpty() && handler.deleteMedia(result, writable) == MediaMutationResult.COMPLETED) {
             selector.clearSelection()
         }
     }
@@ -71,7 +82,8 @@ fun <T : Media> AutoDeleteFooter(
         action = TrashDialogAction.RESTORE,
         supportsCloudTrash = { cloudSelectionViewModel.supportsTrash(it) },
     ) {
-        if (handler.trashMedia(result, it, false) == MediaMutationResult.COMPLETED) {
+        val writable = it.withoutReadOnlyCloud(context, cloudSettingsByConfigId, cloudReadOnlyText)
+        if (writable.isNotEmpty() && handler.trashMedia(result, writable, false) == MediaMutationResult.COMPLETED) {
             selector.clearSelection()
         }
     }

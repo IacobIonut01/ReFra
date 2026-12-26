@@ -7,7 +7,6 @@ import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.SharedTransitionScope.OverlayClip
 import androidx.compose.animation.SharedTransitionScope.SharedContentConfig
 import androidx.compose.animation.SharedTransitionScope.SharedContentState
-import androidx.compose.animation.core.ExperimentalDeferredTransitionApi
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
@@ -48,6 +47,7 @@ val SharedElementBoundsTransform = BoundsTransform { initial, target ->
 sealed interface MediaSharedElementKey {
     data class MediaKey(val id: Long) : MediaSharedElementKey
     data class AlbumKey(val id: Long) : MediaSharedElementKey
+    data class MonthKey(val monthKey: Int) : MediaSharedElementKey
     data class CategoryKey(val id: Long) : MediaSharedElementKey
     data class StoryCardKey(val id: Long) : MediaSharedElementKey
 }
@@ -78,6 +78,20 @@ fun Modifier.mediaSharedElement(
     animatedVisibilityScope: AnimatedVisibilityScope,
     cornerRadius: Dp = 0.dp,
 ): Modifier = mediaSharedElement(allowAnimation = allowAnimation, key = MediaSharedElementKey.AlbumKey(album.id), animatedVisibilityScope = animatedVisibilityScope, cornerRadius = cornerRadius)
+
+/** Shared element `month_hero_<monthKey>`: the month card's hero tile and the recap's first slide. */
+context(namedSharedTransitionScope: SharedTransitionScope)
+@Composable
+@OptIn(ExperimentalSharedTransitionApi::class)
+fun Modifier.monthHeroSharedElement(
+    monthKey: Int,
+    animatedVisibilityScope: AnimatedVisibilityScope,
+    cornerRadius: Dp = 0.dp,
+): Modifier = mediaSharedElement(
+    key = MediaSharedElementKey.MonthKey(monthKey),
+    animatedVisibilityScope = animatedVisibilityScope,
+    cornerRadius = cornerRadius,
+)
 
 context(namedSharedTransitionScope: SharedTransitionScope)
 @Composable
@@ -201,7 +215,6 @@ private fun boundsProgress(current: Size, small: Size, large: Size): Float {
  * simply rides the finger, while the committed return flight is driven manually by
  * [ViewerDismissBridge.flight] — no bounds animation tracks the gesture.
  */
-@OptIn(ExperimentalDeferredTransitionApi::class)
 private class DismissAwareSharedContentConfig(
     private val dismissBridge: ViewerDismissBridge?,
     private val permitTransform: Boolean,
@@ -224,7 +237,7 @@ private class DismissAwareSharedContentConfig(
 
 context(namedSharedTransitionScope: SharedTransitionScope)
 @Composable
-@OptIn(ExperimentalSharedTransitionApi::class, ExperimentalDeferredTransitionApi::class)
+@OptIn(ExperimentalSharedTransitionApi::class)
 private fun Modifier.mediaSharedElement(
     allowAnimation: Boolean = true,
     key: MediaSharedElementKey,

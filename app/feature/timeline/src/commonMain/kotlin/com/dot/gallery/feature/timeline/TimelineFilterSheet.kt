@@ -51,6 +51,8 @@ import com.dot.gallery.feature.timeline.generated.resources.modified_time_summar
 import com.dot.gallery.feature.timeline.generated.resources.order_by
 import com.dot.gallery.feature.timeline.generated.resources.photos
 import com.dot.gallery.feature.timeline.generated.resources.remember_filters
+import com.dot.gallery.feature.timeline.generated.resources.save_for_this_album
+import com.dot.gallery.feature.timeline.generated.resources.save_for_this_album_summary
 import com.dot.gallery.feature.timeline.generated.resources.remember_filters_summary
 import com.dot.gallery.feature.timeline.generated.resources.show_date_headers
 import com.dot.gallery.feature.timeline.generated.resources.show_date_headers_summary
@@ -70,6 +72,7 @@ const val TIMELINE_MODIFIED_SORT_TAG = "TimelineModifiedSort"
 const val TIMELINE_NAME_SORT_TAG = "TimelineNameSort"
 const val TIMELINE_DATE_HEADERS_TAG = "TimelineDateHeaders"
 const val TIMELINE_REMEMBER_FILTERS_TAG = "TimelineRememberFilters"
+const val TIMELINE_SAVE_FOR_ALBUM_TAG = "TimelineSaveForAlbum"
 
 /** The order every media page starts with, and what Reset goes back to. */
 val DefaultTimelineSort = LastSort(OrderType.Descending, FilterKind.DATE)
@@ -100,6 +103,9 @@ fun TimelineFilterSheet(
     onDateHeadersChange: (Boolean) -> Unit = {},
     rememberFilters: Boolean? = null,
     onRememberFiltersChange: (Boolean) -> Unit = {},
+    saveForAlbum: Boolean? = null,
+    onSaveForAlbumChange: (on: Boolean, draftSort: LastSort) -> Unit = { _, _ -> },
+    saveForAlbumName: String = "",
 ) {
     if (!sheetState.isVisible) return
     val draftSort = remember(sort) { mutableStateOf(sort) }
@@ -129,6 +135,9 @@ fun TimelineFilterSheet(
             onDateHeadersChange = onDateHeadersChange,
             rememberFilters = rememberFilters,
             onRememberFiltersChange = onRememberFiltersChange,
+            saveForAlbum = saveForAlbum,
+            onSaveForAlbumChange = onSaveForAlbumChange,
+            saveForAlbumName = saveForAlbumName,
         )
     }
 }
@@ -160,6 +169,9 @@ fun ColumnScope.TimelineFilterSheetContent(
     onDateHeadersChange: (Boolean) -> Unit = {},
     rememberFilters: Boolean? = null,
     onRememberFiltersChange: (Boolean) -> Unit = {},
+    saveForAlbum: Boolean? = null,
+    onSaveForAlbumChange: (on: Boolean, draftSort: LastSort) -> Unit = { _, _ -> },
+    saveForAlbumName: String = "",
 ) {
     SheetHeader(title = title, modifier = Modifier.padding(bottom = 0.dp))
 
@@ -299,6 +311,18 @@ fun ColumnScope.TimelineFilterSheetContent(
             modifier = Modifier
                 .padding(top = 16.dp)
                 .testTag(TIMELINE_REMEMBER_FILTERS_TAG),
+        )
+    }
+
+    if (saveForAlbum != null) {
+        SheetOptionRow(
+            title = stringResource(Res.string.save_for_this_album),
+            summary = stringResource(Res.string.save_for_this_album_summary, saveForAlbumName),
+            trailing = SheetRowTrailing.Switch(saveForAlbum),
+            onClick = { onSaveForAlbumChange(!saveForAlbum, sort) },
+            modifier = Modifier
+                .padding(top = 16.dp)
+                .testTag(TIMELINE_SAVE_FOR_ALBUM_TAG),
         )
     }
 

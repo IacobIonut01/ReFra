@@ -65,4 +65,5 @@
     <string name="editor_mosaic_faces">Visages en mosaïque</string>
     <string name="cutout_no_object">Aucun objet détecté lors d'un appui prolongé</string>
     <string name="cutout_init_failed">Échec de l'initialisation du moteur de découpe</string>
+    <string name="edited_folder_name">Modifiées</string>
 </resources>

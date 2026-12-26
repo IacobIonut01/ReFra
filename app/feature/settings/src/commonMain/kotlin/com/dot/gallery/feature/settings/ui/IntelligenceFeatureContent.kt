@@ -336,7 +336,6 @@ fun IntelligenceFeatureContent(
                     },
                 )
             }
-            item(key = "privacy") { HubPrivacyNote() }
         }
     }
 

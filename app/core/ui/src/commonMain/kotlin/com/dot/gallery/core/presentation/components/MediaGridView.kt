@@ -53,6 +53,7 @@ import com.dot.gallery.domain.settings.GROUP_NORMAL
 import com.dot.gallery.domain.settings.GROUP_YEARLY
 import com.dot.gallery.domain.model.Media
 import com.dot.gallery.data.model.MediaMetadataState
+import com.dot.gallery.domain.model.MediaItem
 import com.dot.gallery.domain.model.MediaState
 import com.dot.gallery.core.presentation.util.roundDpToPx
 import com.dot.gallery.core.presentation.util.roundSpToPx
@@ -64,9 +65,27 @@ import com.dot.gallery.core.Constants.Animation.enterAnimation
 import com.dot.gallery.core.Constants.Animation.exitAnimation
 import com.dot.gallery.core.ui.settings.rememberPreference
 import com.dot.gallery.domain.settings.SettingsKeys
-import com.dot.gallery.core.presentation.components.rememberStickyHeaderItem
+import com.dot.gallery.core.presentation.components.rememberStickyHeaderLabel
 import com.dot.gallery.core.presentation.components.StickyHeaderGrid
+import androidx.compose.foundation.lazy.grid.LazyGridState
 
+@Composable
+private fun GridFloatingDate(
+    label: State<String?>,
+    gridState: LazyGridState,
+    topPadding: Dp,
+    hidden: Boolean,
+) {
+    val text by rememberedDerivedState(label) { label.value.orEmpty() }
+    FloatingDateLabel(
+        text = text,
+        topPadding = topPadding,
+        gridState = gridState,
+        hidden = hidden,
+        modifier = Modifier.fillMaxSize(),
+        onClick = LocalTimelineDecorations.current?.onOpenMonths,
+    )
+}
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalSharedTransitionApi::class)
 @Composable
@@ -103,8 +122,10 @@ fun <T : Media> GridPinchZoomScope.MediaGridView(
     allowSharedElements: Boolean = true,
     onRetry: (() -> Unit)? = null,
     showFavoriteIcon: Boolean = true,
+    scrubState: TimelineScrubState? = null,
     onMediaClick: @DisallowComposableCalls (media: T) -> Unit = {},
 ) {
+    val scrub = scrubState ?: rememberTimelineScrubState()
     val mappedData by rememberedDerivedState(mediaState, groupMethod) {
         when (groupMethod) {
             GROUP_MONTHLY -> mediaState.value.mappedMediaWithMonthly
@@ -166,85 +187,24 @@ fun <T : Media> GridPinchZoomScope.MediaGridView(
     )
 
     if (enableStickyHeaders) {
-        val stickyHeaderItem by rememberStickyHeaderItem(
+        val stickyHeaderLabel = rememberStickyHeaderLabel(
             gridState = gridState,
-            mediaState = mediaState
+            items = mappedData,
+            keyOf = { it.key },
+            headerTextOf = { (it as? MediaItem.Header<*>)?.text },
         )
 
         val density = LocalDensity.current
         val searchBarHeightPx = WindowInsets.statusBars.getTop(density)
-        val searchBarPaddingPx by remember(density, searchBarPadding) {
-            derivedStateOf { with(density) { searchBarPadding.roundToPx() } }
+        // The pill sits under the same chrome the grid's content starts below.
+        val chromeOffset = when {
+            showSearchBar -> 0.dp
+            stickyHeaderTopOffset != null -> stickyHeaderTopOffset
+            hasToolbarOffset -> 64.dp + with(density) { searchBarHeightPx.toDp() }
+            else -> 0.dp
         }
 
-        StickyHeaderGrid(
-            state = gridState,
-            modifier = Modifier.fillMaxSize(),
-            headerMatcher = { item -> item.key.isHeaderKey || item.key.isIgnoredKey },
-            searchBarOffset = { if (showSearchBar) 28.roundSpToPx(density) + searchBarPaddingPx else 0 },
-            toolbarOffset = {
-                when {
-                    showSearchBar -> 0
-                    stickyHeaderTopOffset != null -> with(density) { stickyHeaderTopOffset.roundToPx() }
-                    hasToolbarOffset -> 64.roundDpToPx(density) + searchBarHeightPx
-                    else -> 0
-                }
-            },
-            stickyHeader = {
-                val show by remember {
-                    derivedStateOf {
-                        // With a measured top offset the first in-grid header already sits in the
-                        // sticky slot at rest, so the sticky copy (and its gradient) only appears
-                        // once the grid scrolls.
-                        val atRest = gridState.firstVisibleItemIndex == 0 &&
-                            gridState.firstVisibleItemScrollOffset == 0
-                        mediaState.value.media.isNotEmpty() && stickyHeaderItem != null &&
-                            !(stickyHeaderTopOffset != null && atRest)
-                    }
-                }
-                AnimatedVisibility(
-                    visible = show,
-                    enter = enterAnimation,
-                    exit = exitAnimation
-                ) {
-                    val text by rememberedDerivedState(stickyHeaderItem) { stickyHeaderItem ?: "" }
-                    val decorations = LocalTimelineDecorations.current
-                    if (decorations?.floatingDateLabel == true) {
-                        TimelineFloatingDate(text = text, topPadding = searchBarPadding, decorations = decorations, gridState = gridState)
-                        return@AnimatedVisibility
-                    }
-                    val darkTheme = isDarkTheme()
-                    Text(
-                        text = text,
-                        style = MaterialTheme.typography.labelLarge.let { style ->
-                            if (!darkTheme) style.copy(
-                                shadow = Shadow(
-                                    color = Color.White,
-                                    offset = Offset.Zero,
-                                    blurRadius = 10f
-                                )
-                            ) else style
-                        },
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier
-                            .background(
-                                Brush.verticalGradient(
-                                    listOf(
-                                        // 3.dp is the elevation the LargeTopAppBar use
-                                        MaterialTheme.colorScheme.surfaceColorAtElevation(
-                                            3.dp
-                                        ),
-                                        Color.Transparent
-                                    )
-                                )
-                            )
-                            .padding(horizontal = 16.dp)
-                            .padding(top = 20.dp + searchBarPadding, bottom = 20.dp)
-                            .fillMaxWidth()
-                    )
-                }
-            }
-        ) {
+        Box(modifier = Modifier.fillMaxSize()) {
             MediaGrid(
                 modifier = modifier,
                 gridState = gridState,
@@ -266,6 +226,13 @@ fun <T : Media> GridPinchZoomScope.MediaGridView(
                 allowSharedElements = allowSharedElements,
                 onRetry = onRetry,
                 showFavoriteIcon = showFavoriteIcon,
+                scrubState = scrub,
+            )
+            GridFloatingDate(
+                label = stickyHeaderLabel,
+                gridState = gridState,
+                topPadding = chromeOffset + if (showSearchBar) searchBarPadding else 0.dp,
+                hidden = scrub.held,
             )
             FloatingTopBarScrim(
                 barZoneHeight = searchBarPadding,
@@ -301,6 +268,7 @@ fun <T : Media> GridPinchZoomScope.MediaGridView(
                 allowSharedElements = allowSharedElements,
                 onRetry = onRetry,
                 showFavoriteIcon = showFavoriteIcon,
+                scrubState = scrub,
             )
             FloatingTopBarScrim(
                 barZoneHeight = searchBarPadding,

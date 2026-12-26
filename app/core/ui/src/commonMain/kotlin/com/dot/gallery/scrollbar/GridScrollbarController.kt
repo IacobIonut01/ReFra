@@ -33,7 +33,7 @@ internal fun rememberGridScrollbarController(
     selectionMode: ScrollbarSelectionMode,
     snapIndices: IntArray,
     snapScrollOffset: Int,
-    onSnap: () -> Unit,
+    onSnap: (Int) -> Unit,
 ): GridScrollbarController {
     val thumbMinLengthUpdated = rememberUpdatedState(thumbMinLength)
     val thumbMaxLengthUpdated = rememberUpdatedState(thumbMaxLength)
@@ -203,7 +203,7 @@ internal class GridScrollbarController(
     private val nElementsMainAxis: State<Int>,
     private val snapIndices: State<IntArray>,
     private val snapScrollOffset: State<Int>,
-    private val onSnap: State<() -> Unit>,
+    private val onSnap: State<(Int) -> Unit>,
     private val state: LazyGridState,
 ) {
     /** Month start the thumb was last over, used to fire one haptic per month crossing. */
@@ -301,7 +301,7 @@ internal class GridScrollbarController(
             val monthStart = monthStartAtOrBelow(continuousIndex)
             if (monthStart != lastSnappedIndex) {
                 lastSnappedIndex = monthStart
-                onSnap.value()
+                onSnap.value(monthStart)
             }
         }
 

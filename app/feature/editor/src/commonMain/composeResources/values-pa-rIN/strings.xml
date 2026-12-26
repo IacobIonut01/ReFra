@@ -65,4 +65,5 @@
     <string name="editor_mosaic_faces">ਮੋਜ਼ੇਕ ਚਿਹਰੇ</string>
     <string name="cutout_no_object">ਲੰਬੇ ਦਬਾਅ ਹੇਠ ਕੋਈ ਵਸਤੂ ਨਹੀਂ ਮਿਲੀ।</string>
     <string name="cutout_init_failed">ਕੱਟਆਊਟ ਇੰਜਣ ਨੂੰ ਸ਼ੁਰੂ ਕਰਨ ਵਿੱਚ ਅਸਫਲ</string>
+    <string name="edited_folder_name">ਸੰਪਾਦਿਤ</string>
 </resources>

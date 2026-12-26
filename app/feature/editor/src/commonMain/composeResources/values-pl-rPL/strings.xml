@@ -65,4 +65,5 @@
     <string name="editor_mosaic_faces">Twarze w mozaice</string>
     <string name="cutout_no_object">Nie wykryto żadnego obiektu po długim naciśnięciu</string>
     <string name="cutout_init_failed">Nie udało się zainicjować modułu wycinania</string>
+    <string name="edited_folder_name">Edytowane</string>
 </resources>

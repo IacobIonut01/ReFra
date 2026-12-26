@@ -42,6 +42,7 @@ import com.dot.gallery.core.ScrollToTopHandler
 import com.dot.gallery.core.animateOrJumpToTop
 import com.dot.gallery.data.model.MediaMetadataState
 import com.dot.gallery.domain.model.MediaState
+import com.dot.gallery.domain.model.MosaicDisplayItem
 import com.dot.gallery.core.presentation.components.FloatingTopBarScrim
 import com.dot.gallery.core.presentation.components.TopBarScrimScrollFade
 import com.dot.gallery.core.presentation.components.topScrimVisibility
@@ -71,11 +72,13 @@ import com.dot.gallery.core.presentation.components.rememberMosaicMonthSegments
 import com.dot.gallery.core.Constants.Animation.enterAnimation
 import com.dot.gallery.core.Constants.Animation.exitAnimation
 import com.dot.gallery.core.Constants.cellsList
-import com.dot.gallery.core.presentation.components.rememberStickyHeaderItem
+import com.dot.gallery.core.presentation.components.rememberMosaicDisplayItems
+import com.dot.gallery.core.presentation.components.rememberStickyHeaderLabel
 import com.dot.gallery.core.presentation.components.StickyHeaderGrid
 import com.dot.gallery.core.presentation.components.LocalTimelineDecorations
 import com.dot.gallery.core.presentation.components.TimelineDecorations
-import com.dot.gallery.core.presentation.components.TimelineFloatingDate
+import com.dot.gallery.core.presentation.components.FloatingDateLabel
+import com.dot.gallery.core.presentation.components.rememberTimelineScrubState
 import com.dot.gallery.core.presentation.components.TimelineIndex
 import com.dot.gallery.core.presentation.components.TimelineMonth
 import com.dot.gallery.core.presentation.components.TimelinePlace
@@ -116,10 +119,12 @@ fun TimelineMediaContent(
     /** Grid states of the grid and mosaic layouts, hoisted for pages that track the scroll. */
     gridState: LazyGridState = rememberTimelineGridState(),
     mosaicGridState: LazyGridState = rememberTimelineGridState(),
+    /** Where the floating date pill sits from the top; null keeps the search bar or scaffold padding. */
+    floatingDateTopPadding: Dp? = null,
     /** Month highlight cards, places, the floating date and the months view (main timeline only). */
     decorate: Boolean = false,
     onOpenPlace: ((TimelinePlace) -> Unit)? = null,
-    onPlayMonth: ((TimelineMonth) -> Unit)? = null,
+    onOpenMonth: ((TimelineMonth) -> Unit)? = null,
 ) {
     var canScroll by rememberSaveable { mutableStateOf(true) }
     var lastCellIndexState by lastCellIndex
@@ -151,18 +156,26 @@ fun TimelineMediaContent(
     )
 
     val signals = remember { TimelineSignals() }
+    val scrub = rememberTimelineScrubState()
     var showMonths by rememberSaveable { mutableStateOf(false) }
     val monthHighlights by rememberPreference(SettingsKeys.timelineMonthHighlights)
     val monthRecaps by rememberPreference(SettingsKeys.timelineMonthRecaps)
     val headerPlaces by rememberPreference(SettingsKeys.timelineHeaderPlaces)
-    val floatingDateLabel by rememberPreference(SettingsKeys.timelineFloatingDateLabel)
-    val index by produceState(TimelineIndex.Empty, decorate, mediaState.value, metadataState.value, timelineGroupMethod) {
+    val indexCache = LocalTimelineIndexCache.current
+    val index by produceState(
+        indexCache.get(mediaState.value, metadataState.value, timelineGroupMethod) ?: TimelineIndex.Empty,
+        decorate, mediaState.value, metadataState.value, timelineGroupMethod,
+    ) {
         if (!decorate) {
             value = TimelineIndex.Empty
             return@produceState
         }
         val state = mediaState.value
         val metadata = metadataState.value
+        indexCache.get(state, metadata, timelineGroupMethod)?.let {
+            value = it
+            return@produceState
+        }
         value = withContext(Dispatchers.Default) {
             val mapped = when (timelineGroupMethod) {
                 GROUP_MONTHLY -> state.mappedMediaWithMonthly
@@ -171,9 +184,10 @@ fun TimelineMediaContent(
             }
             buildTimelineIndex(state.media, mapped, metadata.metadataMap, state.dateSource)
         }
+        indexCache.put(state, metadata, timelineGroupMethod, value)
     }
     val decorations = if (decorate) {
-        remember(index, monthHighlights, monthRecaps, headerPlaces, floatingDateLabel, timelineGroupMethod, onOpenPlace, onPlayMonth) {
+        remember(index, monthHighlights, monthRecaps, headerPlaces, timelineGroupMethod, onOpenPlace, onOpenMonth) {
             TimelineDecorations(
                 index = index,
                 signals = signals,
@@ -181,9 +195,8 @@ fun TimelineMediaContent(
                 monthHighlights = monthHighlights && timelineGroupMethod != GROUP_YEARLY,
                 monthRecaps = monthRecaps,
                 headerPlaces = headerPlaces,
-                floatingDateLabel = floatingDateLabel,
                 onOpenPlace = onOpenPlace,
-                onPlayMonth = onPlayMonth,
+                onOpenMonth = onOpenMonth,
                 onOpenMonths = { showMonths = true },
             )
         }
@@ -212,6 +225,7 @@ fun TimelineMediaContent(
                 canScroll = canScroll,
                 allowHeaders = timelineGroupByDate,
                 enableStickyHeaders = timelineGroupByDate && stickyHeaders,
+                stickyHeaderTopOffset = floatingDateTopPadding,
                 groupMethod = if (timelineGroupByDate) timelineGroupMethod else GROUP_NORMAL,
                 aboveGridContent = aboveGridContent,
                 isScrolling = isScrolling,
@@ -220,6 +234,7 @@ fun TimelineMediaContent(
                 animatedContentScope = animatedContentScope,
                 onMediaClick = onMediaClick,
                 onRetry = onRetry,
+                scrubState = scrub,
             )
         }
         return@Box
@@ -245,7 +260,17 @@ fun TimelineMediaContent(
         }
     }
     val headers by rememberedDerivedState(mediaState.value) { mediaState.value.headers }
-    val stickyHeaderItem by rememberStickyHeaderItem(gridState = mosaicGridState, mediaState = mediaState)
+    val mosaicDisplayItems = rememberMosaicDisplayItems(
+        mappedData = mappedData,
+        columns = mosaicPinchState.currentColumns,
+        allowHeaders = timelineGroupByDate,
+    )
+    val stickyHeaderLabel = rememberStickyHeaderLabel(
+        gridState = mosaicGridState,
+        items = mosaicDisplayItems,
+        keyOf = { it.key },
+        headerTextOf = { (it as? MosaicDisplayItem.HeaderItem<*>)?.header?.text },
+    )
     val hideSearchBarSetting by rememberPreference(SettingsKeys.autoHideSearchBar)
     val searchBarPadding by animateDpAsState(
         targetValue = when {
@@ -266,47 +291,7 @@ fun TimelineMediaContent(
         }
     }
 
-    StickyHeaderGrid(
-        state = mosaicGridState,
-        modifier = Modifier.fillMaxSize(),
-        headerMatcher = { item -> item.key.isHeaderKey || item.key.isIgnoredKey },
-        searchBarOffset = { headerOffsetPx },
-        toolbarOffset = { 0 },
-        stickyHeader = {
-            val show by remember {
-                derivedStateOf { stickyHeaders && mediaState.value.media.isNotEmpty() && stickyHeaderItem != null }
-            }
-            AnimatedVisibility(visible = show, enter = enterAnimation, exit = exitAnimation) {
-                val text by rememberedDerivedState(stickyHeaderItem) { stickyHeaderItem ?: "" }
-                if (decorations?.floatingDateLabel == true) {
-                    TimelineFloatingDate(text = text, topPadding = searchBarPadding, decorations = decorations, gridState = mosaicGridState)
-                    return@AnimatedVisibility
-                }
-                val darkTheme = isDarkTheme()
-                Text(
-                    text = text,
-                    style = MaterialTheme.typography.labelLarge.let { style ->
-                        if (!darkTheme) style.copy(
-                            shadow = Shadow(Color.White, Offset.Zero, 10f),
-                        ) else style
-                    },
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier
-                        .background(
-                            Brush.verticalGradient(
-                                listOf(
-                                    MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp),
-                                    Color.Transparent,
-                                )
-                            )
-                        )
-                        .padding(horizontal = 16.dp)
-                        .padding(top = 20.dp + searchBarPadding, bottom = 20.dp)
-                        .fillMaxWidth(),
-                )
-            }
-        },
-    ) {
+    Box(modifier = Modifier.fillMaxSize()) {
         MosaicPinchZoomLayout(
             state = mosaicPinchState,
             indicatorTopPadding = contentPadding.calculateTopPadding() + 16.dp,
@@ -326,6 +311,7 @@ fun TimelineMediaContent(
                 ),
                 headers = headers,
                 state = mosaicGridState,
+                scrubState = scrub,
                 snapScrollOffset = remember(density, headerOffsetPx) {
                     with(density) { 80.dp.roundToPx() } - headerOffsetPx
                 },
@@ -362,6 +348,25 @@ fun TimelineMediaContent(
                         TopBarScrimScrollFade.toPx(),
                     )
                 },
+            )
+        }
+        val show by remember {
+            derivedStateOf { stickyHeaders && mediaState.value.media.isNotEmpty() && stickyHeaderLabel.value != null }
+        }
+        AnimatedVisibility(
+            visible = show,
+            modifier = Modifier.fillMaxSize(),
+            enter = enterAnimation,
+            exit = exitAnimation,
+        ) {
+            val text by rememberedDerivedState(stickyHeaderLabel) { stickyHeaderLabel.value.orEmpty() }
+            FloatingDateLabel(
+                text = text,
+                topPadding = floatingDateTopPadding ?: searchBarPadding,
+                gridState = mosaicGridState,
+                hidden = scrub.held,
+                modifier = Modifier.fillMaxSize(),
+                onClick = decorations?.onOpenMonths,
             )
         }
     }

@@ -17,9 +17,6 @@ import androidx.compose.runtime.setValue
  */
 @Stable
 class TimelineSignals {
-    /** True while the scroller handle is held; the floating date label hides meanwhile. */
-    var isScrubbing by mutableStateOf(false)
-
     /** A month key (see [monthKeyOf]) the grid should scroll to, consumed by the scroller. */
     var pendingMonthJump by mutableStateOf<Int?>(null)
 }

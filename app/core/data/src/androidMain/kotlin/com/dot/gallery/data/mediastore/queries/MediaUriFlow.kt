@@ -188,10 +188,11 @@ class MediaUriFlow(
                 path,
                 it.tryGetString(indexCache[i++]).orEmpty()
             )
+            val mediaType = it.getInt(indexCache[i++])
             // IS_FAVORITE and IS_TRASHED are only available on API 30+
             val isFavorite = if (SdkCompat.supportsFavorites) it.getInt(indexCache[i++]) else 0
             val isTrashed = if (SdkCompat.supportsTrash) it.getInt(indexCache[i]) else 0
-            val uri = MediaQuery.mediaStoreItemUri(id, mimeType, path, volumeName)
+            val uri = MediaQuery.mediaStoreItemUri(id, mediaType, volumeName)
             val formattedDate = (takenTimestamp?.div(1000) ?: modifiedTimestamp).getDate(FULL_DATE_FORMAT)
             UriMedia(
                 id = id,

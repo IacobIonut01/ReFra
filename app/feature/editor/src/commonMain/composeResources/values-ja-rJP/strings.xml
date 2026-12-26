@@ -65,4 +65,5 @@
     <string name="editor_mosaic_faces">モザイク処理された顔</string>
     <string name="cutout_no_object">長押ししてもオブジェクトが検出されませんでした</string>
     <string name="cutout_init_failed">カットアウトエンジンの初期化に失敗しました</string>
+    <string name="edited_folder_name">編集済み</string>
 </resources>

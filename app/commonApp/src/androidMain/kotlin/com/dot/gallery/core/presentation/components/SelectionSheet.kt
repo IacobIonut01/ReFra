@@ -1220,9 +1220,7 @@ fun <T : Media> BoxScope.SelectionSheet(
         onConfirm = {
             scope.launch {
                 val vault = currentVault ?: vaultViewModel.currentVault.value ?: return@launch
-                selectedMedia.filterIsInstance<UriMedia>().forEach { media ->
-                    vaultViewModel.restoreMedia(vault, media) {}
-                }
+                vaultViewModel.restoreMedia(vault, selectedMedia.filterIsInstance<UriMedia>()) {}
                 selector.clearSelection()
             }
         }

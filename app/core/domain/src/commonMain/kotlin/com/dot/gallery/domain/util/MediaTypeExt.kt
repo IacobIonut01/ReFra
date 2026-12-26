@@ -1,5 +1,6 @@
 package com.dot.gallery.domain.util
 
+import com.dot.gallery.core.decoder.glide.RawMime
 import com.dot.gallery.domain.DomainHooks
 import com.dot.gallery.domain.model.ClassifiedMedia
 import com.dot.gallery.domain.model.Media
@@ -21,11 +22,11 @@ val RAW_EXTENSIONS = setOf(
 /**
  * Determine if the current media is a raw format
  *
- * Checks if [Media.mimeType] starts with "image/x-" or "image/vnd."
+ * Checks [Media.mimeType] against the shared camera-RAW rule [RawMime.isCameraRaw], falling back
+ * to the [RAW_EXTENSIONS] label.
  */
 val Media.isRaw: Boolean
-    get() = (mimeType.isNotBlank() &&
-            (mimeType.startsWith("image/x-") || mimeType.startsWith("image/vnd."))) ||
+    get() = RawMime.isCameraRaw(mimeType) ||
             label.substringAfterLast('.', "").lowercase() in RAW_EXTENSIONS
 
 private val Media.rawExtension: String
@@ -56,7 +57,7 @@ val Media.volume: String
  */
 val Media.readUriOnly: Boolean get() = albumID == -99L && albumLabel == "" && this is UriMedia
 
-val Media.isVideo: Boolean get() = mimeType.startsWith("video/") && duration != null
+val Media.isVideo: Boolean get() = mimeType.startsWith("video/")
 
 val Media.isImage: Boolean get() = mimeType.startsWith("image/")
 

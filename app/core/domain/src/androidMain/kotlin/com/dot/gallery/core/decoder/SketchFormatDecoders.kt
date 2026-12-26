@@ -56,17 +56,6 @@ fun ComponentRegistry.Builder.supportRawDecoder(): ComponentRegistry.Builder = a
     add(SketchRawDecoder.Factory())
 }
 
-/**
- * Camera-RAW MIME detection, mirroring [com.dot.gallery.domain.util.isRaw]
- * (`image/x-*` / `image/vnd.*`). Excludes PSD (own decoder) and BMP variants (natively decodable).
- */
-internal fun isCameraRawMime(mime: String): Boolean {
-    val m = mime.lowercase()
-    if (m == PSD_MIMETYPE) return false
-    if (m == "image/x-ms-bmp" || m == "image/x-bmp" || m == "image/x-windows-bmp") return false
-    return m.startsWith("image/x-") || m.startsWith("image/vnd.")
-}
-
 internal fun DataSource.peekHeader(count: Int): Pair<ByteArray, Int> {
     openSource().buffer().use { source ->
         val peek = source.peek()

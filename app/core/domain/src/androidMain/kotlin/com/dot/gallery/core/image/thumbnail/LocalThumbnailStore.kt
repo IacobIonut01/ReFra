@@ -18,7 +18,7 @@ import com.dot.gallery.core.util.or
 
 /**
  * persistent on-disk store for thumbnails of software-decoded formats
- * ([HeavyThumbFormat]: JXL, PSD, JP2, TIFF, RAW, >10-bit HEIF).
+ * ([HeavyThumbFormat]: JXL, PSD, JP2, TIFF, RAW, platform-undecodable HEIF).
  *
  * One canonical thumbnail per media file, encoded WebP at
  * [HeavyThumbnailDecoder.CANONICAL_PX] long edge — a single entry serves both the 256 px MOTION

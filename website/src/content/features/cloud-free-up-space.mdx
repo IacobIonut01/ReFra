@@ -18,9 +18,9 @@ order: 14
 1. Open the account's settings and tap **Free Up Space**.
 2. Choose rules first:
    - **Keep favorites**: favorited items are not removed.
-   - **Remove items older than**: **Never** (the default, which turns removal off), **Any age**, **30 days**, **60 days**, **90 days**, **6 months**, or **1 year**. **Any age** offers every verified item, including photos and screenshots taken today.
+   - **Remove local copies**: **Never** (turns removal off), **Any age**, **Older than 30 days**, **Older than 60 days**, **Older than 90 days** (the default), **Older than 6 months**, or **Older than 1 year**. **Any age** offers every verified item, including photos and screenshots taken today.
 3. Tap **Scan for backed-up items**; while it runs the row shows **Scanning…**.
-4. The result line says how many local copies it verified and offers **Remove N local copies**. Removing deletes those local files; the backed-up copies stay on the server.
+4. The result line says how many local copies it verified and offers **Remove N local copies**. Removing deletes those local files; the backed-up copies stay on the server. When the age setting skipped newer items in backed-up albums, the line also says how many, so you can choose **Any age** to include them.
 
 When nothing qualifies, the result line says why: no local items match the age and favorites settings, none of the matching items are in an album that is backed up, or none of the backed-up items matched its cloud copy. A photo you edited after its last backup qualifies once the next backup uploads the edited version. Edited copies saved as new files land in an album of their own, so they are only offered if that album is backed up too.
 
@@ -41,6 +41,6 @@ When nothing qualifies, the result line says why: no local items match the age a
 ## Example: reclaim space after a year of photos
 
 1. Open the NAS account's **Free Up Space**.
-2. Turn on **Keep favorites** and set **Remove items older than** to **90 days**.
+2. Turn on **Keep favorites** and set **Remove local copies** to **Older than 90 days**.
 3. **Scan for backed-up items**, review the listed candidates, and tap **Remove N local copies**.
 4. Spot-check the server afterward; the removed photos remain browsable there as remote items.

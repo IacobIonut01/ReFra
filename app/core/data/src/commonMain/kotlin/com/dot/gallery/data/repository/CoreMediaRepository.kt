@@ -35,6 +35,7 @@ import com.dot.gallery.domain.model.PinnedAlbum
 import com.dot.gallery.domain.model.TimelineSettings
 import com.dot.gallery.domain.model.Vault
 import com.dot.gallery.domain.util.MediaOrder
+import com.dot.gallery.domain.util.VaultRestoreResult
 import com.dot.gallery.domain.model.AllowedMedia
 import kotlinx.coroutines.flow.Flow
 import com.dot.gallery.core.util.or
@@ -193,7 +194,7 @@ interface CoreMediaRepository {
 
     suspend fun <T: Media> addMedia(vault: Vault, media: T): Boolean
 
-    suspend fun <T: Media> restoreMedia(vault: Vault, media: T): Boolean
+    suspend fun <T: Media> restoreMedia(vault: Vault, media: T): VaultRestoreResult
 
     suspend fun <T: Media> transferMedia(sourceVault: Vault, targetVault: Vault, media: T, copy: Boolean): Boolean
 

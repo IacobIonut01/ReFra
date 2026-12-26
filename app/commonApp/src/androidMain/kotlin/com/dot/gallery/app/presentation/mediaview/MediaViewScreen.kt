@@ -178,6 +178,7 @@ import com.dot.gallery.cloud.core.CloudRuntimeSettings
 import com.dot.gallery.core.LocalEventHandler
 import com.dot.gallery.core.LocalMediaDistributor
 import com.dot.gallery.core.Settings
+import com.dot.gallery.core.decoder.NativeRawDecoder
 import com.dot.gallery.core.decoder.format.ImageReencoder
 import com.dot.gallery.core.metadata.MetadataCategory
 import com.dot.gallery.core.metadata.MetadataSaveMode
@@ -206,6 +207,7 @@ import com.dot.gallery.app.presentation.frameextract.FramePickerActivity
 import com.dot.gallery.app.presentation.frameextract.FrameSourceSpec
 import com.dot.gallery.feature.viewer.GroupMemberSelectionBar
 import com.dot.gallery.feature.viewer.MediaViewAppBar
+import com.dot.gallery.feature.viewer.RawDevelopPill
 import com.dot.gallery.feature.viewer.SlideshowControls
 import com.dot.gallery.feature.viewer.VisualSearchConvertSheet
 import com.dot.gallery.feature.viewer.components.media.CutoutController
@@ -284,6 +286,7 @@ import com.dot.gallery.core.Settings.Misc.rememberVisualSearchAllowVault
 import com.dot.gallery.core.Settings.Misc.rememberVisualSearchConvertFormat
 import com.dot.gallery.core.Settings.Misc.rememberVisualSearchConvertMode
 import com.dot.gallery.core.Settings.Misc.rememberVisualSearchEnabled
+import com.dot.gallery.core.Settings.Misc.rememberViewerRawFullDevelop
 import com.dot.gallery.core.Settings.Misc.rememberVisualSearchProvider
 import com.dot.gallery.feature.viewer.MediaViewViewModel
 import com.dot.gallery.feature.viewer.MediaViewViewModel.MediaViewEvent
@@ -297,6 +300,7 @@ import com.dot.gallery.core.ViewerDismissBridge
 import com.dot.gallery.core.LocalMediaViewerNavigate
 import com.dot.gallery.domain.util.isCloud
 import com.dot.gallery.domain.util.isEncrypted
+import com.dot.gallery.domain.util.isRaw
 import com.dot.gallery.domain.util.isImage
 import com.dot.gallery.domain.util.isTrashed
 import com.dot.gallery.domain.util.isVideo
@@ -1924,7 +1928,14 @@ fun <T : Media> MediaViewScreen(
                     snapshotFlow { pagerState.currentPage }.collectLatest {
                         printWarning("Trying to set HDR mode for page $it")
                         val media = currentMedia
-                        if (media?.isImage == true) {
+                        if (media?.isRaw == true) {
+                            // RAW previews and LibRaw develops never carry a gain map, so skip the full-size probe decode.
+                            hdrCache[media.id] = false
+                            withContext(Dispatchers.Main.immediate) {
+                                context.setHdrMode(false)
+                            }
+                            printWarning("Setting HDR Mode to false (raw)")
+                        } else if (media?.isImage == true) {
                             val cached = hdrCache[media.id]
                             if (cached != null) {
                                 withContext(Dispatchers.Main.immediate) {
@@ -3093,6 +3104,7 @@ fun <T : Media> MediaViewScreen(
                             followThemeOverride = followTheme,
                         )
                     }
+                var rawFullDevelop by rememberViewerRawFullDevelop()
                 // Keep the top app bar above the BottomSheet so its back/info buttons stay tappable
                 // when the info panel is expanded (the sheet is drawn after the app bar and would
                 // otherwise intercept taps in the overlapping top region). Empty app bar areas have no
@@ -3183,6 +3195,19 @@ fun <T : Media> MediaViewScreen(
                         visualSearchProgress = visualSearchPreparing?.progress,
                         visualSearchStageLabel = visualSearchStageLabel,
                         onCancelVisualSearch = cancelVisualSearch,
+                        rawSwitch = if (currentMedia?.let { it.isRaw && !it.isEncrypted } == true &&
+                            NativeRawDecoder.isAvailable
+                        ) {
+                            {
+                                RawDevelopPill(
+                                    fullDevelop = rawFullDevelop,
+                                    onToggle = { rawFullDevelop = it },
+                                )
+                            }
+                        } else {
+                            null
+                        },
+                        isZoomed = isImageZoomed,
                         scanButton = if (insightController != null && codeScanOnTap &&
                             currentMedia?.let(::insightSupported) == true
                         ) {
@@ -3552,6 +3577,8 @@ fun <T : Media> MediaViewScreen(
                     }
                 }
 
+                // Swiped away per photo; this fallback has no controller to remember it.
+                val readTextFallbackDismissed = remember(currentMedia?.id) { mutableStateOf(false) }
                 // Text in photos: the Text chip, and the selection header and bar in selection mode.
                 if (textController != null && viewerInteractive && !isCutoutActive && !slideshowActive) {
                     // Videos and unsupported formats get no chip, not even Read text.
@@ -3575,7 +3602,8 @@ fun <T : Media> MediaViewScreen(
                         },
                     )
                 } else if (ocrRuntime != null && ocrSwitchedOn && viewerInteractive && showViewerChrome &&
-                    !isCutoutActive && !slideshowActive && currentMedia?.let(::insightSupported) == true
+                    !isCutoutActive && !slideshowActive && currentMedia?.let(::insightSupported) == true &&
+                    !readTextFallbackDismissed.value
                 ) {
                     // Switched on, but no pack is ready (removed, access to a picked file revoked or a
                     // restored setting): Read text explains packs instead of reading nothing.
@@ -3592,6 +3620,7 @@ fun <T : Media> MediaViewScreen(
                                     bottomBarHeightDefault,
                                 ),
                             enabled = sheetState.currentDetent == imageOnlyDetent,
+                            onDismiss = { readTextFallbackDismissed.value = true },
                         )
                     }
                 }

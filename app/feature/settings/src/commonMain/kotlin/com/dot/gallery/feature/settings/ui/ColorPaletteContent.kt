@@ -573,6 +573,7 @@ fun ColorPaletteContent(
     }
 
     val controls: @Composable ColumnScope.() -> Unit = {
+        Spacer(Modifier.height(16.dp))
         SettingsItem(item = SettingsEntity.Header(title = stringResource(Res.string.appearance_theme_header)))
         Column(
             modifier = Modifier
@@ -618,6 +619,7 @@ fun ColorPaletteContent(
             }
             swatchesContent()
         }
+        Spacer(Modifier.height(16.dp))
 
         SettingsItem(item = effectsHeader)
         SettingsItem(item = allowBlurPref)

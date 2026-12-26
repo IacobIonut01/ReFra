@@ -39,7 +39,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.layout.ExperimentalGridApi
 import androidx.compose.foundation.layout.Grid
 import androidx.compose.foundation.layout.GridTrackSize
 import androidx.compose.runtime.mutableStateListOf
@@ -64,7 +63,6 @@ fun OptionLayout(
     }
 }
 
-@OptIn(ExperimentalGridApi::class)
 @Composable
 private fun OptionGridLayout(
     modifier: Modifier = Modifier,

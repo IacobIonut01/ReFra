@@ -152,6 +152,7 @@ fun <T : Media> GridPinchZoomScope.MediaGrid(
     allowSharedElements: Boolean = true,
     onRetry: (() -> Unit)? = null,
     showFavoriteIcon: Boolean = true,
+    scrubState: TimelineScrubState? = null,
     onMediaClick: @DisallowComposableCalls (media: T) -> Unit,
 ) {
     LaunchedEffect(gridState.isScrollInProgress) {
@@ -218,6 +219,7 @@ fun <T : Media> GridPinchZoomScope.MediaGrid(
     if (allowHeaders) {
         MediaGridContentWithHeaders(
             modifier = modifier,
+            scrubState = scrubState,
             mediaState = mediaState,
             mappedData = mappedData,
             paddingValues = paddingValues,
@@ -259,6 +261,7 @@ fun <T : Media> GridPinchZoomScope.MediaGrid(
 @Composable
 private fun <T : Media> GridPinchZoomScope.MediaGridContentWithHeaders(
     modifier: Modifier = Modifier,
+    scrubState: TimelineScrubState?,
     mediaState: State<MediaState<T>>,
     metadataState: State<MediaMetadataState>,
     mappedData: List<MediaItem<T>>,
@@ -292,6 +295,7 @@ private fun <T : Media> GridPinchZoomScope.MediaGridContentWithHeaders(
         ),
         headers = headers,
         state = gridState,
+        scrubState = scrubState,
     ) {
         val autoScrollSpeed = remember { mutableFloatStateOf(0f) }
         LaunchedEffect(autoScrollSpeed.floatValue) {
@@ -440,6 +444,8 @@ private fun <T : Media> GridPinchZoomScope.MediaGridContentWithHeaders(
                         allowSelection = allowSelection,
                         bigHeaders = bigHeaders,
                         onMediaClick = { media -> onMediaClick(media) },
+                        sharedTransitionScope = sharedTransitionScope,
+                        animatedContentScope = animatedContentScope,
                         modifier = Modifier
                             .then(
                                 if (canScroll) Modifier.animateItem(fadeInSpec = null)

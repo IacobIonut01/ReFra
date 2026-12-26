@@ -40,7 +40,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
-import androidx.compose.material3.surfaceColorAtElevation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -52,7 +51,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.heading
@@ -487,26 +485,7 @@ fun DateFormatContent(
                 onInfoClick = { showInfo = true },
             ) {
                 Column {
-                    Text(
-                        text = currentMillis.getDate(weeklyDateFormat),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier
-                            .background(
-                                Brush.verticalGradient(
-                                    listOf(
-                                        // 3.dp is the elevation the LargeTopAppBar use
-                                        MaterialTheme.colorScheme.surfaceColorAtElevation(
-                                            3.dp
-                                        ),
-                                        Color.Transparent
-                                    )
-                                )
-                            )
-                            .padding(horizontal = 16.dp)
-                            .padding(top = 24.dp, bottom = 24.dp)
-                            .fillMaxWidth()
-                    )
+                    DateFormatFloatingPill(currentMillis.getDate(weeklyDateFormat))
                     LazyVerticalGrid(
                         columns = GridCells.Fixed(gridColumns),
                         horizontalArrangement = Arrangement.spacedBy(1.dp),
@@ -531,26 +510,7 @@ fun DateFormatContent(
                 onInfoClick = { showInfo = true },
             ) {
                 Column {
-                    Text(
-                        text = currentMillis.getDate(defaultDateFormat),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier
-                            .background(
-                                Brush.verticalGradient(
-                                    listOf(
-                                        // 3.dp is the elevation the LargeTopAppBar use
-                                        MaterialTheme.colorScheme.surfaceColorAtElevation(
-                                            3.dp
-                                        ),
-                                        Color.Transparent
-                                    )
-                                )
-                            )
-                            .padding(horizontal = 16.dp)
-                            .padding(top = 24.dp, bottom = 24.dp)
-                            .fillMaxWidth()
-                    )
+                    DateFormatFloatingPill(currentMillis.getDate(defaultDateFormat))
                     LazyVerticalGrid(
                         columns = GridCells.Fixed(gridColumns),
                         horizontalArrangement = Arrangement.spacedBy(1.dp),
@@ -575,26 +535,7 @@ fun DateFormatContent(
                 onInfoClick = { showInfo = true },
             ) {
                 Column {
-                    Text(
-                        text = currentMillis.getDate(extendedDateFormat),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier
-                            .background(
-                                Brush.verticalGradient(
-                                    listOf(
-                                        // 3.dp is the elevation the LargeTopAppBar use
-                                        MaterialTheme.colorScheme.surfaceColorAtElevation(
-                                            3.dp
-                                        ),
-                                        Color.Transparent
-                                    )
-                                )
-                            )
-                            .padding(horizontal = 16.dp)
-                            .padding(top = 24.dp, bottom = 24.dp)
-                            .fillMaxWidth()
-                    )
+                    DateFormatFloatingPill(currentMillis.getDate(extendedDateFormat))
                     LazyVerticalGrid(
                         columns = GridCells.Fixed(gridColumns),
                         horizontalArrangement = Arrangement.spacedBy(1.dp),
@@ -784,6 +725,23 @@ private val DateFormatPreset.label
         DateFormatPreset.ISO_8601_DATE_TIME -> Res.string.date_format_preset_iso_date_time
         DateFormatPreset.RFC_3339 -> Res.string.date_format_preset_rfc_3339
     }
+
+/** The sample date as the grid's floating pill, so the preview matches the timeline. */
+@Composable
+private fun DateFormatFloatingPill(text: String) {
+    Box(Modifier.fillMaxWidth().padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            modifier = Modifier
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.8f))
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+        )
+    }
+}
 
 @Preview
 @Composable

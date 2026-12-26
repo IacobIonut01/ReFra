@@ -49,14 +49,14 @@ namespace {
 } // namespace
 
 extern "C" JNIEXPORT jboolean JNICALL
-Java_com_dot_gallery_feature_1node_presentation_edit_bake_NativeHeifEncoder_nativeSelfTest(JNIEnv *,
+Java_com_dot_gallery_feature_editor_bake_NativeHeifEncoder_nativeSelfTest(JNIEnv *,
                                                                                            jclass) {
     return JNI_TRUE;
 }
 
 // format: 0 = HEIC (HEVC/x265), 1 = AVIF (AV1/aom). Returns a handle or 0 on failure.
 extern "C" JNIEXPORT jlong JNICALL
-Java_com_dot_gallery_feature_1node_presentation_edit_bake_NativeHeifEncoder_nativeOpen(
+Java_com_dot_gallery_feature_editor_bake_NativeHeifEncoder_nativeOpen(
         JNIEnv *, jclass, jint fd, jint width, jint height,
         jint tileWidth, jint tileHeight, jint format, jint quality) {
     if (width <= 0 || height <= 0 || tileWidth <= 0 || tileHeight <= 0) return 0;
@@ -100,8 +100,12 @@ Java_com_dot_gallery_feature_1node_presentation_edit_bake_NativeHeifEncoder_nati
     err = heif_context_add_grid_image(
             enc->ctx, static_cast<uint32_t>(width), static_cast<uint32_t>(height),
             columns, rows, enc->options, &enc->grid);
+    // add_grid_image does not make the grid primary, so pitm would otherwise point at item 0.
+    if (err.code == heif_error_Ok && enc->grid != nullptr) {
+        err = heif_context_set_primary_image(enc->ctx, enc->grid);
+    }
     if (err.code != heif_error_Ok || enc->grid == nullptr) {
-        LOGE("add_grid_image failed: %s", err.message);
+        LOGE("add_grid_image/set_primary failed: %s", err.message);
         if (enc->options) heif_encoding_options_free(enc->options);
         heif_encoder_release(enc->encoder);
         heif_context_free(enc->ctx);
@@ -113,7 +117,7 @@ Java_com_dot_gallery_feature_1node_presentation_edit_bake_NativeHeifEncoder_nati
 }
 
 extern "C" JNIEXPORT jboolean JNICALL
-Java_com_dot_gallery_feature_1node_presentation_edit_bake_NativeHeifEncoder_nativeEncodeTile(
+Java_com_dot_gallery_feature_editor_bake_NativeHeifEncoder_nativeEncodeTile(
         JNIEnv *env, jclass, jlong ptr, jintArray argb, jint tileW, jint tileH, jint tileX,
         jint tileY) {
     auto *enc = reinterpret_cast<HeifGridEncoder *>(ptr);
@@ -179,7 +183,7 @@ Java_com_dot_gallery_feature_1node_presentation_edit_bake_NativeHeifEncoder_nati
 }
 
 extern "C" JNIEXPORT jboolean JNICALL
-Java_com_dot_gallery_feature_1node_presentation_edit_bake_NativeHeifEncoder_nativeFinish(
+Java_com_dot_gallery_feature_editor_bake_NativeHeifEncoder_nativeFinish(
         JNIEnv *, jclass, jlong ptr) {
     auto *enc = reinterpret_cast<HeifGridEncoder *>(ptr);
     if (enc == nullptr) return JNI_FALSE;
@@ -202,12 +206,12 @@ Java_com_dot_gallery_feature_1node_presentation_edit_bake_NativeHeifEncoder_nati
 #else // !HAVE_HEIFENC — stubs.
 
 extern "C" JNIEXPORT jboolean JNICALL
-Java_com_dot_gallery_feature_1node_presentation_edit_bake_NativeHeifEncoder_nativeSelfTest(JNIEnv*, jclass) { return JNI_FALSE; }
+Java_com_dot_gallery_feature_editor_bake_NativeHeifEncoder_nativeSelfTest(JNIEnv*, jclass) { return JNI_FALSE; }
 extern "C" JNIEXPORT jlong JNICALL
-Java_com_dot_gallery_feature_1node_presentation_edit_bake_NativeHeifEncoder_nativeOpen(JNIEnv*, jclass, jint, jint, jint, jint, jint, jint, jint) { return 0; }
+Java_com_dot_gallery_feature_editor_bake_NativeHeifEncoder_nativeOpen(JNIEnv*, jclass, jint, jint, jint, jint, jint, jint, jint) { return 0; }
 extern "C" JNIEXPORT jboolean JNICALL
-Java_com_dot_gallery_feature_1node_presentation_edit_bake_NativeHeifEncoder_nativeEncodeTile(JNIEnv*, jclass, jlong, jintArray, jint, jint, jint, jint) { return JNI_FALSE; }
+Java_com_dot_gallery_feature_editor_bake_NativeHeifEncoder_nativeEncodeTile(JNIEnv*, jclass, jlong, jintArray, jint, jint, jint, jint) { return JNI_FALSE; }
 extern "C" JNIEXPORT jboolean JNICALL
-Java_com_dot_gallery_feature_1node_presentation_edit_bake_NativeHeifEncoder_nativeFinish(JNIEnv*, jclass, jlong) { return JNI_FALSE; }
+Java_com_dot_gallery_feature_editor_bake_NativeHeifEncoder_nativeFinish(JNIEnv*, jclass, jlong) { return JNI_FALSE; }
 
 #endif // HAVE_HEIFENC

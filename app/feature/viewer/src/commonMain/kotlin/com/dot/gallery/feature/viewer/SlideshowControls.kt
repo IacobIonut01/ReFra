@@ -5,10 +5,6 @@
 
 package com.dot.gallery.feature.viewer
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
@@ -22,6 +18,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import com.dot.gallery.core.presentation.components.GallerySegmentedActionGroup
+import com.dot.gallery.core.presentation.components.overPhotoSurface
 import org.jetbrains.compose.resources.stringResource
 import com.dot.gallery.feature.viewer.generated.resources.Res
 import com.dot.gallery.feature.viewer.generated.resources.slideshow_exit
@@ -39,14 +37,9 @@ fun SlideshowControls(
     onNext: () -> Unit,
     onExit: () -> Unit,
 ) {
-    Row(
-        modifier = Modifier
-            .background(
-                color = Color.Black.copy(alpha = 0.5f),
-                shape = RoundedCornerShape(100)
-            )
-            .padding(horizontal = 8.dp, vertical = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    GallerySegmentedActionGroup(
+        surfaceModifier = Modifier.overPhotoSurface(RoundedCornerShape(100)),
+        segmentSize = 48.dp,
     ) {
         IconButton(onClick = onPrevious) {
             Icon(

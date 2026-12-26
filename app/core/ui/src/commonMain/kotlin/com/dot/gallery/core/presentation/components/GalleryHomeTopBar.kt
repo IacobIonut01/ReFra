@@ -181,12 +181,10 @@ fun GalleryHomeTopBar(
                 }
             }
             Spacer(Modifier.width(Spacing.Small))
-            Row(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(GalleryChrome.ToolbarCornerRadius))
-                    .testTag(GalleryHomeActionsTag),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(Spacing.Hairline),
+            GallerySegmentedActionGroup(
+                modifier = Modifier.testTag(GalleryHomeActionsTag),
+                surfaceModifier = Modifier.background(controlColor),
+                segmentSize = GalleryChrome.ToolbarButtonSize,
             ) {
                 val stepAside = revealing && revealState!!.expanded
                 actions.forEach { action ->
@@ -201,7 +199,6 @@ fun GalleryHomeTopBar(
                             IconButton(
                                 onClick = action.onClick,
                                 modifier = Modifier
-                                    .background(controlColor)
                                     .size(GalleryChrome.ToolbarButtonSize)
                                     .testTag(galleryHomeActionTag(action.key)),
                             ) {
@@ -234,9 +231,9 @@ fun GalleryHomeTopBar(
                     enter = fadeIn() + expandHorizontally(expandFrom = Alignment.Start),
                     exit = fadeOut() + shrinkHorizontally(shrinkTowards = Alignment.Start),
                 ) {
-                    Box(Modifier.background(controlColor)) { filter?.invoke() }
+                    Box { filter?.invoke() }
                 }
-                Box(Modifier.background(controlColor)) { menu() }
+                Box { menu() }
             }
         }
         if (revealState != null) {

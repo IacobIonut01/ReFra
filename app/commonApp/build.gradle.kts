@@ -17,7 +17,9 @@ plugins {
 kotlin {
     android {
         namespace = "com.dot.gallery"
-        compileSdk = 37
+        compileSdk {
+            version = release(37) { minorApiLevel = 2 }
+        }
         minSdk = 29
         // Android res/ support is opt-in on the KMP library — this owns the app's
         // resources (strings, drawables, xml) so its R class stays com.dot.gallery.R.
@@ -91,6 +93,8 @@ kotlin {
             api(libs.compose.activity)
             api(libs.compose.ui)
             api(libs.compose.ui.graphics)
+            api(libs.compose.foundation)
+            api(libs.compose.animation)
             api(libs.compose.ui.tooling.preview)
             api(libs.compose.material.icons.extended)
             api(libs.androidx.graphics.shapes)
@@ -144,6 +148,8 @@ kotlin {
             api(libs.androidx.media3.session)
             api(libs.androidx.media3.exoplayer.dash)
             api(libs.androidx.media3.exoplayer.hls)
+            api(libs.androidx.media3.inspector)
+            api(libs.androidx.media3.inspector.frame)
 
             api(libs.androidx.exifinterface)
             api(libs.metadata.extractor)
@@ -178,10 +184,6 @@ kotlin {
                 api(libs.retrofit)
                 api(libs.retrofit.kotlinx.serialization)
                 api(libs.retrofit.converter.gson)
-            }
-            if (includeSmb || includeNfs) {
-                api(libs.androidx.media3.inspector)
-                api(libs.androidx.media3.inspector.frame)
             }
             if (includeSmb) {
                 api(libs.smbj)
@@ -242,6 +244,9 @@ kotlin.sourceSets.getByName("androidMain").kotlin.apply {
 
 if (includeMaps) {
     kotlin.sourceSets.getByName("androidHostTest").kotlin.srcDir("src/mapsTest/kotlin")
+}
+if (includeNfs) {
+    kotlin.sourceSets.getByName("androidHostTest").kotlin.srcDir("src/nfsTest/kotlin")
 }
 
 // Room migration tests read schema JSONs from the test APK's assets via

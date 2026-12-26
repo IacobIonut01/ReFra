@@ -56,6 +56,11 @@ sealed class Screen(val route: String) {
         fun idAndCollectionSlideshow(id: Long, collectionId: Long) =
             "$route?mediaId=$id&collectionId=$collectionId&slideshow=true"
 
+        fun idAndMonth() = "$route?mediaId={mediaId}&monthKey={monthKey}&slideshow={slideshow}"
+
+        fun idAndMonth(id: Long, monthKey: Int, slideshow: Boolean = false) =
+            "$route?mediaId=$id&monthKey=$monthKey&slideshow=$slideshow"
+
         fun idAndPerson() = "$route?mediaId={mediaId}&configId={configId}&personId={personId}"
 
         fun idAndPerson(id: Long, configId: Long, personId: String) =
@@ -92,6 +97,13 @@ sealed class Screen(val route: String) {
                 "&gpsLocationNameCountry=${Uri.encode(gpsLocationNameCountry)}" +
                 "&latitude=${latitude?.toString().orEmpty()}&longitude=${longitude?.toString().orEmpty()}"
 
+    }
+
+    data object MonthHighlightsScreen : Screen("month_highlights_screen") {
+
+        fun route() = "$route?monthKey={monthKey}"
+
+        fun month(monthKey: Int) = "$route?monthKey=$monthKey"
     }
 
     data object TrashedScreen : Screen("trashed_screen")

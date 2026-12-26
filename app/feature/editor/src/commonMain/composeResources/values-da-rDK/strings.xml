@@ -65,4 +65,5 @@
     <string name="editor_mosaic_faces">Mosaikansigter</string>
     <string name="cutout_no_object">Der blev ikke registreret noget objekt ved langt tryk</string>
     <string name="cutout_init_failed">Det lykkedes ikke at initialisere udskæringsmotoren</string>
+    <string name="edited_folder_name">Redigeret</string>
 </resources>

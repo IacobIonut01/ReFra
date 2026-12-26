@@ -37,6 +37,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import com.dot.gallery.core.util.SdkCompat
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.withContext
 import kotlin.uuid.Uuid
 import javax.inject.Inject
@@ -48,6 +49,9 @@ import com.dot.gallery.feature.vault.generated.resources.Res
 import com.dot.gallery.feature.vault.generated.resources.vault_encrypt_failed
 import com.dot.gallery.feature.vault.generated.resources.vault_item_deleted
 import com.dot.gallery.feature.vault.generated.resources.vault_items_encrypted
+import com.dot.gallery.feature.vault.generated.resources.vault_restore_failed
+import com.dot.gallery.feature.vault.generated.resources.vault_restore_no_space
+import com.dot.gallery.feature.vault.generated.resources.vault_restored_count
 import com.dot.gallery.feature.vault.generated.resources.vault_restored_to
 import org.jetbrains.compose.resources.getString
 import com.dot.gallery.domain.model.createFromUri
@@ -280,24 +284,49 @@ open class VaultViewModel @Inject constructor(
         }
     }
 
-    fun restoreMedia(vault: Vault, media: UriMedia, onSuccess: () -> Unit) {
+    fun restoreMedia(vault: Vault, media: UriMedia, onSuccess: () -> Unit) =
+        restoreMedia(vault, listOf(media), onSuccess)
+
+    fun restoreMedia(vault: Vault, media: List<UriMedia>, onSuccess: () -> Unit) {
+        if (media.isEmpty()) return
         viewModelScope.launch(Dispatchers.IO) {
             val outcome = vaultRuntime.runVaultOp(
                 operation = VaultOp.DECRYPT,
-                media = listOf(media.uri),
+                media = media.map { it.uri },
                 vault = vault,
-                uniqueKey = "restore_${vault.uuid}_${media.id}_${System.currentTimeMillis()}"
+                uniqueKey = "restore_${vault.uuid}_${media.first().id}_${System.currentTimeMillis()}"
             )
-            if (outcome is VaultOpOutcome.Succeeded) {
-                val restoredPath = vaultRestoreRelativePath(
-                    mimeType = media.mimeType,
-                    originalRelativePath = media.relativePath,
-                    hasAllFilesAccess = SdkCompat.hasFullFileAccess
-                )
-                _userMessage.emit(
-                    getString(Res.string.vault_restored_to, 1, restoredPath)
-                )
-                withContext(Dispatchers.Main) { onSuccess() }
+            when (outcome) {
+                is VaultOpOutcome.Succeeded -> {
+                    val restored = outcome.succeededCount ?: media.size
+                    val restoredPaths = media.map {
+                        vaultRestoreRelativePath(
+                            mimeType = it.mimeType,
+                            originalRelativePath = it.relativePath,
+                            hasAllFilesAccess = SdkCompat.hasFullFileAccess
+                        )
+                    }.distinct()
+                    val restoredText = if (restoredPaths.size == 1) {
+                        getString(Res.string.vault_restored_to, restored, restoredPaths.single())
+                    } else {
+                        getString(Res.string.vault_restored_count, restored)
+                    }
+                    val failed = (media.size - restored).coerceAtLeast(0)
+                    val failedText = when {
+                        failed == 0 -> null
+                        outcome.outOfStorage -> getString(Res.string.vault_restore_no_space, failed)
+                        else -> getString(Res.string.vault_restore_failed, failed)
+                    }
+                    _userMessage.emit(listOfNotNull(restoredText, failedText).joinToString(" "))
+                    withContext(Dispatchers.Main) { onSuccess() }
+                }
+                VaultOpOutcome.OutOfStorage -> {
+                    _userMessage.emit(getString(Res.string.vault_restore_no_space, media.size))
+                }
+                VaultOpOutcome.Failed -> {
+                    _userMessage.emit(getString(Res.string.vault_restore_failed, media.size))
+                }
+                else -> { /* CANCELLED — ignore */ }
             }
         }
     }
@@ -332,7 +361,8 @@ open class VaultViewModel @Inject constructor(
 
     fun restoreVault(vault: Vault) {
         viewModelScope.launch(Dispatchers.IO) {
-            repository.restoreVault(vault)
+            val media = repository.getEncryptedMedia(vault).firstOrNull()?.data.orEmpty()
+            restoreMedia(vault, media) {}
         }
     }
 

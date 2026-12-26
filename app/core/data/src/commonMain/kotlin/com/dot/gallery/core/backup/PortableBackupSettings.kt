@@ -52,6 +52,7 @@ object PortableBackupSettings {
         "allow_blur",
         "auto_contrast",
         "disable_smoothing",
+        "viewer_raw_full_develop",
         "long_press_cutout",
         "old_navbar",
         "allow_vibrations",
@@ -83,7 +84,6 @@ object PortableBackupSettings {
         "timeline_month_highlights",
         "timeline_month_recaps",
         "timeline_header_places",
-        "timeline_floating_date_label",
         "vault_group_by_date",
         "cloud_archive_group_by_date",
         "location_group_by_date",
@@ -121,6 +121,7 @@ object PortableBackupSettings {
         "album_last_sort_obj",
         "album_last_view_obj",
         "album_custom_order",
+        "album_view_overrides",
         "album_media_sort_obj",
         "favorites_sort_obj",
         "slideshow_transition",
@@ -177,6 +178,11 @@ object PortableBackupSettings {
      * migrations can consume the value, but that are never written back out.
      */
     private val importOnlyNames = setOf("visual_search_position")
+
+    /** Settings the app no longer has; an older backup carrying one restores without an issue. */
+    private val retiredNames = setOf("timeline_floating_date_label")
+
+    fun isRetired(name: String): Boolean = name in retiredNames
 
     private val allowedTypes: Map<String, PortableSettingType> = buildMap {
         booleanNames.forEach { put(it, PortableSettingType.BOOLEAN) }

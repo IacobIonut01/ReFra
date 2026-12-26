@@ -65,4 +65,5 @@
     <string name="editor_mosaic_faces">Mozaïekgezichten</string>
     <string name="cutout_no_object">Er is geen object gedetecteerd bij lang indrukken</string>
     <string name="cutout_init_failed">Het initialiseren van de cutout-engine is mislukt</string>
+    <string name="edited_folder_name">Bewerkt</string>
 </resources>

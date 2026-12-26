@@ -65,4 +65,5 @@
     <string name="editor_mosaic_faces">मोज़ेक चेहरे</string>
     <string name="cutout_no_object">लंबे समय तक दबाने पर कोई वस्तु नहीं मिली।</string>
     <string name="cutout_init_failed">कटआउट इंजन प्रारंभ करने में विफल</string>
+    <string name="edited_folder_name">संपादित</string>
 </resources>

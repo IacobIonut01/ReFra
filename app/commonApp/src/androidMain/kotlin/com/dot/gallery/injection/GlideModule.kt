@@ -50,6 +50,7 @@ import com.dot.gallery.core.decoder.glide.PsdBitmapDecoder
 import com.dot.gallery.core.decoder.glide.Jp2BitmapDecoder
 import com.dot.gallery.core.decoder.glide.SvgBitmapDecoder
 import com.dot.gallery.core.decoder.glide.TiffMimeInputStreamDecoder
+import com.dot.gallery.core.decoder.glide.VideoFrameFallbackModelLoader
 import com.dot.gallery.core.decoder.glide.RawMimeInputStreamDecoder
 import com.dot.gallery.core.decoder.glide.StreamingEncryptedVideoFrameDecoder
 import java.io.File
@@ -103,7 +104,7 @@ class GlideModule: AppGlideModule() {
             CloudGlideModelLoader.Factory()
         )
 
-        // raw stream for >10-bit HEIF/AVIF media URIs, prepended ahead of Glide's
+        // raw stream for platform-undecodable HEIF/AVIF media URIs, prepended ahead of Glide's
         // built-in thumbnail/stream fetchers (MediaStoreThumbFetcher re-encodes a corrupt
         // platform thumbnail; UriLoader feeds raw bytes to platform StreamBitmapDecoder).
         // Deep-bit-depth streams continue to HeifBitmapDecoder below; everything else fails
@@ -125,7 +126,7 @@ class GlideModule: AppGlideModule() {
         )
 
         // persistent canonical-thumbnail store for software-decoded formats
-        // (JXL/PSD/JP2/TIFF/RAW/>10-bit HEIF). Prepended after MediaStoreThumbnailModelLoader so
+        // (JXL/PSD/JP2/TIFF/RAW/platform-undecodable HEIF). Prepended after MediaStoreThumbnailModelLoader so
         // it is checked first: those formats always fail the platform thumbnailer, and a stored
         // 512 px entry survives Glide disk-cache eviction — one decode per file per install.
         registry.prepend(
@@ -215,10 +216,10 @@ class GlideModule: AppGlideModule() {
         registry.prepend(
             InputStream::class.java,
             Bitmap::class.java,
-            JxlBitmapDecoder(pool)
+            JxlBitmapDecoder(pool, context.cacheDir)
         )
-        // software decode for >10-bit HEIF/AVIF (depth-gated inside handles, so
-        // <=10-bit streams still reach the platform decoders below). decode(Drawable) requests
+        // software decode for platform-undecodable HEIF/AVIF (gated inside handles, so
+        // streams the platform decodes still reach the platform decoders below). decode(Drawable) requests
         // never consult Bitmap decoders — the Drawable/BitmapDrawable and ParcelFileDescriptor
         // resource paths get their own twins so a platform ImageDecoder can't claim the bytes
         // first on any of them.
@@ -309,6 +310,12 @@ class GlideModule: AppGlideModule() {
             EncryptedMediaStream::class.java,
             Bitmap::class.java,
             EncryptedGenericImageDecoder(pool)
+        )
+        // Last resort for MediaStore videos every platform loader failed on; appended so it only runs after them.
+        registry.append(
+            Uri::class.java,
+            Bitmap::class.java,
+            VideoFrameFallbackModelLoader.Factory(context)
         )
     }
 

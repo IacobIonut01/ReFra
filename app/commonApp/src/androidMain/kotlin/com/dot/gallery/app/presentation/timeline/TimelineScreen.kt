@@ -144,8 +144,8 @@ fun TimelineScreen(
                 )
             )
         },
-        onPlayMonth = { month ->
-            eventHandler.navigate(Screen.MediaViewScreen.idAndAlbumSlideshow(month.firstMediaId, -1L))
+        onOpenMonth = { month ->
+            eventHandler.navigate(Screen.MonthHighlightsScreen.month(month.key))
         },
         selectionOverlay = { allMedia, selectedMediaList ->
             SelectionSheet(

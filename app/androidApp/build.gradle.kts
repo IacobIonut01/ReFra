@@ -64,7 +64,8 @@ val nativeStacks = listOf(
     Triple("HeifEncode", "build-heif-encode.sh", "heifenc"),
     Triple("Libraw", "build-libraw.sh", "rawcodec"),
     Triple("Jp2", "build-jp2.sh", "jp2codec"),
-    Triple("Zxing", "build-zxing.sh", "zxingcpp")
+    Triple("Zxing", "build-zxing.sh", "zxingcpp"),
+    Triple("Jxl", "build-jxl.sh", "jxlcodec")
 )
 val nativeAbiTaskSuffixes = mapOf(
     "arm64-v8a" to "Arm64V8a",
@@ -84,7 +85,11 @@ val nativeSourceOverrides = listOf(
     "LIBRAW_SOURCE_DIR",
     "LIBTIFF_SOURCE_DIR",
     "JP2FORANDROID_SOURCE_DIR",
-    "ZXING_CPP_SOURCE_DIR"
+    "ZXING_CPP_SOURCE_DIR",
+    "LIBJXL_SOURCE_DIR",
+    "LIBJXL_BROTLI_SOURCE_DIR",
+    "LIBJXL_HIGHWAY_SOURCE_DIR",
+    "LIBJXL_SKCMS_SOURCE_DIR"
 )
 // On Windows a bare "bash" resolves to C:\Windows\System32\bash.exe (the WSL launcher),
 // which cannot open a script at a Windows path. Prefer a real POSIX shell, and let
@@ -178,7 +183,9 @@ android {
     // The app shell's namespace — the bulk `com.dot.gallery` namespace (and its
     // R class) lives in :app:commonApp, which owns the app's sources and res.
     namespace = "com.dot.gallery.app"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) { minorApiLevel = 2 }
+    }
 
     // Native HEIC tiled decoder (libheif + libde265, built via CMake/NDK). Pinned to the latest
     // stable NDK r29 line and CMake 3.31.x. CMake 4.x is intentionally avoided because it drops
@@ -189,7 +196,7 @@ android {
         applicationId = "com.dot.gallery"
         minSdk = 29
         targetSdk = 37
-        versionCode = 60007
+        versionCode = 60009
         versionName = "6.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

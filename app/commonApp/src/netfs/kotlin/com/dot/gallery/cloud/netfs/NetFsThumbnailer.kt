@@ -9,23 +9,20 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.media.MediaMetadataRetriever
-import android.os.Handler
-import android.os.HandlerThread
-import androidx.annotation.OptIn
 import androidx.exifinterface.media.ExifInterface
-import androidx.media3.common.MediaItem
-import androidx.media3.common.util.UnstableApi
-import androidx.media3.inspector.frame.FrameExtractor
+import com.awxkee.jxlcoder.JxlCoder
 import com.dot.gallery.cloud.core.CloudTrace
 import com.dot.gallery.cloud.core.ThumbnailSize
-import com.google.common.util.concurrent.ListenableFuture
+import com.dot.gallery.core.decoder.JxlDecodePolicy
+import com.dot.gallery.core.decoder.NativeJxlDecoder
+import com.dot.gallery.core.decoder.SketchHeifDecoder
+import com.dot.gallery.core.decoder.format.HeifDecodeEngine
+import com.dot.gallery.core.decoder.format.ImageFormatSniffer
+import com.dot.gallery.core.decoder.media3VideoFrame
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.Executor
-import java.util.concurrent.TimeUnit
-import java.util.concurrent.atomic.AtomicReference
+import java.util.concurrent.Semaphore
 import com.dot.gallery.domain.uri.path
 import com.dot.gallery.cloud.image.firstAvailableVideoFrame
 
@@ -44,9 +41,8 @@ internal object NetFsThumbnailer {
     // round-trips per file — slow enough that OkHttp timed out and thumbnails came back blank.
     private const val READ_BUFFER_BYTES = 1024 * 1024
     private const val MEDIA3_FRAME_TIMEOUT_SECONDS = 15L
-    private val media3Thread by lazy { HandlerThread("NetFsMedia3Frame").apply { start() } }
-    private val media3Handler by lazy { Handler(media3Thread.looper) }
-    private val media3Executor by lazy { Executor { command -> media3Handler.post(command) } }
+    private const val SOFTWARE_CONCURRENT_DECODES = 2
+    private val softwareDecodePermits = Semaphore(SOFTWARE_CONCURRENT_DECODES)
 
     fun targetDimension(size: ThumbnailSize): Int =
         if (size == ThumbnailSize.THUMBNAIL) 256 else 1024
@@ -108,56 +104,14 @@ internal object NetFsThumbnailer {
             runCatching { retriever.release() }
         }
         val frame = platformFrame ?: CloudTrace.time("NetFsThumbnailer Media3 video frame") {
-            media3Frame(context, url)
+            media3VideoFrame(context, url, MEDIA3_FRAME_TIMEOUT_SECONDS)
         }
         return frame?.let { encode(scaleBitmap(it, targetDimension(size))) }
     }
 
-    @OptIn(UnstableApi::class)
-    private fun media3Frame(context: Context, url: String): Bitmap? {
-        val completed = CountDownLatch(1)
-        val result = AtomicReference<Bitmap?>()
-        val extractorRef = AtomicReference<FrameExtractor?>()
-        val futureRef = AtomicReference<ListenableFuture<FrameExtractor.Frame>?>()
-        if (!media3Handler.post {
-                try {
-                    val extractor = FrameExtractor.Builder(
-                        context.applicationContext,
-                        MediaItem.fromUri(url)
-                    ).build()
-                    extractorRef.set(extractor)
-                    val future = extractor.thumbnail
-                    futureRef.set(future)
-                    future.addListener(
-                        {
-                            result.set(runCatching { future.get().bitmap }.getOrNull())
-                            runCatching { extractorRef.getAndSet(null)?.close() }
-                            completed.countDown()
-                        },
-                        media3Executor
-                    )
-                } catch (_: Exception) {
-                    runCatching { extractorRef.getAndSet(null)?.close() }
-                    completed.countDown()
-                }
-            }) return null
-        val finished = try {
-            completed.await(MEDIA3_FRAME_TIMEOUT_SECONDS, TimeUnit.SECONDS)
-        } catch (_: InterruptedException) {
-            Thread.currentThread().interrupt()
-            false
-        }
-        if (!finished) {
-            media3Handler.post {
-                futureRef.getAndSet(null)?.cancel(true)
-                runCatching { extractorRef.getAndSet(null)?.close() }
-            }
-            return null
-        }
-        return result.get()
-    }
-
     private fun downscale(bytes: ByteArray, target: Int): ByteArray? {
+        if (SketchHeifDecoder.Factory.sniffHeifMimeType(bytes) != null) return downscaleHeif(bytes, target)
+        if (ImageFormatSniffer.isJxl(bytes, bytes.size)) return downscaleJxl(bytes, target)
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeStream(ByteArrayInputStream(bytes), null, bounds)
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
@@ -168,6 +122,58 @@ internal object NetFsThumbnailer {
         val decoded = BitmapFactory.decodeStream(ByteArrayInputStream(bytes), null, opts) ?: return null
         val scaled = scaleBitmap(decoded, target)
         return encode(scaled)
+    }
+
+    /**
+     * HEIF/AVIF originals go through [HeifDecodeEngine], which uses the platform only when it can
+     * decode the file and otherwise the bundled software coder. Each software decode of a
+     * multi-megapixel file holds hundreds of MB of native memory, so at most [SOFTWARE_CONCURRENT_DECODES]
+     * run at once across HEIF and JPEG XL; the loopback server handles each request on its own thread.
+     */
+    private fun downscaleHeif(bytes: ByteArray, target: Int): ByteArray? {
+        val decoded = runCatching {
+            softwareDecodePermits.acquire()
+            try {
+                HeifDecodeEngine.decode(bytes, target, target)
+            } finally {
+                softwareDecodePermits.release()
+            }
+        }.onFailure { CloudTrace.w("NetFsThumbnailer HEIF decode failed", it) }.getOrNull()
+        if (decoded == null) {
+            CloudTrace.d("NetFsThumbnailer HEIF decode returned no bitmap for ${CloudTrace.bytes(bytes.size.toLong())}")
+            return null
+        }
+        return encode(scaleBitmap(decoded, target))
+    }
+
+    private fun downscaleJxl(bytes: ByteArray, target: Int): ByteArray? {
+        val decoded = runCatching {
+            softwareDecodePermits.acquire()
+            try {
+                val nativeHeader = NativeJxlDecoder.probe(bytes)
+                val size = nativeHeader?.size ?: runCatching { JxlCoder.getSize(bytes) }.getOrNull()
+                    ?: return null
+                val scale = minOf(1f, target.toFloat() / maxOf(size.width, size.height))
+                val tw = maxOf(1, (size.width * scale).toInt())
+                val th = maxOf(1, (size.height * scale).toInt())
+                if (NativeJxlDecoder.isAvailable &&
+                    JxlDecodePolicy.shouldUseStreamingDecode(size.width, size.height, bytes.size.toLong(), target)
+                ) {
+                    NativeJxlDecoder.decodeSampled(bytes, tw, th, fastDc = target <= 512)
+                        ?: runCatching { JxlCoder.decodeSampled(bytes, tw, th) }.getOrNull()
+                } else {
+                    runCatching { JxlCoder.decodeSampled(bytes, tw, th) }.getOrNull()
+                        ?: NativeJxlDecoder.decodeSampled(bytes, tw, th, fastDc = target <= 512)
+                }
+            } finally {
+                softwareDecodePermits.release()
+            }
+        }.onFailure { CloudTrace.w("NetFsThumbnailer JXL decode failed", it) }.getOrNull()
+        if (decoded == null) {
+            CloudTrace.d("NetFsThumbnailer JXL decode returned no bitmap for ${CloudTrace.bytes(bytes.size.toLong())}")
+            return null
+        }
+        return encode(scaleBitmap(decoded, target))
     }
 
     private fun sampleSize(width: Int, height: Int, target: Int): Int {

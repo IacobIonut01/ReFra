@@ -227,7 +227,6 @@ fun TextRecognitionContent(
                 )
             }
             item(key = "actions") { TextRecognitionActionsBlock(status = status, actions = actions) }
-            item(key = "privacy") { HubPrivacyNote() }
         }
     }
 

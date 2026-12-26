@@ -14,10 +14,41 @@ import com.radzivon.bartoshyk.avif.coder.HeifCoder
 import com.radzivon.bartoshyk.avif.coder.PreferredColorConfig
 import com.radzivon.bartoshyk.avif.coder.ScaleMode
 import com.radzivon.bartoshyk.avif.coder.ScalingQuality
+import java.util.concurrent.Callable
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.FutureTask
+import java.util.zip.CRC32
 import kotlin.math.roundToInt
 import com.dot.gallery.core.util.and
 import com.dot.gallery.core.util.or
 import com.dot.gallery.domain.util.isHeif
+
+/** Output of [planSharedDecode]: the capped base to decode once, and the size to deliver. */
+data class SharedDecodePlan(val baseW: Int, val baseH: Int, val targetW: Int, val targetH: Int)
+
+/**
+ * Plans a request that is served from a shared base decode. The base is the original fitted into
+ * [edge]x[edge] (never upscaled); the target is the original fitted into [reqW]x[reqH] with the same
+ * rounding as [HardwareHeifDecoder]. Returns null when the request is unbounded, the original size
+ * is unknown, or the target does not fit inside the base (those keep the direct decode).
+ */
+fun planSharedDecode(origW: Int, origH: Int, reqW: Int, reqH: Int, edge: Int = SHARED_BASE_EDGE): SharedDecodePlan? {
+    if (reqW <= 0 || reqH <= 0 || origW <= 0 || origH <= 0) return null
+    val baseScale = minOf(edge.toFloat() / origW, edge.toFloat() / origH, 1f)
+    val baseW = (origW * baseScale).roundToInt().coerceAtLeast(1)
+    val baseH = (origH * baseScale).roundToInt().coerceAtLeast(1)
+    val fit = minOf(reqW.toFloat() / origW, reqH.toFloat() / origH, 1f)
+    val targetW = (origW * fit).roundToInt().coerceAtLeast(1)
+    val targetH = (origH * fit).roundToInt().coerceAtLeast(1)
+    if (targetW > baseW || targetH > baseH) return null
+    return SharedDecodePlan(baseW, baseH, targetW, targetH)
+}
+
+private const val SHARED_BASE_EDGE = 2048
+private const val SHARED_BASE_CACHE_SIZE = 2
+private const val FINGERPRINT_BYTES = 64 * 1024
+
+private data class SharedBaseKey(val length: Int, val headCrc: Long, val tailCrc: Long, val allowHdr: Boolean)
 
 
 /**
@@ -67,6 +98,92 @@ object HeifDecodeEngine {
      */
     fun decode(bytes: ByteArray, reqW: Int, reqH: Int, allowHdr: Boolean = false): Bitmap? {
         val size = getSize(bytes)
+        val plan = size?.let { planSharedDecode(it.width, it.height, reqW, reqH) }
+        if (plan != null) {
+            val baseHdr = allowHdr && !HeifBitstreamProbe.needsSoftwareDecode(bytes)
+            val key = fingerprint(bytes, baseHdr)
+            sharedBase(key, bytes, plan.baseW, plan.baseH, baseHdr)?.let { base ->
+                printDebug(
+                    TAG,
+                    "shared decode req=${reqW}x${reqH} base=${plan.baseW}x${plan.baseH}" +
+                        " -> ${plan.targetW}x${plan.targetH} allowHdr=$baseHdr"
+                )
+                return scaleBase(base, plan.targetW, plan.targetH)
+            }
+        }
+        return decodeDirect(bytes, reqW, reqH, allowHdr, size)
+    }
+
+    private val sharedBaseLock = Any()
+    private val sharedBases = object : LinkedHashMap<SharedBaseKey, Bitmap>(4, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<SharedBaseKey, Bitmap>?): Boolean =
+            size > SHARED_BASE_CACHE_SIZE
+    }
+    private val sharedBaseInFlight = ConcurrentHashMap<SharedBaseKey, FutureTask<Bitmap?>>()
+
+    private fun fingerprint(bytes: ByteArray, allowHdr: Boolean): SharedBaseKey {
+        val headLength = minOf(bytes.size, FINGERPRINT_BYTES)
+        val tailStart = maxOf(0, bytes.size - FINGERPRINT_BYTES)
+        val head = CRC32().apply { update(bytes, 0, headLength) }.value
+        val tail = CRC32().apply { update(bytes, tailStart, bytes.size - tailStart) }.value
+        return SharedBaseKey(bytes.size, head, tail, allowHdr)
+    }
+
+    /**
+     * Returns the capped base for [key], decoding it once when callers race: later callers wait on
+     * the in-flight decode. A base carrying a gain map is not shared (null), so callers decode directly.
+     */
+    private fun sharedBase(
+        key: SharedBaseKey,
+        bytes: ByteArray,
+        baseW: Int,
+        baseH: Int,
+        allowHdr: Boolean,
+    ): Bitmap? {
+        synchronized(sharedBaseLock) { sharedBases[key] }?.let { return it }
+        val task = FutureTask<Bitmap?>(Callable {
+            synchronized(sharedBaseLock) { sharedBases[key] } ?: decodeDirect(bytes, baseW, baseH, allowHdr, null)?.let { base ->
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && base.hasGainmap()) {
+                    null
+                } else {
+                    synchronized(sharedBaseLock) { sharedBases[key] = base }
+                    base
+                }
+            }
+        })
+        val running = sharedBaseInFlight.putIfAbsent(key, task)
+        if (running == null) {
+            try {
+                task.run()
+            } finally {
+                sharedBaseInFlight.remove(key, task)
+            }
+        }
+        return runCatching { (running ?: task).get() }
+            .onFailure { printError(TAG, "shared base decode failed: ${it.message}") }
+            .getOrNull()
+    }
+
+    /** New bitmap of [tw]x[th] from [base], halving first so the final filter step stays sharp. */
+    private fun scaleBase(base: Bitmap, tw: Int, th: Int): Bitmap {
+        val src = if (base.config == Bitmap.Config.HARDWARE) base.copy(Bitmap.Config.ARGB_8888, false) else base
+        var current = src
+        while (current.width / 2 >= tw && current.height / 2 >= th) {
+            val next = Bitmap.createScaledBitmap(current, current.width / 2, current.height / 2, true)
+            if (current !== src) current.recycle()
+            current = next
+        }
+        val out = if (current.width == tw && current.height == th) {
+            current.copy(current.config ?: Bitmap.Config.ARGB_8888, false)
+        } else {
+            Bitmap.createScaledBitmap(current, tw, th, true)
+        }
+        if (current !== src) current.recycle()
+        if (src !== base) src.recycle()
+        return out
+    }
+
+    private fun decodeDirect(bytes: ByteArray, reqW: Int, reqH: Int, allowHdr: Boolean, size: Size?): Bitmap? {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             HardwareHeifDecoder.decode(bytes, reqW, reqH, allowHdr)?.let {
                 printDebug(

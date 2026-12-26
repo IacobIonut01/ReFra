@@ -51,6 +51,12 @@ class InsightController<T>(
             size > cacheSize
     }
 
+    // Keys the person swiped away this session, capped like the result cache.
+    private val dismissed = object : LinkedHashMap<InsightKey, Unit>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<InsightKey, Unit>?) =
+            size > cacheSize
+    }
+
     private var job: Job? = null
     private var jobKey: InsightKey? = null
     private var generation = 0L
@@ -74,10 +80,17 @@ class InsightController<T>(
     fun request(key: InsightKey, target: T, trigger: InsightTrigger) {
         synchronized(lock) {
             if (disposed) return
+            // Asking for it again is the one way back from a swipe; automatic passes never revive it.
+            if (trigger == InsightTrigger.MANUAL) dismissed.remove(key)
+            if (key in dismissed) {
+                cancelLocked()
+                _state.value = stateFor(key, cache[key].orEmpty())
+                return
+            }
             val cached = cache[key]
             if (cached != null) {
                 cancelLocked()
-                _state.value = InsightState(key, cached)
+                _state.value = stateFor(key, cached)
                 if (trigger == InsightTrigger.MANUAL && cached.isEmpty()) _nothingFound.tryEmit(key)
                 return
             }
@@ -111,6 +124,21 @@ class InsightController<T>(
         }
     }
 
+    /**
+     * The person swiped [key]'s insight away. It stays hidden for the session, also when the photo
+     * is revisited, until a manual request asks for it again. A running scan for it is stopped.
+     */
+    fun dismiss(key: InsightKey) {
+        synchronized(lock) {
+            if (disposed) return
+            dismissed[key] = Unit
+            if (_state.value.key == key) {
+                cancelLocked()
+                _state.value = stateFor(key, _state.value.insights)
+            }
+        }
+    }
+
     /** Stops any scan and clears what is shown (page left, setting turned off, cutout started). */
     fun clear() {
         synchronized(lock) {
@@ -124,7 +152,7 @@ class InsightController<T>(
         synchronized(lock) {
             val key = _state.value.key
             cancelLocked()
-            _state.value = InsightState(key, key?.let { cache[it] }.orEmpty())
+            _state.value = if (key == null) InsightState() else stateFor(key, cache[key].orEmpty())
         }
     }
 
@@ -154,12 +182,15 @@ class InsightController<T>(
         synchronized(lock) {
             if (disposed || myGeneration != generation) return
             if (cacheResult) cache[key] = found
-            _state.value = InsightState(key, found)
+            _state.value = stateFor(key, found)
             jobKey = null
             job = null
             if (manual && found.isEmpty()) _nothingFound.tryEmit(key)
         }
     }
+
+    private fun stateFor(key: InsightKey, insights: List<Insight>) =
+        InsightState(key, insights, dismissed = key in dismissed)
 
     private fun cancelLocked() {
         generation++

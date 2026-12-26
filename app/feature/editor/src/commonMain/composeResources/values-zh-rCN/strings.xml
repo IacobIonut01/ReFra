@@ -65,4 +65,5 @@
     <string name="editor_mosaic_faces">马赛克人脸</string>
     <string name="cutout_no_object">长按时未检测到任何对象</string>
     <string name="cutout_init_failed">无法初始化剪切引擎</string>
+    <string name="edited_folder_name">已编辑</string>
 </resources>

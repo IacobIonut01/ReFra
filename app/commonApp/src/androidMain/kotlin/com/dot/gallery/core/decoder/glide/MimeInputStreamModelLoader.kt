@@ -68,7 +68,7 @@ class MimeInputStreamModelLoader(
                 // providers can also report HEIF/AVIF under a missing/generic MIME
                 // (null, application/octet-stream) — without the header peek the dedicated HEIF
                 // decoders decline and the file falls through to platform decode paths, which
-                // silently corrupt >10-bit streams. An ftyp-brand sniff re-routes them.
+                // silently corrupt platform-undecodable streams. An ftyp-brand sniff re-routes them.
                 var effectiveMime = mime
                 if (RawMime.isCameraRaw(mime) || TiffMime.isTiff(mime) || isGenericMime(mime)) {
                     val buffered = if (s.markSupported()) s else BufferedInputStream(s)

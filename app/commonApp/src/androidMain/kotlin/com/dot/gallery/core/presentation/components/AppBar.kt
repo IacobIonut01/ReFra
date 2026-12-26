@@ -17,9 +17,8 @@ import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.core.ExperimentalDeferredTransitionApi
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.rememberTransition
+import androidx.compose.animation.core.rememberDeferredTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
@@ -124,7 +123,6 @@ internal fun navigationRailSlideOffset(
 
 private val SettingsHubMinWidth = 280.dp
 private val SettingsPageMinWidth = 360.dp
-private val SettingsSplitMinContentWidth = 720.dp
 
 /** Immersive routes take the whole window: no rail, and no gallery pane beside them. */
 internal fun isImmersiveRoute(route: String): Boolean {
@@ -205,7 +203,6 @@ const val AppBarOverlayContentTag = "AppBarContainer.Overlay"
 @OptIn(
     ExperimentalMaterial3WindowSizeClassApi::class,
     ExperimentalSharedTransitionApi::class,
-    ExperimentalDeferredTransitionApi::class,
 )
 @Stable
 @Composable
@@ -296,7 +293,7 @@ fun AppBarContainer(
     val backStack by navController.currentBackStack.collectAsState()
     val inSettings = backStack.any { it.destination.route == Screen.SettingsScreen() }
     val settingsSplit = floatingRail && inSettings &&
-        windowWidth - GalleryChrome.RailWidth >= SettingsSplitMinContentWidth
+        settingsSplitFits(windowWidth - GalleryChrome.RailWidth, with(density) { window.height.toDp() })
     // The list can be resized like the gallery pane; the page always keeps a usable width.
     var savedHubWidth by rememberPreference(SettingsKeys.settingsPaneWidth)
     var draggedHubWidth by remember { mutableStateOf<Dp?>(null) }
@@ -325,7 +322,7 @@ fun AppBarContainer(
     if (overlayVisibilityState.targetState != overlayVisible) {
         overlayVisibilityState.animateTo(overlayVisible)
     }
-    val overlayTransition = rememberTransition(overlayVisibilityState)
+    val overlayTransition = rememberDeferredTransition(overlayVisibilityState)
     val viewerAnimationsEnabled by rememberSharedElements()
     val overlayActive =
         overlayVisibilityState.currentState || overlayVisibilityState.targetState

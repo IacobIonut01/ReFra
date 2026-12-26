@@ -48,6 +48,7 @@ internal data class ParsedMediaViewerRoute(
     val category: String?,
     val categoryId: Long?,
     val collectionId: Long?,
+    val monthKey: Int?,
     val configId: Long?,
     val personId: String?,
     val city: String?,
@@ -80,6 +81,7 @@ internal fun parseMediaViewerRoute(route: String): ParsedMediaViewerRoute {
         category = query["category"],
         categoryId = query["categoryId"]?.toLongOrNull(),
         collectionId = query["collectionId"]?.toLongOrNull(),
+        monthKey = query["monthKey"]?.toIntOrNull(),
         configId = query["configId"]?.toLongOrNull(),
         personId = query["personId"],
         city = query["gpsLocationNameCity"],
@@ -161,6 +163,26 @@ fun MediaViewerOverlayHost(
             val searchState = injectViewModel<SearchViewModel> {searchViewModel}
                 .searchResultsState.collectAsStateWithLifecycle()
             val mediaState = rememberUpdatedState(searchState.value.viewerResults)
+            OverlayMediaViewer(
+                args = args,
+                controller = controller,
+                mediaState = mediaState,
+                metadataState = metadataState,
+                albumsState = albumsState,
+                vaultState = vaultState,
+                paddingValues = paddingValues,
+                allowBlur = allowBlur,
+                toggleRotate = toggleRotate,
+                sharedTransitionScope = sharedTransitionScope,
+                animatedVisibilityScope = animatedVisibilityScope,
+                dismissBridge = dismissBridge,
+            )
+        }
+        args.monthKey != null -> {
+            val distributor = LocalMediaDistributor.current
+            val monthKey = args.monthKey
+            val mediaFlow = remember(monthKey) { distributor.monthMediaFlow(monthKey) }
+            val mediaState = mediaFlow.collectAsStateWithLifecycle(com.dot.gallery.domain.model.MediaState())
             OverlayMediaViewer(
                 args = args,
                 controller = controller,

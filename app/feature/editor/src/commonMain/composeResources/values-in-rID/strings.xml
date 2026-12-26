@@ -65,4 +65,5 @@
     <string name="editor_mosaic_faces">Wajah-wajah mosaik</string>
     <string name="cutout_no_object">Tidak ada objek yang terdeteksi saat ditekan lama</string>
     <string name="cutout_init_failed">Gagal menginisialisasi mesin pemotongan</string>
+    <string name="edited_folder_name">Diedit</string>
 </resources>

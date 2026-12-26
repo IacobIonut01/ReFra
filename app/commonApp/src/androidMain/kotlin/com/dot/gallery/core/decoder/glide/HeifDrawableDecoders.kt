@@ -19,13 +19,13 @@ import java.io.FileInputStream
 import java.io.InputStream
 
 /**
- * software decoders for >10-bit HEIF/AVIF on the Drawable-producing resource paths.
+ * software decoders for platform-undecodable HEIF/AVIF on the Drawable-producing resource paths.
  *
  * `decode(Drawable)` requests (what the grid uses for `.avif`) never consult `Bitmap` resource
  * decoders — Glide picks a `* -> Drawable`/`BitmapDrawable` decode path first, whose built-in
- * platform decoder corrupts >10-bit streams. These depth-gated twins claim the same bytes the
- * platform can't handle and decode through HeifCoder; <=10-bit streams decline and keep the
- * platform path.
+ * platform decoder corrupts or fails on these streams. These twins claim the same bytes the
+ * platform can't handle (see [HeifBitstreamProbe.platformDecodes]) and decode through HeifCoder;
+ * streams the platform decodes decline and keep the platform path.
  */
 private fun HeifCoder.decodeDeepHeif(source: ByteArray, width: Int, height: Int): Bitmap? {
     val size = getSize(source) ?: return null

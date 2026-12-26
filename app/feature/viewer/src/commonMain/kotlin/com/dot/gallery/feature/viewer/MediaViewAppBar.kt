@@ -117,6 +117,9 @@ fun MediaViewAppBar(
     onCancelVisualSearch: () -> Unit = {},
     // "Scan for codes" when code scanning runs only on request; first in the trailing group.
     scanButton: @Composable ((followTheme: Boolean) -> Unit)? = null,
+    // RAW preview / Full RAW switch pill under the date; hidden while zoomed or locked.
+    rawSwitch: @Composable (() -> Unit)? = null,
+    isZoomed: Boolean = false,
     topEndAction: @Composable ((followTheme: Boolean) -> Unit)? = null,
     castBanner: @Composable (() -> Unit)? = null
 ) {
@@ -332,6 +335,14 @@ fun MediaViewAppBar(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+            }
+            AnimatedVisibility(
+                visible = rawSwitch != null && !isLocked && !isZoomed,
+                enter = innerEnter,
+                exit = innerExit,
+                modifier = Modifier.graphicsLayer { alpha = topExtrasAlpha() }
+            ) {
+                rawSwitch?.invoke()
             }
             AnimatedVisibility(
                 visible = showRotationHelper.value && !isLocked,

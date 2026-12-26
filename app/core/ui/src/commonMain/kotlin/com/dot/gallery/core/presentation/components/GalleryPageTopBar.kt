@@ -156,12 +156,12 @@ fun GalleryPageTopBar(
                 }
             }
             if (actions != null) {
-                Row(
-                    modifier = Modifier.clip(RoundedCornerShape(GalleryChrome.ToolbarCornerRadius)),
-                    horizontalArrangement = Arrangement.spacedBy(Spacing.Hairline),
-                    verticalAlignment = Alignment.CenterVertically,
-                    content = actions,
-                )
+                GallerySegmentedActionGroup(
+                    surfaceModifier = Modifier.background(chromeColor),
+                    segmentSize = GalleryChrome.ToolbarButtonSize,
+                ) {
+                    ActionGroupRowScope.actions()
+                }
             }
         }
     }
@@ -191,10 +191,15 @@ fun GalleryPageTopBarAction(
     /** Icon colour; unspecified uses the bar's icon colour. Set it for a toggled-on state. */
     tint: Color = Color.Unspecified,
 ) {
+    // Inside a connected group the group paints the surface; a lone action keeps its own.
+    val inGroup = LocalActionSegmentSize.current != null
     Box(
         modifier = modifier
             .size(GalleryChrome.ToolbarButtonSize)
-            .background(LocalTopBarChromeColor.current ?: MaterialTheme.colorScheme.surfaceContainerHigh),
+            .then(
+                if (inGroup) Modifier
+                else Modifier.background(LocalTopBarChromeColor.current ?: MaterialTheme.colorScheme.surfaceContainerHigh)
+            ),
         contentAlignment = Alignment.Center,
     ) {
         IconButton(onClick = onClick, enabled = enabled) {

@@ -78,6 +78,7 @@ import androidx.compose.ui.unit.dp
 import com.dot.gallery.core.Constants.albumCellsList
 import com.dot.gallery.core.presentation.components.GalleryFilterChip
 import com.dot.gallery.core.presentation.components.GridPinchZoomLayout
+import com.dot.gallery.core.presentation.components.GridPinchZoomScope
 import com.dot.gallery.core.presentation.components.rememberGridPinchZoomState
 import com.dot.gallery.core.presentation.components.GalleryPageTopBar
 import com.dot.gallery.core.presentation.components.GalleryPageTopBarAction
@@ -147,6 +148,8 @@ import org.jetbrains.compose.resources.stringResource
 import androidx.compose.runtime.CompositionLocalProvider
 import com.dot.gallery.core.presentation.components.rememberScrolledUnderTopBar
 import com.dot.gallery.core.presentation.util.LocalHazeState
+import com.dot.gallery.core.ui.util.shimmerLoading
+import com.dot.gallery.core.ui.util.supportsLoadingShimmer
 import dev.chrisbanes.haze.HazePerformanceMode
 import dev.chrisbanes.haze.LocalHazePerformanceMode
 import dev.chrisbanes.haze.hazeSource
@@ -198,7 +201,7 @@ fun CategoriesContent(
     }
     val thumbnails = remember(state.mediaState.media) { state.mediaState.media.associateBy { it.id } }
     val categories = state.categoriesWithCount
-    val showEmpty = categories.isEmpty() && !state.mediaState.isLoading
+    val showEmpty = !state.isLoading && categories.isEmpty()
     LaunchedEffect(categories.isNotEmpty()) {
         if (categories.isNotEmpty()) addingSuggestions = false
     }
@@ -210,11 +213,11 @@ fun CategoriesContent(
             CompositionLocalProvider(LocalHazePerformanceMode provides HazePerformanceMode.Performance) {
             GalleryPageTopBar(
                 title = stringResource(Res.string.categories),
-                count = categories.size.takeIf { it > 0 }?.toString(),
+                count = if (state.isLoading) null else categories.size.takeIf { it > 0 }?.toString(),
                 hazeState = hazeState,
                 // Only the category grid scrolls; the model and empty states sit still.
                 scrolled = gridScrolled && !state.needsSearchModel && !showEmpty,
-                actions = if (state.needsSearchModel || showEmpty) null else {
+                actions = if (state.isLoading || state.needsSearchModel || showEmpty) null else {
                     {
                         GalleryPageTopBarAction(
                             icon = Icons.Outlined.Add,
@@ -235,6 +238,12 @@ fun CategoriesContent(
                 onSetUp = actions.onSetUpSmartSearch,
                 modifier = Modifier.padding(padding),
             )
+            state.isLoading -> GridPinchZoomLayout(
+                state = pinchState,
+                indicatorTopPadding = padding.calculateTopPadding() + 16.dp,
+            ) {
+                CategoriesLoadingGrid(padding = padding)
+            }
             showEmpty -> EmptyCategories(
                 state = state,
                 adding = addingSuggestions,
@@ -429,6 +438,63 @@ fun CategoriesContent(
             },
             onDismiss = { deleteCategoryId = null },
         )
+    }
+}
+
+@Composable
+private fun GridPinchZoomScope.CategoriesLoadingGrid(padding: PaddingValues) {
+    val layoutDirection = LocalLayoutDirection.current
+    val placeholder = MaterialTheme.colorScheme.surfaceVariant
+    LazyVerticalGrid(
+        state = gridState,
+        columns = gridCells,
+        userScrollEnabled = false,
+        modifier = Modifier
+            .fillMaxSize()
+            .then(if (supportsLoadingShimmer) Modifier.shimmerLoading() else Modifier),
+        contentPadding = PaddingValues(
+            start = padding.calculateStartPadding(layoutDirection) + 16.dp,
+            end = padding.calculateEndPadding(layoutDirection) + 16.dp,
+            top = padding.calculateTopPadding() + 8.dp,
+            bottom = padding.calculateBottomPadding() + 32.dp,
+        ),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        fullSpan("loading_header") {
+            Box(
+                modifier = Modifier
+                    .padding(top = 12.dp, bottom = 8.dp)
+                    .size(width = 120.dp, height = 24.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(placeholder),
+            )
+        }
+        items(9) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(1f)
+                        .clip(RoundedCornerShape(24.dp))
+                        .background(placeholder),
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(0.7f)
+                        .height(14.dp)
+                        .clip(RoundedCornerShape(7.dp))
+                        .background(placeholder),
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(0.4f)
+                        .height(12.dp)
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(placeholder),
+                )
+            }
+        }
     }
 }
 

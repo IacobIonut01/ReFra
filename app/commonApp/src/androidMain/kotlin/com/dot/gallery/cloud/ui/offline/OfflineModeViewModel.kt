@@ -18,8 +18,12 @@ import com.dot.gallery.data.dao.CloudServerConfigDao
 import com.dot.gallery.data.entity.CloudMediaEntity
 import com.dot.gallery.data.entity.CloudOfflinePinEntity
 import com.dot.gallery.cloud.offline.CacheAssetRef
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -127,6 +131,28 @@ class OfflineModeViewModel @Inject constructor(
     private val _sizes = MutableStateFlow(CacheSizes())
     private val _downloadInfo = MutableStateFlow(DownloadInfo())
 
+    private val sizeRefresher = ConflatedRefresher<CacheSizes>(
+        scope = viewModelScope,
+        minIntervalMillis = SIZE_REFRESH_MIN_INTERVAL_MILLIS,
+        compute = {
+            withContext(Dispatchers.IO) {
+                val mediaByAccount = cloudMediaDao.getAllAsync().groupBy { it.serverConfigId }
+                val perAccount = mediaByAccount.mapValues { (_, list) ->
+                    cache.sizeForAssets(list.map { it.toRef() })
+                }
+                val coverage = mediaByAccount.mapValues { (_, list) ->
+                    val refs = list.map { it.toRef() }
+                    OfflineCoverage(
+                        downloadedVariants = cache.pinnedVariantCount(refs, OFFLINE_SIZE_LABELS),
+                        totalVariants = refs.size * OFFLINE_SIZE_LABELS.size
+                    )
+                }
+                CacheSizes(cache.autoSizeBytes(), cache.pinnedSizeBytes(), perAccount, coverage)
+            }
+        },
+        onResult = { _sizes.value = it },
+    )
+
     private val _accountSheet = MutableStateFlow<AccountCacheSheetState?>(null)
     val accountSheet: StateFlow<AccountCacheSheetState?> = _accountSheet.asStateFlow()
     private var sheetJob: Job? = null
@@ -183,22 +209,7 @@ class OfflineModeViewModel @Inject constructor(
     }
 
     fun refreshSizes() {
-        viewModelScope.launch {
-            _sizes.value = withContext(Dispatchers.IO) {
-                val mediaByAccount = cloudMediaDao.getAllAsync().groupBy { it.serverConfigId }
-                val perAccount = mediaByAccount.mapValues { (_, list) ->
-                    cache.sizeForAssets(list.map { it.toRef() })
-                }
-                val coverage = mediaByAccount.mapValues { (_, list) ->
-                    val refs = list.map { it.toRef() }
-                    OfflineCoverage(
-                        downloadedVariants = cache.pinnedVariantCount(refs, OFFLINE_SIZE_LABELS),
-                        totalVariants = refs.size * OFFLINE_SIZE_LABELS.size
-                    )
-                }
-                CacheSizes(cache.autoSizeBytes(), cache.pinnedSizeBytes(), perAccount, coverage)
-            }
-        }
+        sizeRefresher.request()
     }
 
     private fun observeDownload() {
@@ -406,5 +417,38 @@ class OfflineModeViewModel @Inject constructor(
 
     private companion object {
         val OFFLINE_SIZE_LABELS = listOf("thumbnail", "preview")
+        const val SIZE_REFRESH_MIN_INTERVAL_MILLIS = 1_000L
+    }
+}
+
+/**
+ * Runs [compute] on one long-lived consumer: requests arriving while a compute is running collapse
+ * into a single follow-up compute, and computes start no more often than every [minIntervalMillis].
+ */
+internal class ConflatedRefresher<T>(
+    scope: CoroutineScope,
+    private val minIntervalMillis: Long,
+    private val compute: suspend () -> T,
+    private val onResult: (T) -> Unit,
+) {
+    private val requests = Channel<Unit>(Channel.CONFLATED)
+
+    init {
+        scope.launch {
+            for (ignored in requests) {
+                try {
+                    onResult(compute())
+                } catch (cancellation: CancellationException) {
+                    throw cancellation
+                } catch (throwable: Throwable) {
+                    printWarn("cloud.offline", "offline cache size refresh failed: $throwable")
+                }
+                delay(minIntervalMillis)
+            }
+        }
+    }
+
+    fun request() {
+        requests.trySend(Unit)
     }
 }

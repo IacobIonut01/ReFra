@@ -32,6 +32,8 @@ data class CategoriesState(
      * [CategoriesActions.onCoverPickerChanged]); null while they load.
      */
     val coverCandidates: List<UriMedia>? = null,
+    /** Categories or their thumbnails are still arriving, so an empty list means nothing yet. */
+    val isLoading: Boolean = false,
 ) {
     /** Categories can't be scored without an installed search model. */
     val needsSearchModel: Boolean

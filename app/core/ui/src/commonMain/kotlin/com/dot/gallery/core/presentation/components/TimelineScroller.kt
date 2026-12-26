@@ -14,6 +14,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -42,8 +46,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import com.dot.gallery.core.presentation.util.LocalHazeState
+import com.dot.gallery.core.presentation.util.hazeEffectScaled
+import dev.chrisbanes.haze.blur.materials.HazeMaterials
+import kotlin.math.roundToInt
 import com.dot.gallery.core.ui.generated.resources.timeline_month_items
 import com.dot.gallery.core.ui.generated.resources.timeline_summary_separator
 import com.dot.gallery.domain.util.getUri
@@ -121,65 +132,6 @@ fun rememberScrubImageGate(): Boolean {
 }
 
 private class ScrubImageGate(var deferred: Boolean)
-
-/**
- * Precomputed, binary-searchable mapping from a [androidx.compose.foundation.lazy.grid.LazyGridState]
- * item index to a human readable timeline label (month, plus year for past years).
- *
- * Built once per [mappedData] change instead of walking the list / formatting dates every
- * frame, which is what made the old indicator stutter during fast scroll.
- */
-@Stable
-class MonthSegments (
-    private val starts: IntArray,
-    private val labels: Array<String>,
-    /** `year * 100 + month` of each segment (see [monthKeyOf]). */
-    private val keys: IntArray = IntArray(starts.size),
-) {
-    /** Item indices where each month begins; the scrollbar uses these to snap drags to months. */
-    val snapIndices: IntArray get() = starts
-
-    fun labelAt(index: Int): String? = segmentAt(index)?.let { labels[it] }
-
-    fun keyAt(index: Int): Int? = segmentAt(index)?.let { keys[it] }
-
-    /** The item index a month starts at, or null when the month isn't in this grid. */
-    fun startOf(monthKey: Int): Int? {
-        val segment = keys.indexOf(monthKey)
-        return if (segment >= 0) starts[segment] else null
-    }
-
-    /** Each year with the item index of its first month, in grid order. */
-    fun yearStarts(): List<Pair<Int, Int>> {
-        val result = ArrayList<Pair<Int, Int>>()
-        var lastYear = Int.MIN_VALUE
-        for (i in keys.indices) {
-            val year = keys[i] / 100
-            if (year != lastYear) {
-                lastYear = year
-                result.add(year to starts[i])
-            }
-        }
-        return result
-    }
-
-    private fun segmentAt(index: Int): Int? {
-        if (starts.isEmpty()) return null
-        var lo = 0
-        var hi = starts.size - 1
-        var result = 0
-        while (lo <= hi) {
-            val mid = (lo + hi) ushr 1
-            if (starts[mid] <= index) {
-                result = mid
-                lo = mid + 1
-            } else {
-                hi = mid - 1
-            }
-        }
-        return result
-    }
-}
 
 /**
  * Builds month segments over an abstract list of grid entries, in the grid's own
@@ -260,6 +212,17 @@ fun <T : Media> rememberMonthSegments(
  * collapse several media into one grid item, so the two index spaces have different scales).
  */
 @Composable
+fun <T : Media> rememberMosaicDisplayItems(
+    mappedData: List<MediaItem<T>>,
+    columns: Int,
+    allowHeaders: Boolean,
+): List<MosaicDisplayItem<T>> = remember(mappedData, allowHeaders, columns) {
+    val items = if (allowHeaders) mappedData
+    else mappedData.fastFilter { it is MediaItem.MediaViewItem<*> }
+    buildMosaicDisplayItems(items, columns)
+}
+
+@Composable
 fun <T : Media> rememberMosaicMonthSegments(
     mappedData: List<MediaItem<T>>,
     columns: Int,
@@ -267,11 +230,7 @@ fun <T : Media> rememberMosaicMonthSegments(
     leadingItemCount: Int = 0,
     dateSource: TimelineDateSource = TimelineDateSource.CAPTURE_TIME,
 ): MonthSegments {
-    val displayItems = remember(mappedData, allowHeaders, columns) {
-        val items = if (allowHeaders) mappedData
-        else mappedData.fastFilter { it is MediaItem.MediaViewItem<*> }
-        buildMosaicDisplayItems(items, columns)
-    }
+    val displayItems = rememberMosaicDisplayItems(mappedData, columns, allowHeaders)
     return remember(displayItems, leadingItemCount, dateSource) {
         buildMonthSegments(
             count = displayItems.size,
@@ -313,6 +272,10 @@ fun <T : Media> rememberScrollbarSettings(
     return remember(headers, enabled) { timelineScrollbarSettings(enabled) }
 }
 
+/** A [TimelineScrubState] owned by a page, shared by its scroller and the floating date label. */
+@Composable
+fun rememberTimelineScrubState(): TimelineScrubState = remember { TimelineScrubState() }
+
 @Composable
 fun <T : Media> TimelineScroller(
     state: LazyGridState,
@@ -321,6 +284,7 @@ fun <T : Media> TimelineScroller(
     headers: List<MediaItem.Header<T>>,
     settings: ScrollbarSettings = rememberScrollbarSettings(headers),
     snapScrollOffset: Int = 0,
+    scrubState: TimelineScrubState? = null,
     content: @Composable () -> Unit
 ) {
     val decorations = LocalTimelineDecorations.current
@@ -332,14 +296,13 @@ fun <T : Media> TimelineScroller(
         segments.startOf(key)?.let { state.scrollToItem(it) }
         signals.pendingMonthJump = null
     }
-    val scrub = remember { TimelineScrubState() }
+    val scrub = scrubState ?: remember { TimelineScrubState() }
     if (!settings.enabled) content()
     else Box {
         CompositionLocalProvider(LocalTimelineScrub provides scrub) { content() }
         val feedbackManager = rememberFeedbackManager()
-        DisposableEffect(signals) {
+        DisposableEffect(scrub) {
             onDispose {
-                signals?.isScrubbing = false
                 scrub.held = false
                 scrub.moving = false
             }
@@ -360,13 +323,23 @@ fun <T : Media> TimelineScroller(
             }
         }
         val yearStarts = remember(segments) { segments.yearStarts() }
+        val yearStartIndices = remember(yearStarts) { yearStarts.mapTo(HashSet()) { it.second } }
+        val yearFlags = remember(segments, yearStartIndices) {
+            BooleanArray(segments.snapIndices.size) { segments.snapIndices[it] in yearStartIndices }
+        }
         AnimatedVisibility(
-            visible = scrub.held && yearStarts.size > 1,
+            visible = scrub.held && segments.snapIndices.size > 1,
             modifier = Modifier.matchParentSize().then(modifier),
             enter = fadeIn(),
             exit = fadeOut(),
         ) {
-            ScrollerYearRail(yearStarts = yearStarts, totalItems = { state.layoutInfo.totalItemsCount })
+            ScrollerYearRail(
+                starts = segments.snapIndices,
+                yearFlags = yearFlags,
+                yearChips = if (yearStarts.size > 1) yearStarts else emptyList(),
+                totalItems = { state.layoutInfo.totalItemsCount },
+                currentSegment = { snapSegmentAtOrBelow(segments.snapIndices, state.firstVisibleItemIndex) },
+            )
         }
         InternalLazyVerticalGridScrollbar(
             state = state,
@@ -374,11 +347,12 @@ fun <T : Media> TimelineScroller(
             modifier = modifier,
             snapIndices = segments.snapIndices,
             snapScrollOffset = snapScrollOffset,
-            onSnap = { feedbackManager.vibrate() },
+            onSnap = { index ->
+                if (index in yearStartIndices) feedbackManager.tickStrong() else feedbackManager.tick()
+            },
             indicatorContent = { index, isSelected ->
                 LaunchedEffect(isSelected) {
                     scrub.held = isSelected
-                    signals?.isScrubbing = isSelected
                 }
                 // Resolved via a precomputed binary-searchable segment table, so there is no
                 // per-frame list walk or date formatting during fast scroll.
@@ -421,8 +395,11 @@ private fun ScrollerHandle(held: Boolean) {
     Box(
         modifier = Modifier
             .size(width, height)
-            .clip(RoundedCornerShape(topStartPercent = 50, bottomStartPercent = 50))
-            .background(container)
+            .frostedScrollerChrome(
+                shape = RoundedCornerShape(topStartPercent = 50, bottomStartPercent = 50),
+                container = container,
+                alpha = if (held) 0.95f else 0.8f,
+            )
             .padding(start = 4.dp),
         contentAlignment = Alignment.Center
     ) {
@@ -440,8 +417,7 @@ private fun ScrubLabel(label: String, month: TimelineMonth?) {
     val hero = month?.highlights?.firstOrNull()
     Row(
         modifier = Modifier
-            .clip(RoundedCornerShape(24.dp))
-            .background(MaterialTheme.colorScheme.primaryContainer)
+            .frostedScrollerChrome(RoundedCornerShape(24.dp), MaterialTheme.colorScheme.primaryContainer)
             .padding(start = if (hero != null) 6.dp else 16.dp, end = 16.dp, top = 6.dp, bottom = 6.dp)
             .heightIn(min = 28.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -481,27 +457,75 @@ private fun ScrubLabel(label: String, month: TimelineMonth?) {
 }
 
 /**
- * The track and year chips shown while the handle is held. Each year sits where its first month
- * starts, as a share of the grid's items, which is how the handle maps a drag to the grid.
+ * The track, month ticks and year chips shown while the handle is held. Every month start is a tick
+ * (year starts longer, the month the handle points at in primary), and each year chip sits where its
+ * first month starts. Positions are a share of the grid's items, which is how the handle maps a drag
+ * to the grid.
  */
 @Composable
-private fun ScrollerYearRail(yearStarts: List<Pair<Int, Int>>, totalItems: () -> Int) {
+private fun ScrollerYearRail(
+    starts: IntArray,
+    yearFlags: BooleanArray,
+    yearChips: List<Pair<Int, Int>>,
+    totalItems: () -> Int,
+    currentSegment: () -> Int,
+) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val chipHeight = 24.dp
         val available = maxHeight - chipHeight
+        val density = LocalDensity.current
+        val heightPx = with(density) { available.toPx() }
+        val minGapPx = with(density) { 3.dp.toPx() }
+        val chipHalfPx = with(density) { (chipHeight / 2).toPx() }
+        val total = totalItems().coerceAtLeast(1)
+        val ticks = remember(starts, yearFlags, total, heightPx, minGapPx) {
+            scrollerTickOffsets(starts, yearFlags, total, heightPx, minGapPx)
+        }
+        val trackColor = MaterialTheme.colorScheme.outlineVariant
+        val primaryColor = MaterialTheme.colorScheme.primary
+        val yearColor = MaterialTheme.colorScheme.onSurface
+        val monthColor = MaterialTheme.colorScheme.onSurfaceVariant
         Box(
             modifier = Modifier
                 .align(Alignment.TopEnd)
                 .padding(end = 4.dp)
-                .width(4.dp)
+                .width(14.dp)
                 .fillMaxHeight()
-                .clip(RoundedCornerShape(2.dp))
-                .background(MaterialTheme.colorScheme.outlineVariant)
-        )
-        val total = totalItems().coerceAtLeast(1)
+                .frostedScrollerChrome(RoundedCornerShape(7.dp), MaterialTheme.colorScheme.surfaceContainerHigh),
+        ) {
+            Canvas(Modifier.fillMaxSize()) {
+                // Read in the draw phase, so moving the handle only redraws the rail.
+                val current = currentSegment()
+                val trackWidth = 2.dp.toPx()
+                drawRoundRect(
+                    color = trackColor,
+                    topLeft = Offset((size.width - trackWidth) / 2f, 0f),
+                    size = Size(trackWidth, size.height),
+                    cornerRadius = CornerRadius(trackWidth / 2f),
+                )
+                ticks.forEach { tick ->
+                    val highlighted = tick.segment == current
+                    val tickWidth = (if (highlighted || tick.isYear) 10.dp else 6.dp).toPx()
+                    val tickHeight = (if (highlighted) 4.dp else if (tick.isYear) 3.dp else 2.dp).toPx()
+                    drawRoundRect(
+                        color = when {
+                            highlighted -> primaryColor
+                            tick.isYear -> yearColor
+                            else -> monthColor
+                        },
+                        topLeft = Offset(
+                            (size.width - tickWidth) / 2f,
+                            tick.offsetPx + chipHalfPx - tickHeight / 2f,
+                        ),
+                        size = Size(tickWidth, tickHeight),
+                        cornerRadius = CornerRadius(1.dp.toPx()),
+                    )
+                }
+            }
+        }
         // Years whose starts sit closer than a chip's height would overlap; the newer one stays.
         var lastOffset = -chipHeight
-        yearStarts.forEach { (year, start) ->
+        yearChips.forEach { (year, start) ->
             val offset = available * (start.toFloat() / total).coerceIn(0f, 1f)
             if (offset < lastOffset + chipHeight + 4.dp) return@forEach
             lastOffset = offset
@@ -514,10 +538,69 @@ private fun ScrollerYearRail(yearStarts: List<Pair<Int, Int>>, totalItems: () ->
                     .offset(y = offset)
                     .padding(end = 14.dp)
                     .height(chipHeight)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                    .frostedScrollerChrome(RoundedCornerShape(12.dp), MaterialTheme.colorScheme.surfaceContainerHigh)
                     .padding(horizontal = 8.dp, vertical = 3.dp),
             )
         }
     }
 }
+
+
+/**
+ * Where each month tick lands on a rail [heightPx] tall, given the grid's [totalItems]. A tick closer
+ * than [minGapPx] to the previous kept one is thinned out, so a big library never turns the rail into
+ * a solid bar. A year start replaces the month tick it lands on.
+ */
+fun scrollerTickOffsets(
+    starts: IntArray,
+    yearFlags: BooleanArray,
+    totalItems: Int,
+    heightPx: Float,
+    minGapPx: Float,
+): List<ScrollerTick> {
+    val total = totalItems.coerceAtLeast(1)
+    val kept = ArrayList<ScrollerTick>()
+    for (segment in starts.indices) {
+        val offset = heightPx * (starts[segment].toFloat() / total).coerceIn(0f, 1f)
+        val tick = ScrollerTick(segment, offset, yearFlags.getOrElse(segment) { false })
+        val last = kept.lastOrNull()
+        when {
+            last == null || offset - last.offsetPx >= minGapPx -> kept.add(tick)
+            tick.isYear && !last.isYear -> kept[kept.lastIndex] = tick
+        }
+    }
+    return kept
+}
+
+/** The month segment (an index into [starts]) that holds the grid item [index]. */
+fun snapSegmentAtOrBelow(starts: IntArray, index: Int): Int {
+    var lo = 0
+    var hi = starts.size - 1
+    var result = 0
+    while (lo <= hi) {
+        val mid = (lo + hi) ushr 1
+        if (starts[mid] <= index) {
+            result = mid
+            lo = mid + 1
+        } else {
+            hi = mid - 1
+        }
+    }
+    return result
+}
+
+/**
+ * The frosted surface of the scroller chrome and the floating date: [container] at [alpha] over the
+ * grid, blurred through the shared haze state. Clipped first so the blur stays inside [shape]; with
+ * blur off it still paints the tinted background.
+ */
+@Composable
+fun Modifier.frostedScrollerChrome(shape: Shape, container: Color, alpha: Float = 0.8f): Modifier =
+    this
+        .clip(shape)
+        .background(container.copy(alpha = alpha))
+        .hazeEffectScaled(
+            state = LocalHazeState.current,
+            style = HazeMaterials.thin(containerColor = container),
+            glassContainerColor = container,
+        )

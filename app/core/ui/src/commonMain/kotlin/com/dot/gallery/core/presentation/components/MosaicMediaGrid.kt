@@ -502,6 +502,8 @@ fun <T : Media> MosaicMediaGrid(
                             allowSelection = allowSelection,
                             bigHeaders = bigHeaders,
                             onMediaClick = { media -> onMediaClick(media) },
+                            sharedTransitionScope = sharedTransitionScope,
+                            animatedContentScope = animatedContentScope,
                             modifier = if (animateItems) Modifier.animateItem(fadeInSpec = null) else Modifier,
                         )
                     }

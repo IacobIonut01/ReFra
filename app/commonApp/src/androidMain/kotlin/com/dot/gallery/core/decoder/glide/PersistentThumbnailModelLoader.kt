@@ -38,7 +38,7 @@ import java.io.IOException
 /**
  * persistent-thumbnail fast path for software-decoded formats.
  *
- * The platform thumbnailer cannot serve JXL/PSD/JP2/TIFF/RAW or >10-bit HEIF, so every Glide
+ * The platform thumbnailer cannot serve JXL/PSD/JP2/TIFF/RAW or platform-undecodable HEIF, so every Glide
  * disk-cache miss for those files previously meant a full multi-MB software decode — and the
  * bounded cache evicted entries fast enough that "every miss" was effectively "every open" on
  * libraries of heavy formats. This loader instead serves a canonical

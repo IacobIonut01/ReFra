@@ -27,6 +27,16 @@ import com.dot.gallery.core.presentation.util.update
 import com.dot.gallery.domain.uri.encodedPath
 
 
+/**
+ * DAV:displayname is optional (RFC 4918) and some servers omit it or echo the encoded href segment,
+ * so fall back to the decoded last href segment.
+ */
+internal fun webDavDisplayName(displayName: String, href: String): String {
+    val encodedSegment = href.trimEnd('/').substringAfterLast('/')
+    if (displayName.isNotBlank() && displayName != encodedSegment) return displayName
+    return "http://x/$encodedSegment".toHttpUrlOrNull()?.pathSegments?.firstOrNull() ?: encodedSegment
+}
+
 data class WebDavResource(
     val href: String,
     val displayName: String = "",
@@ -298,7 +308,7 @@ class WebDavClient(
                 resources.add(
                     WebDavResource(
                         href = href,
-                        displayName = displayName.ifBlank { href.trimEnd('/').substringAfterLast('/') },
+                        displayName = webDavDisplayName(displayName, href),
                         contentType = contentType,
                         contentLength = contentLength,
                         lastModified = lastModified,

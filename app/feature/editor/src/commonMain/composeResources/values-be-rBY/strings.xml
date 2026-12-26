@@ -65,4 +65,5 @@
     <string name="editor_mosaic_faces">Мазаічныя твары</string>
     <string name="cutout_no_object">Падчас доўгага націску аб'ект не выяўлены</string>
     <string name="cutout_init_failed">Не ўдалося ініцыялізаваць рухавік высякання</string>
+    <string name="edited_folder_name">Адрэдагаваныя</string>
 </resources>

@@ -5,6 +5,7 @@ description: >
     - zlib + libpng + libjpeg-turbo          -> app/src/main/cpp/imgcodec/<abi>/ (streaming JPEG/PNG encode)
     - x265 + aom + libheif (with encoders)   -> app/src/main/cpp/heifenc/<abi>/  (tiled HEIC/AVIF encode)
     - LibRaw + libtiff + libjpeg + zlib      -> app/src/main/cpp/rawcodec/<abi>/ (native RAW decode + TIFF export)
+    - libjxl + skcms + highway + brotli      -> app/androidApp/src/main/cpp/jxlcodec/<abi>/ (streaming JXL decode)
   so the app's externalNativeBuild can link them. Each stack is cached independently keyed on its
   build script. Missing prebuilt libs degrade to stubs (Kotlin falls back), so a build failure here
   never blocks the app build.
@@ -95,3 +96,15 @@ runs:
       if: steps.rawcodec-cache.outputs.cache-hit != 'true'
       shell: bash
       run: bash scripts/native/build-libraw.sh "${{ inputs.arch }}"
+
+    - name: Cache prebuilt jxlcodec (streaming JXL decode)
+      id: jxlcodec-cache
+      uses: actions/cache@v6
+      with:
+        path: app/androidApp/src/main/cpp/jxlcodec
+        key: jxlcodec-${{ runner.os }}-ndk-${{ steps.toolchain.outputs.ndk_version }}-${{ inputs.arch }}-${{ hashFiles('scripts/native/build-jxl.sh') }}
+
+    - name: Build native libjxl decoder (${{ inputs.arch }})
+      if: steps.jxlcodec-cache.outputs.cache-hit != 'true'
+      shell: bash
+      run: bash scripts/native/build-jxl.sh "${{ inputs.arch }}"

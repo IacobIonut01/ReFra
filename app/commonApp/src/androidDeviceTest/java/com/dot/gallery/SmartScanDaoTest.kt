@@ -514,6 +514,20 @@ class SmartScanDaoTest {
     }
 
     @Test
+    fun demotingRunClearsUserVisibleOnlyWhileActive() = runBlocking {
+        dao.upsertRun(SmartScanRunEntity("active", SmartScanTrigger.MANUAL, userVisible = true, requestedAt = 10L))
+
+        assertEquals(1, dao.demoteRunToBackground("active", 20L))
+        assertEquals(false, dao.getRun("active")?.userVisible)
+
+        dao.upsertRun(SmartScanRunEntity("done", SmartScanTrigger.MANUAL, userVisible = true, requestedAt = 30L))
+        dao.cancelRun("done", 31L)
+
+        assertEquals(0, dao.demoteRunToBackground("done", 32L))
+        assertEquals(true, dao.getRun("done")?.userVisible)
+    }
+
+    @Test
     fun recoveryRequeuesOwnedWorkWithoutChangingRequestedFeatures() = runBlocking {
         dao.upsertRun(
             SmartScanRunEntity(

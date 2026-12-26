@@ -42,11 +42,12 @@ object HardwareHeifDecoder {
      */
     @RequiresApi(Build.VERSION_CODES.P)
     fun decode(bytes: ByteArray, reqW: Int, reqH: Int, allowHdr: Boolean): Bitmap? {
-        // The platform AV1 stack (C2SoftDav1dDec) silently decodes >10-bit (12-bit) AVIF as 8-bit
-        // and returns the corrupted result as a success, so the caller's software fallback never
-        // runs. Refuse up front and let the bundled HeifCoder (libavif/dav1d) handle it.
+        // The platform stack silently decodes some HEIF/AVIF wrongly (e.g. 12-bit AVIF as 8-bit) or
+        // fails on them (HEVC range extensions, AV1 non-Main, coded sizes beyond the decoders), and
+        // the caller's software fallback never runs. Refuse up front and let the bundled
+        // HeifCoder (libavif/dav1d) handle it.
         if (HeifBitstreamProbe.needsSoftwareDecode(bytes)) {
-            printDebug(TAG, "refusing platform decode: >10-bit HEIF/AVIF")
+            printDebug(TAG, "refusing platform decode: platform cannot decode this HEIF/AVIF")
             return null
         }
         return try {

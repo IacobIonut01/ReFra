@@ -19,7 +19,6 @@ import com.dot.gallery.feature.settings.generated.resources.merge_albums_preview
 import com.dot.gallery.feature.settings.generated.resources.merge_albums_preview_sd_card
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.AutoStories
-import androidx.compose.material.icons.outlined.CalendarViewMonth
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.filled.PlayArrow
@@ -267,9 +266,6 @@ import com.dot.gallery.feature.settings.generated.resources.month_recaps_summary
 import com.dot.gallery.feature.settings.generated.resources.header_places_title
 import com.dot.gallery.feature.settings.generated.resources.header_places_summary
 import com.dot.gallery.feature.settings.generated.resources.header_places_description
-import com.dot.gallery.feature.settings.generated.resources.floating_date_label_title
-import com.dot.gallery.feature.settings.generated.resources.floating_date_label_summary
-import com.dot.gallery.feature.settings.generated.resources.floating_date_label_description
 import com.dot.gallery.feature.settings.generated.resources.timeline_layout_description
 import com.dot.gallery.feature.settings.generated.resources.timeline_layout_grid
 import com.dot.gallery.feature.settings.generated.resources.timeline_layout_mosaic
@@ -303,7 +299,6 @@ private const val DETAIL_DATE_HEADERS = "date_headers"
 private const val DETAIL_GROUP_METHOD = "group_method"
 private const val DETAIL_MONTH_HIGHLIGHTS = "month_highlights"
 private const val DETAIL_HEADER_PLACES = "header_places"
-private const val DETAIL_FLOATING_DATE = "floating_date"
 private const val DETAIL_SELECTION_TITLES = "selection_titles"
 
 @OptIn(ExperimentalComposeUiApi::class, ExperimentalMaterial3Api::class)
@@ -349,7 +344,6 @@ fun SettingsTimelineAlbumsContent(
     var monthHighlights by rememberPreference(SettingsKeys.timelineMonthHighlights)
     var monthRecaps by rememberPreference(SettingsKeys.timelineMonthRecaps)
     var headerPlaces by rememberPreference(SettingsKeys.timelineHeaderPlaces)
-    var floatingDateLabel by rememberPreference(SettingsKeys.timelineFloatingDateLabel)
     var showSelectionTitles by rememberPreference(SettingsKeys.selectionTitles)
 
     when (detailKey) {
@@ -611,17 +605,6 @@ fun SettingsTimelineAlbumsContent(
                 preview = { checked -> HeaderPlacesPreview(checked) },
             )
         }
-        DETAIL_FLOATING_DATE -> {
-            BackHandler { detailKey = null }
-            SwitchPreferenceDetailScreen(
-                title = stringResource(Res.string.floating_date_label_title),
-                isChecked = floatingDateLabel,
-                onCheckedChange = { floatingDateLabel = it },
-                description = stringResource(Res.string.floating_date_label_description),
-                useColumnLayout = true,
-                preview = { checked -> FloatingDatePreview(checked) },
-            )
-        }
         DETAIL_SELECTION_TITLES -> {
             BackHandler { detailKey = null }
             SwitchPreferenceDetailScreen(
@@ -666,8 +649,6 @@ fun SettingsTimelineAlbumsContent(
                 onMonthHighlightsChange = { monthHighlights = it },
                 headerPlaces = headerPlaces,
                 onHeaderPlacesChange = { headerPlaces = it },
-                floatingDateLabel = floatingDateLabel,
-                onFloatingDateLabelChange = { floatingDateLabel = it },
                 showSelectionTitles = showSelectionTitles,
                 onSelectionTitlesChange = { showSelectionTitles = it },
                 onOpenSelectionActions = actions.onOpenSelectionActions,
@@ -710,8 +691,6 @@ private fun TimelineAlbumsListContent(
     onMonthHighlightsChange: (Boolean) -> Unit = {},
     headerPlaces: Boolean = true,
     onHeaderPlacesChange: (Boolean) -> Unit = {},
-    floatingDateLabel: Boolean = true,
-    onFloatingDateLabelChange: (Boolean) -> Unit = {},
     showSelectionTitles: Boolean = true,
     onSelectionTitlesChange: (Boolean) -> Unit = {},
     onOpenSelectionActions: () -> Unit = {},
@@ -807,17 +786,6 @@ private fun TimelineAlbumsListContent(
             isChecked = headerPlaces,
             onCheck = onHeaderPlacesChange,
             onClick = { onDetailClick(DETAIL_HEADER_PLACES) },
-            screenPosition = Position.Middle
-        )
-
-        val floatingDateLabelPref = rememberSwitchPreference(
-            floatingDateLabel,
-            title = stringResource(Res.string.floating_date_label_title),
-            icon = Icons.Outlined.CalendarViewMonth,
-            summary = stringResource(Res.string.floating_date_label_summary),
-            isChecked = floatingDateLabel,
-            onCheck = onFloatingDateLabelChange,
-            onClick = { onDetailClick(DETAIL_FLOATING_DATE) },
             screenPosition = Position.Middle
         )
 
@@ -1011,7 +979,7 @@ private fun TimelineAlbumsListContent(
 
         return remember(
             timelineHeader, timelineLayoutPref, timelineOrderPref, groupSimilarMediaPref,
-            allowGifAnimationPref, monthHighlightsPref, headerPlacesPref, floatingDateLabelPref,
+            allowGifAnimationPref, monthHighlightsPref, headerPlacesPref,
             dateHeaderPref, recheckCaptureDatesPref, topBarPref, storyCardsPref,
             albumsHeader, mergeAlbumsByNamePref, albumLabelsOnCoverPref, albumLabelShowCountPref,
             updateModifiedDatePref, albumSectionsPref,
@@ -1027,7 +995,6 @@ private fun TimelineAlbumsListContent(
                 add(allowGifAnimationPref)
                 add(monthHighlightsPref)
                 add(headerPlacesPref)
-                add(floatingDateLabelPref)
                 add(dateHeaderPref)
                 add(recheckCaptureDatesPref)
                 add(topBarPref)
@@ -1997,45 +1964,6 @@ private fun HeaderPlacesPreview(isChecked: Boolean) {
         }
         Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
             repeat(4) { PreviewPhoto(it, Modifier.weight(1f).height(36.dp).clip(RoundedCornerShape(4.dp))) }
-        }
-    }
-}
-
-/** The plain sticky date header, against the floating pill that opens the months. */
-@Composable
-private fun FloatingDatePreview(isChecked: Boolean) {
-    val c = MaterialTheme.colorScheme
-    Box(modifier = Modifier.fillMaxWidth().height(88.dp)) {
-        Row(
-            modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
-        ) {
-            repeat(4) { PreviewPhoto(it + 1, Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(4.dp))) }
-        }
-        if (isChecked) {
-            Row(
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .padding(top = 14.dp)
-                    .clip(CircleShape)
-                    .background(c.surfaceContainerHigh)
-                    .padding(start = 12.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                Box(Modifier.size(56.dp, 8.dp).clip(RoundedCornerShape(4.dp)).background(c.onSurface.copy(alpha = 0.7f)))
-                Icon(Icons.Outlined.ExpandMore, null, tint = c.onSurface, modifier = Modifier.size(16.dp))
-            }
-        } else {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(36.dp)
-                    .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(c.surface, Color.Transparent)))
-                    .padding(horizontal = 16.dp, vertical = 12.dp)
-            ) {
-                Box(Modifier.size(64.dp, 8.dp).clip(RoundedCornerShape(4.dp)).background(c.onSurface.copy(alpha = 0.7f)))
-            }
         }
     }
 }

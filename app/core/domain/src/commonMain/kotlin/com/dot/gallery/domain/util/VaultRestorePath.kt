@@ -5,6 +5,19 @@
 
 package com.dot.gallery.domain.util
 
+/** How restoring one vault item ended. */
+enum class VaultRestoreResult { RESTORED, FAILED, OUT_OF_STORAGE }
+
+/** Free space a vault restore leaves untouched so the app database and MediaStore can still commit. */
+const val VAULT_RESTORE_HEADROOM_BYTES: Long = 64L * 1024 * 1024
+
+/** Whether [availableBytes] fits a restored copy of [requiredBytes] while keeping [headroomBytes] free. */
+fun hasRoomToRestore(
+    requiredBytes: Long,
+    availableBytes: Long,
+    headroomBytes: Long = VAULT_RESTORE_HEADROOM_BYTES
+): Boolean = availableBytes - headroomBytes >= requiredBytes
+
 /**
  * Folder a vault item is restored into: its original [originalRelativePath] when MediaStore accepts
  * a typed write there, otherwise the default `Restored` folder for its kind.

@@ -65,4 +65,5 @@
     <string name="editor_mosaic_faces">Мозаик лица</string>
     <string name="cutout_no_object">Ниједан објекат није детектован при дугом притиску.</string>
     <string name="cutout_init_failed">Није успело да се иницијализује Cutout мотор</string>
+    <string name="edited_folder_name">Измењено</string>
 </resources>

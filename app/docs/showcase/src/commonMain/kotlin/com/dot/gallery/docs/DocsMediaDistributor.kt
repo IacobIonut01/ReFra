@@ -92,6 +92,8 @@ class DocsMediaDistributor(
     private val timelineMedia = MutableStateFlow(stateFor(initialMedia))
     override val timelineMediaFlow: StateFlow<MediaState<UriMedia>> = timelineMedia
 
+    override fun monthMediaFlow(monthKey: Int): Flow<MediaState<UriMedia>> = timelineMedia
+
     override fun albumTimelineMediaFlow(
         albumId: Long,
         loadMode: AlbumMediaLoadMode

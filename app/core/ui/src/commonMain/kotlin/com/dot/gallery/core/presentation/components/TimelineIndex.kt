@@ -54,6 +54,10 @@ fun monthKeyOf(timestampSec: Long): Int {
     return date.year * 100 + date.monthNumber
 }
 
+/** The items whose [timestampOf] falls in the month [monthKey], in their order. */
+fun <T> filterByMonthKey(items: List<T>, monthKey: Int, timestampOf: (T) -> Long): List<T> =
+    items.filter { monthKeyOf(timestampOf(it)) == monthKey }
+
 /** "October 2026": the month name with its year, as the scroller and month views show it. */
 fun monthLabelOf(timestampSec: Long): String =
     "${timestampSec.formatEpochSec("LLLL")} ${timestampSec.epochSecToLocalDate().year}"

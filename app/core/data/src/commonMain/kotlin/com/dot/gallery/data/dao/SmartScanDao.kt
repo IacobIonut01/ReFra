@@ -104,6 +104,15 @@ interface SmartScanDao {
     @Query(
         """
         UPDATE smart_scan_runs
+        SET userVisible = 0, updatedAt = :now
+        WHERE runId = :runId AND status IN ('queued', 'running')
+        """
+    )
+    suspend fun demoteRunToBackground(runId: String, now: Long): Int
+
+    @Query(
+        """
+        UPDATE smart_scan_runs
         SET status = 'queued', workId = :workId, leaseOwner = NULL, leaseExpiresAt = NULL,
             updatedAt = :now
         WHERE runId = :runId AND status IN ('queued', 'running')

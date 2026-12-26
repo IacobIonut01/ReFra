@@ -65,4 +65,5 @@
     <string name="editor_mosaic_faces">Mosaikgesichter</string>
     <string name="cutout_no_object">Beim langen Drücken wurde kein Objekt erkannt</string>
     <string name="cutout_init_failed">Die Initialisierung der Cutout-Engine ist fehlgeschlagen</string>
+    <string name="edited_folder_name">Bearbeitet</string>
 </resources>

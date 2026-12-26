@@ -65,4 +65,5 @@
     <string name="editor_mosaic_faces">Mozaikos arcok</string>
     <string name="cutout_no_object">Hosszan tartó gombnyomáskor nem észlelt tárgyat</string>
     <string name="cutout_init_failed">A kivágási motor inicializálása sikertelen volt</string>
+    <string name="edited_folder_name">Szerkesztett</string>
 </resources>

@@ -10,8 +10,8 @@ import androidx.compose.runtime.compositionLocalOf
 
 /**
  * What the main timeline adds to the shared media grids: month highlight cards, places in the
- * day headers, the floating date label and the months view. Grids read it through
- * [LocalTimelineDecorations]; other pages provide nothing and keep the plain headers.
+ * day headers and the months view. Grids read it through [LocalTimelineDecorations]; other
+ * pages provide nothing and keep the plain headers.
  */
 @Immutable
 data class TimelineDecorations(
@@ -23,10 +23,8 @@ data class TimelineDecorations(
     val monthRecaps: Boolean,
     /** Month headers and day headers name the places. */
     val headerPlaces: Boolean,
-    /** The sticky date header becomes a floating pill that opens the months view. */
-    val floatingDateLabel: Boolean,
     val onOpenPlace: ((TimelinePlace) -> Unit)? = null,
-    val onPlayMonth: ((TimelineMonth) -> Unit)? = null,
+    val onOpenMonth: ((TimelineMonth) -> Unit)? = null,
     val onOpenMonths: (() -> Unit)? = null,
 )
 

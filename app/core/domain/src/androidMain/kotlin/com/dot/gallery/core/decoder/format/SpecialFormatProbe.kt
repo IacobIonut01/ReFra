@@ -9,6 +9,7 @@ import android.content.Context
 import android.net.Uri
 import android.util.Size
 import com.awxkee.jxlcoder.JxlCoder
+import com.dot.gallery.core.decoder.NativeJxlDecoder
 import com.dot.gallery.core.util.and
 import com.dot.gallery.core.util.or
 import com.dot.gallery.domain.util.isJp2
@@ -57,6 +58,7 @@ object SpecialFormatProbe {
             if (total == maxHeaderBytes) buffer else buffer.copyOf(total)
         } ?: return null
         getSize(bytes)
+            ?: if (isJxl(bytes)) NativeJxlDecoder.probe(context, uri)?.size else null
     }.getOrNull()
 
     /**
@@ -65,7 +67,8 @@ object SpecialFormatProbe {
      */
     fun getSize(bytes: ByteArray): Size? {
         return when {
-            isJxl(bytes) -> runCatching { JxlCoder.getSize(bytes) }.getOrNull()
+            isJxl(bytes) -> NativeJxlDecoder.probe(bytes)?.size
+                ?: runCatching { JxlCoder.getSize(bytes) }.getOrNull()
             isHeifOrAvif(bytes) -> HeifDecodeEngine.getSize(bytes)
             ImageFormatSniffer.isJp2(bytes) -> Jp2ImageDecoder.getSize(bytes)
             ImageFormatSniffer.isPsd(bytes) -> PsdImageDecoder.getSize(bytes)

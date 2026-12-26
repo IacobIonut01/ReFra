@@ -238,7 +238,7 @@ fun decodeAnimatedAvif(
     mimeType: String,
     getSize: (ByteArray) -> AndroidSize?
 ): ImageData? {
-    // >10-bit (12-bit) sequences would be corrupted by the platform codec just like stills.
+    // Platform-undecodable (e.g. 12-bit) sequences would be corrupted by the platform codec just like stills.
     // Returning null lets the caller fall back to a correct static software decode.
     if (HeifBitstreamProbe.needsSoftwareDecode(bytes)) return null
     val source = ImageDecoder.createSource(ByteBuffer.wrap(bytes))

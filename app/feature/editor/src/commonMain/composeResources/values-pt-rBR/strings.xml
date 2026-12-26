@@ -65,4 +65,5 @@
     <string name="editor_mosaic_faces">Rostos em mosaico</string>
     <string name="cutout_no_object">Nenhum objeto foi detectado ao pressionar por um longo período</string>
     <string name="cutout_init_failed">Falha ao inicializar o mecanismo de recorte</string>
+    <string name="edited_folder_name">Editadas</string>
 </resources>

@@ -65,4 +65,5 @@
     <string name="editor_mosaic_faces">Mosaiikkikasvot</string>
     <string name="cutout_no_object">Pitkän painalluksen aikana ei havaittu kohdetta</string>
     <string name="cutout_init_failed">Cutout-moottorin alustaminen epäonnistui</string>
+    <string name="edited_folder_name">Muokatut</string>
 </resources>

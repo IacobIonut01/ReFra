@@ -13,6 +13,22 @@
 [![Crowdin](./screenshots/items/support_banner.png)](https://crowdin.com/project/gallery-compose)
 [![Community](./screenshots/items/community_banner.png)](https://t.me/GalleryCompose)
 
+## Screenshots
+<p align="center">
+  <img src="./fastlane/metadata/android/en-US/images/phoneScreenshots/1.png" width="19%" alt="Timeline">
+  <img src="./fastlane/metadata/android/en-US/images/phoneScreenshots/2.png" width="19%" alt="Photo viewer">
+  <img src="./fastlane/metadata/android/en-US/images/phoneScreenshots/3.png" width="19%" alt="Smart search">
+  <img src="./fastlane/metadata/android/en-US/images/phoneScreenshots/4.png" width="19%" alt="ReFra editor">
+  <img src="./fastlane/metadata/android/en-US/images/phoneScreenshots/5.png" width="19%" alt="Library">
+</p>
+<p align="center">
+  <img src="./fastlane/metadata/android/en-US/images/phoneScreenshots/6.png" width="19%" alt="Places map">
+  <img src="./fastlane/metadata/android/en-US/images/phoneScreenshots/7.png" width="19%" alt="Backup and sync">
+  <img src="./fastlane/metadata/android/en-US/images/phoneScreenshots/8.png" width="19%" alt="360° viewer">
+  <img src="./fastlane/metadata/android/en-US/images/phoneScreenshots/9.png" width="19%" alt="Themes">
+  <img src="./fastlane/metadata/android/en-US/images/phoneScreenshots/10.png" width="19%" alt="Private by design">
+</p>
+
 ## Download
 [<img src="https://fdroid.gitlab.io/artwork/badge/get-it-on.png"
     alt="Get it on F-Droid"

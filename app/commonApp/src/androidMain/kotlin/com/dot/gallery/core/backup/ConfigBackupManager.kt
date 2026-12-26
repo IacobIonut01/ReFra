@@ -913,7 +913,7 @@ class ConfigBackupManagerImpl @Inject constructor(
         var skipped = 0
         if (settings.isEmpty()) return RestoreCount()
         context.activeDataStore.edit { prefs ->
-            settings.forEach { (name, value) ->
+            settings.filterKeys { !PortableBackupSettings.isRetired(it) }.forEach { (name, value) ->
                 if (applySetting(prefs, name, value)) {
                     restored++
                 } else {

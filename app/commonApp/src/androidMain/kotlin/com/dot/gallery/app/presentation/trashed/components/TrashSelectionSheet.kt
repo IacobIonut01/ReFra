@@ -53,11 +53,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.dot.gallery.cloud.core.CloudRuntimeSettings
 import com.dot.gallery.core.LocalMediaHandler
 import com.dot.gallery.core.LocalMediaSelector
 import com.dot.gallery.core.presentation.components.SelectionAddon
@@ -81,6 +83,7 @@ import com.dot.gallery.core.presentation.components.reportSelectionBarHeight
 import com.dot.gallery.injection.injectViewModel
 import com.dot.gallery.generated.resources.Res
 import com.dot.gallery.generated.resources.action_delete
+import com.dot.gallery.generated.resources.cloud_copy_read_only
 import com.dot.gallery.generated.resources.selection_dialog_close_cd
 import com.dot.gallery.generated.resources.trash_restore
 
@@ -95,6 +98,9 @@ fun <T : Media> BoxScope.TrashSelectionSheet(
     val cloudSelectionViewModel = injectViewModel<CloudSelectionViewModel> {cloudSelectionViewModel}
     val selector = LocalMediaSelector.current
     val handler = LocalMediaHandler.current
+    val context = LocalContext.current
+    val cloudSettingsByConfigId by CloudRuntimeSettings.settingsByConfigId.collectAsStateWithLifecycle()
+    val cloudReadOnlyText = stringResource(Res.string.cloud_copy_read_only)
     val isSelectionActive by selector.isSelectionActive.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val deleteSheetState = rememberAppBottomSheetState()
@@ -220,7 +226,8 @@ fun <T : Media> BoxScope.TrashSelectionSheet(
         action = TrashDialogAction.DELETE,
         supportsCloudTrash = { cloudSelectionViewModel.supportsTrash(it) },
     ) {
-        if (handler.deleteMedia(result, it) == MediaMutationResult.COMPLETED) {
+        val writable = it.withoutReadOnlyCloud(context, cloudSettingsByConfigId, cloudReadOnlyText)
+        if (writable.isNotEmpty() && handler.deleteMedia(result, writable) == MediaMutationResult.COMPLETED) {
             selector.clearSelection()
         }
     }
@@ -230,7 +237,8 @@ fun <T : Media> BoxScope.TrashSelectionSheet(
         action = TrashDialogAction.RESTORE,
         supportsCloudTrash = { cloudSelectionViewModel.supportsTrash(it) },
     ) {
-        if (handler.trashMedia(result, it, false) == MediaMutationResult.COMPLETED) {
+        val writable = it.withoutReadOnlyCloud(context, cloudSettingsByConfigId, cloudReadOnlyText)
+        if (writable.isNotEmpty() && handler.trashMedia(result, writable, false) == MediaMutationResult.COMPLETED) {
             selector.clearSelection()
         }
     }

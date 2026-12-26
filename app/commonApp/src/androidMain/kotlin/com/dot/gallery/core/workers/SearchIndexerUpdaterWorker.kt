@@ -20,10 +20,7 @@ import com.dot.gallery.domain.util.getUri
 import com.dot.gallery.app.presentation.search.helpers.SearchVisionHelper
 import com.dot.gallery.core.smart.VideoFrameSampler
 import com.dot.gallery.core.logging.withLogScope
-import com.github.panpf.sketch.asBitmapOrNull
-import com.github.panpf.sketch.decode.BitmapColorSpace
-import com.github.panpf.sketch.request.ImageRequest
-import com.github.panpf.sketch.sketch
+import com.dot.gallery.core.decoder.MediaBitmapDecoder
 import dev.brewkits.kmpworkmanager.annotations.Worker
 import dev.brewkits.kmpworkmanager.background.domain.WorkerEnvironment
 import dev.brewkits.kmpworkmanager.background.domain.WorkerResult
@@ -108,15 +105,18 @@ class SearchIndexerUpdaterWorker @Inject constructor(
                                 }
                             } else null
                         } else {
-                            val request = ImageRequest(appContext, mediaItem.getUri().toString()) {
-                                colorSpace(BitmapColorSpace(ColorSpace.Named.SRGB))
-                                size(decodeSize, decodeSize)
-                                setExtra("realMimeType", mediaItem.mimeType)
-                            }
-                            val result = appContext.sketch.execute(request)
-                            // Sketch bitmaps come from the shared pool — do NOT recycle.
-                            result.image?.asBitmapOrNull()?.let { bitmap ->
-                                visionHelper.getImageEmbedding(session, bitmap)
+                            MediaBitmapDecoder.decode(
+                                appContext,
+                                mediaItem.getUri().toString(),
+                                mediaItem.mimeType,
+                                decodeSize,
+                                ColorSpace.Named.SRGB,
+                            )?.let { bitmap ->
+                                try {
+                                    visionHelper.getImageEmbedding(session, bitmap)
+                                } finally {
+                                    bitmap.recycle()
+                                }
                             }
                         }
                         if (embedding != null) {
@@ -156,14 +156,19 @@ class SearchIndexerUpdaterWorker @Inject constructor(
                             return@fastForEachIndexed
                         }
                         val cloudMedia = entity.toUriMedia()
-                        val request = ImageRequest(appContext, cloudMedia.getUri().toString()) {
-                            colorSpace(BitmapColorSpace(ColorSpace.Named.SRGB))
-                            size(decodeSize, decodeSize)
-                        }
-                        val result = appContext.sketch.execute(request)
-                        val bitmap = result.image?.asBitmapOrNull()
+                        val bitmap = MediaBitmapDecoder.decode(
+                            appContext,
+                            cloudMedia.getUri().toString(),
+                            cloudMedia.mimeType,
+                            decodeSize,
+                            ColorSpace.Named.SRGB,
+                        )
                         if (bitmap != null) {
-                            val embedding = visionHelper.getImageEmbedding(session, bitmap)
+                            val embedding = try {
+                                visionHelper.getImageEmbedding(session, bitmap)
+                            } finally {
+                                bitmap.recycle()
+                            }
                             printInfo("Indexed cloud media $globalIndex/${totalItems - 1} in ${System.currentTimeMillis() - startMillis} ms")
                             repository.addImageEmbedding(
                                 ImageEmbedding(

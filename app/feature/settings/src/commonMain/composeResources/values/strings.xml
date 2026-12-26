@@ -337,7 +337,6 @@
     <string name="hub_models_ready_label">models ready</string>
     <string name="hub_storage_label">on this device</string>
     <string name="hub_features">Features</string>
-    <string name="hub_privacy">Models run only on this device. Your photos, faces and searches never leave it.</string>
     <string name="feature_faces_title">Face grouping</string>
     <string name="feature_faces_summary">Find and name the people in your photos</string>
     <string name="feature_search_title">Smart search</string>
@@ -818,6 +817,7 @@
     </plurals>
     <string name="backup_hub_last_backup_on">Last backup %1$s</string>
     <string name="backup_hub_restore_short">Restore</string>
+    <string name="backup_hub_backup_short">Backup</string>
     <string name="backup_hub_sections_saved">sections saved</string>
     <string name="backup_hub_backup_size">backup size</string>
     <string name="backup_hub_health_description">Keeps the library database tidy when photos are deleted outside ReFra.</string>
@@ -863,13 +863,10 @@
     <string name="month_highlights_summary">Open each month with a card of its best photos</string>
     <string name="month_highlights_description">Each month in the timeline opens with its best photos, how many photos and videos it holds and where they were taken. Highlights are picked on this device: favorites first, then the largest photos, spread across different days. Months with fewer than 12 items keep the plain header with a line of counts. Long-press a card to select the whole month.</string>
     <string name="month_recaps_title">Play month recaps</string>
-    <string name="month_recaps_summary">Show a play button that starts a slideshow from the month</string>
+    <string name="month_recaps_summary">Show a play button that opens the month's recap</string>
     <string name="header_places_title">Show places</string>
     <string name="header_places_summary">Name where the photos in each header were taken</string>
     <string name="header_places_description">Day headers and month cards name the city where most of their photos were taken. Tap the place to see every photo taken there. Places come from the location data the app reads from your photos.</string>
-    <string name="floating_date_label_title">Floating date label</string>
-    <string name="floating_date_label_summary">Keep the date at the top while you scroll</string>
-    <string name="floating_date_label_description">While you scroll, the date you are in floats at the top of the timeline. Tap it to see every month and jump to one; pinching out past the smallest grid opens the same view. Turned off, the date shows as a plain sticky header.</string>
     <!-- Codes in photos -->
     <string name="code_scan_header">Codes in photos</string>
     <string name="code_scan_title">Read QR codes and barcodes</string>

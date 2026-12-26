@@ -65,4 +65,5 @@
     <string name="editor_mosaic_faces">मोसाइक अनुहारहरू</string>
     <string name="cutout_no_object">लामो प्रेस गर्दा कुनै वस्तु पत्ता लागेन</string>
     <string name="cutout_init_failed">कटआउट इन्जिन सुरु गर्न असफल</string>
+    <string name="edited_folder_name">सम्पादित</string>
 </resources>

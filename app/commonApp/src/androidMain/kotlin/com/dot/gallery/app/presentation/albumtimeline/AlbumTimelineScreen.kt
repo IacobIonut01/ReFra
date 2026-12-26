@@ -100,6 +100,8 @@ import com.dot.gallery.core.presentation.components.galleryDetailTopBarHeight
 import com.dot.gallery.core.presentation.components.mediaDateRangeLabel
 import com.dot.gallery.core.presentation.components.rememberDetailHeaderCollapsed
 import com.dot.gallery.domain.model.TimelineFilter
+import com.dot.gallery.domain.model.AlbumViewPrefs
+import com.dot.gallery.domain.model.toggleAlbumView
 import com.dot.gallery.feature.timeline.KeepFilterAlbumsAvailable
 import com.dot.gallery.feature.timeline.MediaPageFilterAction
 import com.dot.gallery.feature.timeline.MediaPageFilterPill
@@ -144,9 +146,12 @@ import com.dot.gallery.core.Settings.Misc.rememberAlbumsGroupMethod
 import com.dot.gallery.core.Settings.Misc.rememberGridSize
 import com.dot.gallery.core.Settings.Misc.rememberMosaicGridSize
 import com.dot.gallery.core.Settings.Misc.rememberTimelineLayoutType
+import com.dot.gallery.core.presentation.components.rememberMosaicDisplayItems
 import com.dot.gallery.core.presentation.components.rememberMosaicMonthSegments
 import com.dot.gallery.core.presentation.components.MosaicMediaGrid
+import com.dot.gallery.core.presentation.components.MosaicFloatingDate
 import com.dot.gallery.core.presentation.components.TimelineScroller
+import com.dot.gallery.core.presentation.components.rememberTimelineScrubState
 import com.dot.gallery.core.presentation.components.rememberGridPinchZoomState
 import com.dot.gallery.core.ui.util.rememberAppBottomSheetState
 import com.dot.gallery.injection.injectViewModel
@@ -224,15 +229,35 @@ fun AlbumTimelineScreen(
 
     // Sort preferences - saved to DataStore, read by MediaDistributor
     var albumMediaSort by rememberAlbumMediaSort()
+    var persistedViewOverrides by Settings.Album.rememberAlbumViewOverrides()
+    // Written at once with every change; DataStore catches up through persistedViewOverrides.
+    var albumViewOverrides by remember(albumId) { mutableStateOf(persistedViewOverrides) }
+    LaunchedEffect(persistedViewOverrides) { albumViewOverrides = persistedViewOverrides }
+    val writeAlbumViewOverrides: (Map<Long, AlbumViewPrefs>) -> Unit = { overrides ->
+        albumViewOverrides = overrides
+        persistedViewOverrides = overrides
+    }
+    // An album that saved its own view shows that sort and those filters; the rest use the shared order.
+    val savedView = albumViewOverrides[albumId]
+    val effectiveSort = savedView?.sort ?: albumMediaSort
 
-    var albumFilter by rememberSaveable(albumId, stateSaver = TimelineFilterSaver) {
+    var sessionFilter by rememberSaveable(albumId, stateSaver = TimelineFilterSaver) {
         mutableStateOf(TimelineFilter())
+    }
+    val albumFilter = savedView?.filter ?: sessionFilter
+    val setAlbumFilter: (TimelineFilter) -> Unit = { filter ->
+        val saved = albumViewOverrides[albumId]
+        if (saved != null) {
+            writeAlbumViewOverrides(albumViewOverrides + (albumId to saved.copy(filter = filter)))
+        } else {
+            sessionFilter = filter
+        }
     }
     val filterSheetState = rememberAppBottomSheetState()
     val sourceAlbums = remember(constituentAlbums, albumMediaState.value.media) {
         sourceAlbumsFor(constituentAlbums, albumMediaState.value.media).takeIf { it.size > 1 }.orEmpty()
     }
-    KeepFilterAlbumsAvailable(sourceAlbums, albumFilter) { albumFilter = it }
+    KeepFilterAlbumsAvailable(sourceAlbums, albumFilter, onFilterChange = setAlbumFilter)
     val availableYears = rememberAvailableTimelineYears(albumMediaState)
     val openFilters: () -> Unit = { refreshScope.launch { filterSheetState.show() } }
 
@@ -384,6 +409,7 @@ fun AlbumTimelineScreen(
                         mediaState.value.headers.toMutableStateList()
                     }
                 }
+                val scrub = rememberTimelineScrubState()
                 MosaicPinchZoomLayout(
                     state = mosaicPinchState,
                     indicatorTopPadding = topBarHeight + 16.dp,
@@ -402,6 +428,7 @@ fun AlbumTimelineScreen(
                     ),
                     headers = headers,
                     state = mosaicGridState,
+                    scrubState = scrub,
                 ) {
                     MosaicMediaGrid(
                         modifier = Modifier.hazeSource(hazeState),
@@ -424,6 +451,18 @@ fun AlbumTimelineScreen(
                         },
                     )
                 }
+                if (albumGroupByDate) {
+                    MosaicFloatingDate(
+                        gridState = mosaicGridState,
+                        displayItems = rememberMosaicDisplayItems(
+                            mappedData = mappedData,
+                            columns = currentColumns,
+                            allowHeaders = albumGroupByDate,
+                        ),
+                        topPadding = gridPaddingValues.calculateTopPadding(),
+                        scrubState = scrub,
+                    )
+                }
                 }
             } else {
                 GridPinchZoomLayout(
@@ -436,7 +475,8 @@ fun AlbumTimelineScreen(
                         metadataState = metadataState,
                         allowSelection = true,
                         showSearchBar = false,
-                        enableStickyHeaders = false,
+                        enableStickyHeaders = albumGroupByDate,
+                        stickyHeaderTopOffset = topBarHeight,
                         groupMethod = if (albumGroupByDate) albumsGroupMethod else Settings.Misc.GROUP_NORMAL,
                         paddingValues = gridPaddingValues,
                         canScroll = canScroll,
@@ -471,7 +511,7 @@ fun AlbumTimelineScreen(
                 }
                 add {
                     MediaPageFilterAction(
-                        active = timelineControlsActive(albumFilter, albumMediaSort),
+                        active = timelineControlsActive(albumFilter, effectiveSort),
                         onClick = openFilters,
                     )
                 }
@@ -519,16 +559,30 @@ fun AlbumTimelineScreen(
         TimelineFilterSheet(
             sheetState = filterSheetState,
             filter = albumFilter,
-            sort = albumMediaSort,
+            sort = effectiveSort,
             availableYears = availableYears,
             availableAlbums = sourceAlbums,
             indexProgress = null,
-            onFilterChange = { albumFilter = it },
-            onSortCommit = { albumMediaSort = it },
+            onFilterChange = setAlbumFilter,
+            onSortCommit = { sort ->
+                val saved = albumViewOverrides[albumId]
+                if (saved != null) {
+                    writeAlbumViewOverrides(albumViewOverrides + (albumId to saved.copy(sort = sort)))
+                } else {
+                    albumMediaSort = sort
+                }
+            },
             title = mediaPageControlsTitle(),
             showNameSort = true,
             dateHeaders = albumGroupByDate,
             onDateHeadersChange = { albumGroupByDate = it },
+            saveForAlbum = savedView != null,
+            onSaveForAlbumChange = { on, draftSort ->
+                val saved = albumViewOverrides[albumId]
+                if (!on) saved?.let { sessionFilter = it.filter }
+                writeAlbumViewOverrides(toggleAlbumView(albumViewOverrides, albumId, on, draftSort, albumFilter))
+            },
+            saveForAlbumName = resolvedAlbumName,
         )
     }
 }

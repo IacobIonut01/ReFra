@@ -26,6 +26,17 @@
     <string name="filter_source">Source</string>
     <string name="filter_reset">Reset</string>
     <string name="remember_filters">Remember filters</string>
+    <string name="save_for_this_album">Save for this album</string>
+    <string name="save_for_this_album_summary">Keep this order and these filters for %1$s</string>
+    <string name="month_highlights_eyebrow">Monthly highlights</string>
+    <string name="month_best_of">Best of %1$s</string>
+    <string name="month_places_title">Places</string>
+    <string name="month_all_photos">All photos</string>
+    <string name="month_photo_position">Photo %1$s of %2$s</string>
+    <string name="month_place_more">+%1$s</string>
+    <string name="month_open_photo">Open photo</string>
+    <string name="month_show_places">Show the places in this month</string>
+    <string name="month_open_place">Open %1$s</string>
     <string name="remember_filters_summary">Keep these filters on when you leave the timeline and come back</string>
     <string name="sort_and_filter">Sort and filter</string>
     <string name="story_this_year">This year</string>

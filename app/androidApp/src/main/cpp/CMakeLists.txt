@@ -192,3 +192,56 @@ else ()
             "Run scripts/native/build-libraw.sh all to enable native RAW decode/export for every ABI.")
     target_link_libraries(rawcodec ${log-lib})
 endif ()
+
+# ---------------------------------------------------------------------------------------------
+# jxlstream: streaming low-memory JPEG XL decoder backed by libjxl (decode-only) + skcms +
+# highway + brotli (produced by scripts/native/build-jxl.sh into jxlcodec/<ABI>/). Enables
+# decoding arbitrarily large (>16384 px / >500 MB) JXL images directly from file descriptors
+# without loading the file onto the Java heap or allocating a full-resolution frame buffer.
+# Missing prebuilt => stub, and Kotlin falls back to JxlCoder.
+set(JXLCODEC_PREBUILT "${CMAKE_CURRENT_SOURCE_DIR}/jxlcodec/${ANDROID_ABI}")
+
+add_library(jxlstream SHARED jxl_stream_jni.cpp)
+
+if (EXISTS "${JXLCODEC_PREBUILT}/lib/libjxl_dec.a"
+        AND EXISTS "${JXLCODEC_PREBUILT}/lib/libjxl_cms.a"
+        AND EXISTS "${JXLCODEC_PREBUILT}/lib/libjxl_threads.a"
+        AND EXISTS "${JXLCODEC_PREBUILT}/lib/libhwy.a"
+        AND EXISTS "${JXLCODEC_PREBUILT}/lib/libbrotlidec.a"
+        AND EXISTS "${JXLCODEC_PREBUILT}/lib/libbrotlicommon.a")
+    message(STATUS "jxlstream: using prebuilt libjxl (decode-only) for ${ANDROID_ABI}")
+
+    add_library(jxl_dec_static STATIC IMPORTED)
+    set_target_properties(jxl_dec_static PROPERTIES IMPORTED_LOCATION "${JXLCODEC_PREBUILT}/lib/libjxl_dec.a")
+    add_library(jxl_cms_static STATIC IMPORTED)
+    set_target_properties(jxl_cms_static PROPERTIES IMPORTED_LOCATION "${JXLCODEC_PREBUILT}/lib/libjxl_cms.a")
+    add_library(jxl_threads_static STATIC IMPORTED)
+    set_target_properties(jxl_threads_static PROPERTIES IMPORTED_LOCATION "${JXLCODEC_PREBUILT}/lib/libjxl_threads.a")
+    add_library(jxl_hwy_static STATIC IMPORTED)
+    set_target_properties(jxl_hwy_static PROPERTIES IMPORTED_LOCATION "${JXLCODEC_PREBUILT}/lib/libhwy.a")
+    add_library(jxl_brotlidec_static STATIC IMPORTED)
+    set_target_properties(jxl_brotlidec_static PROPERTIES IMPORTED_LOCATION "${JXLCODEC_PREBUILT}/lib/libbrotlidec.a")
+    add_library(jxl_brotlicommon_static STATIC IMPORTED)
+    set_target_properties(jxl_brotlicommon_static PROPERTIES IMPORTED_LOCATION "${JXLCODEC_PREBUILT}/lib/libbrotlicommon.a")
+
+    target_include_directories(jxlstream PRIVATE "${JXLCODEC_PREBUILT}/include")
+    target_compile_definitions(jxlstream PRIVATE HAVE_LIBJXL=1 JXL_STATIC_DEFINE JXL_CMS_STATIC_DEFINE JXL_THREADS_STATIC_DEFINE)
+    target_compile_options(jxlstream PRIVATE -Os -ffunction-sections -fdata-sections)
+
+    # Static link order: jxl_dec references cms/hwy/brotli; brotlidec references brotlicommon.
+    target_link_libraries(jxlstream
+            jxl_dec_static
+            jxl_cms_static
+            jxl_threads_static
+            jxl_hwy_static
+            jxl_brotlidec_static
+            jxl_brotlicommon_static
+            ${jnigraphics-lib}
+            ${log-lib})
+    target_link_options(jxlstream PRIVATE "-Wl,--gc-sections")
+else ()
+    message(WARNING "jxlstream: no prebuilt libjxl for ${ANDROID_ABI}; building stub. "
+            "Run scripts/native/build-jxl.sh all to enable streaming JXL decode for every ABI.")
+    target_link_libraries(jxlstream ${jnigraphics-lib} ${log-lib})
+endif ()
+target_link_options(jxlstream PRIVATE "-Wl,-z,max-page-size=16384")

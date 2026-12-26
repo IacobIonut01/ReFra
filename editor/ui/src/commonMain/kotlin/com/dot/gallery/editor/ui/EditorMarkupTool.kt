@@ -673,56 +673,6 @@ private fun MarkupDialogButton(
     }
 }
 
-/** The zoomed image box in region pixels, its scale pivot and the fit size. */
-private class MarkupGeometry(
-    val left: Float,
-    val top: Float,
-    val width: Float,
-    val height: Float,
-    val pivotX: Float,
-    val pivotY: Float,
-    val fitWidth: Float,
-    val fitHeight: Float
-)
-
-/**
- * Pinch and pan while a brush gesture is down. The photo point under the
- * fingers stays there: the zoomed box is re-anchored so the centroid keeps
- * its fraction of the box, then the shift is written as the viewport's pan
- * (the canvas maps pan through the same pivot, so the pivot term cancels
- * the scale's own move). The canvas clamps the zoom to its real range and
- * mirrors the clamped value back.
- */
-private suspend fun AwaitPointerEventScope.zoomAndPanWithPinch(
-    viewport: EditorViewportState,
-    geometry: () -> MarkupGeometry
-) {
-    do {
-        val event = awaitPointerEvent()
-        val centroid = event.calculateCentroid(useCurrent = true)
-        val g = geometry()
-        if (centroid != Offset.Unspecified && g.fitWidth > 0f && g.width > 0f) {
-            val scale = viewport.zoom
-            val next = (scale * event.calculateZoom()).coerceAtLeast(1f)
-            val k = next / scale
-            val pan = event.calculatePan()
-            val fraction = Offset(centroid.x / g.width, centroid.y / g.height)
-            val newWidth = g.width * k
-            val newHeight = g.height * k
-            val target = Offset(
-                g.left + centroid.x + pan.x - fraction.x * newWidth,
-                g.top + centroid.y + pan.y - fraction.y * newHeight
-            )
-            val totalScaleDelta = g.width / g.fitWidth * (k - 1f)
-            val totalScaleDeltaY = g.height / g.fitHeight * (k - 1f)
-            viewport.panX += (target.x - g.left) + g.pivotX * totalScaleDelta
-            viewport.panY += (target.y - g.top) + g.pivotY * totalScaleDeltaY
-            viewport.zoom = next
-        }
-        event.changes.forEach { it.consume() }
-    } while (event.changes.any { it.pressed })
-}
-
 /**
  * The Markup canvas layer. Brush tabs draw (or erase) on the image box and keep
  * ink visible until the CPU preview catches up; Move leaves the gestures to the
@@ -739,18 +689,7 @@ internal fun MarkupCanvasOverlay(
     modifier: Modifier = Modifier
 ) {
     val density = LocalDensity.current
-    val geometry = with(density) {
-        MarkupGeometry(
-            left = layout.zoomedLeft.toPx(),
-            top = layout.zoomedTop.toPx(),
-            width = layout.zoomedWidth.toPx(),
-            height = layout.zoomedHeight.toPx(),
-            pivotX = layout.zoomPivotLeft.toPx(),
-            pivotY = layout.zoomPivotTop.toPx(),
-            fitWidth = layout.width.toPx(),
-            fitHeight = layout.height.toPx()
-        )
-    }
+    val geometry = layout.zoomedGeometry(density)
     val latestGeometry by rememberUpdatedState(geometry)
     val mode = toolUi.markupMode
     val ink = toolUi.markupInk
@@ -764,7 +703,7 @@ internal fun MarkupCanvasOverlay(
     val unrendered = markup.strokes.drop(rendered)
     val output = PixelSize(max(1, geometry.width.toInt()), max(1, geometry.height.toInt()))
 
-    fun normalized(position: Offset, g: MarkupGeometry) = NormalizedPoint(
+    fun normalized(position: Offset, g: ZoomedImageGeometry) = NormalizedPoint(
         (position.x / g.width).coerceIn(0f, 1f),
         (position.y / g.height).coerceIn(0f, 1f)
     )
@@ -1150,7 +1089,7 @@ private enum class TextGesture { None, Drag, Resize, Rotate, Pinch }
  * touch that misses every label clears the selection.
  */
 private suspend fun PointerInputScope.markupTextGestures(
-    geometry: () -> MarkupGeometry,
+    geometry: () -> ZoomedImageGeometry,
     documentOf: () -> PhotoEdits?,
     toolUi: PhotoToolUiState,
     actions: () -> PhotoEditorActions,

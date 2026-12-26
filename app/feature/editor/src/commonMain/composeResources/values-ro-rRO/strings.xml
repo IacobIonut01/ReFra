@@ -65,4 +65,5 @@
     <string name="editor_mosaic_faces">Fețe mozaicate</string>
     <string name="cutout_no_object">Nu s-a detectat niciun obiect la apăsarea îndelungată</string>
     <string name="cutout_init_failed">Nu s-a reușit inițializarea motorului de decupare</string>
+    <string name="edited_folder_name">Editate</string>
 </resources>

@@ -65,4 +65,5 @@
     <string name="editor_mosaic_faces">মোজাইক মুখ</string>
     <string name="cutout_no_object">দীর্ঘ চাপের সময় কোনো বস্তু সনাক্ত হয়নি</string>
     <string name="cutout_init_failed">কাটআউট ইঞ্জিন ইনিশিয়ালাইজ করতে ব্যর্থ</string>
+    <string name="edited_folder_name">সম্পাদিত</string>
 </resources>

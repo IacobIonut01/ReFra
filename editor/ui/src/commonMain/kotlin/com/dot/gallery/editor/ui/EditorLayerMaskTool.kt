@@ -339,6 +339,7 @@ internal fun LayerMaskBrushSurface(
     selectedLayerId: String?,
     toolUiState: PhotoToolUiState,
     toolTitle: String,
+    viewport: EditorViewportState,
     modifier: Modifier = Modifier
 ) {
     val placement = layerPlacement(state, selectedLayerId) ?: return
@@ -371,11 +372,16 @@ internal fun LayerMaskBrushSurface(
     }
 
     val density = LocalDensity.current
-    val boxWpx = with(density) { layout.width.toPx() }
-    val boxHpx = with(density) { layout.height.toPx() }
+    val boxWpx = with(density) { layout.zoomedWidth.toPx() }
+    val boxHpx = with(density) { layout.zoomedHeight.toPx() }
+    val latestBoxWpx by rememberUpdatedState(boxWpx)
+    val latestBoxHpx by rememberUpdatedState(boxHpx)
+    val latestPlacement by rememberUpdatedState(placement)
+    val geometry = layout.zoomedGeometry(density)
+    val latestGeometry by rememberUpdatedState(geometry)
     val brushLabel = stringResource(Res.string.editor_mask_brush)
 
-    // Full-output px -> layout-box px (the fit box spans the output).
+    // Full-output px -> layout-box px (the zoomed box spans the output).
     fun toLayout(x: Double, y: Double): Offset = Offset(
         (x / outputSize.width * boxWpx).toFloat(),
         (y / outputSize.height * boxHpx).toFloat()
@@ -386,14 +392,15 @@ internal fun LayerMaskBrushSurface(
     val upH = upright.height.toFloat()
 
     fun toNormalized(pos: Offset): NormalizedPoint? {
-        val outX = pos.x / boxWpx * outputSize.width - .5
-        val outY = pos.y / boxHpx * outputSize.height - .5
-        if (outX < 0 || outX >= outputSize.width ||
-            outY < 0 || outY >= outputSize.height
+        val current = latestPlacement
+        val outX = pos.x / latestBoxWpx * current.outputSize.width - .5
+        val outY = pos.y / latestBoxHpx * current.outputSize.height - .5
+        if (outX < 0 || outX >= current.outputSize.width ||
+            outY < 0 || outY >= current.outputSize.height
         ) {
             return null
         }
-        val sample = mapping.sourcePoint(outX, outY) ?: return null
+        val sample = current.mapping.sourcePoint(outX, outY) ?: return null
         return NormalizedPoint(
             sample.normalizedX.toFloat(),
             sample.normalizedY.toFloat()
@@ -402,8 +409,12 @@ internal fun LayerMaskBrushSurface(
 
     Box(
         modifier = modifier
-            .offset(x = layout.left, y = layout.top)
-            .size(width = layout.width, height = layout.height)
+            .placedAt(
+                layout.zoomedLeft,
+                layout.zoomedTop,
+                layout.zoomedWidth,
+                layout.zoomedHeight
+            )
             // Hover tracking — the brush cursor follows the pointer
             // before any button is down; consumed events still reach
             // this passive observer.
@@ -420,7 +431,7 @@ internal fun LayerMaskBrushSurface(
                 }
             }
             .pointerInput(
-                layer.id, boxWpx, boxHpx,
+                layer.id,
                 toolUiState.brushMode, toolUiState.brushSizePx,
                 toolUiState.brushHardness, toolUiState.brushFlow
             ) {
@@ -475,6 +486,10 @@ internal fun LayerMaskBrushSurface(
                 awaitPointerEventScope {
                     while (true) {
                         val event = awaitPointerEvent()
+                        if (!gestureOpen && event.changes.count { it.pressed } > 1) {
+                            zoomAndPanWithPinch(viewport) { latestGeometry }
+                            continue
+                        }
                         val down = event.changes.firstOrNull {
                             it.changedToDownIgnoreConsumed()
                         }
@@ -559,9 +574,16 @@ internal fun LayerMaskBrushSurface(
 
                         var last = first
                         var committed = false
+                        var pinched = false
                         try {
                             while (true) {
                                 val nextEvent = awaitPointerEvent()
+                                if (nextEvent.changes.count { it.pressed } > 1) {
+                                    latestActions.cancelEdit()
+                                    pinched = true
+                                    zoomAndPanWithPinch(viewport) { latestGeometry }
+                                    break
+                                }
                                 val change = nextEvent.changes.firstOrNull {
                                     it.id == down.id
                                 }
@@ -618,10 +640,12 @@ internal fun LayerMaskBrushSurface(
                             }
                         } finally {
                             gestureOpen = false
-                            if (committed) {
-                                latestActions.commitEdit()
-                            } else {
-                                latestActions.cancelEdit()
+                            if (!pinched) {
+                                if (committed) {
+                                    latestActions.commitEdit()
+                                } else {
+                                    latestActions.cancelEdit()
+                                }
                             }
                         }
                     }

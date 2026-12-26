@@ -12,6 +12,7 @@ import com.dot.gallery.domain.model.AlbumGroup
 import com.dot.gallery.domain.model.AlbumGroupMember
 import com.dot.gallery.domain.model.AlbumGroupWithAlbums
 import com.dot.gallery.domain.model.AlbumMergeResolver
+import com.dot.gallery.domain.model.AlbumViewPrefs
 import com.dot.gallery.domain.model.AlbumSection
 import com.dot.gallery.domain.model.AlbumSectionMember
 import com.dot.gallery.domain.util.AlbumClassifier
@@ -26,12 +27,15 @@ import com.dot.gallery.domain.model.Media
 import com.dot.gallery.data.model.MediaMetadataState
 import com.dot.gallery.domain.model.MediaState
 import com.dot.gallery.core.presentation.components.MediaTypeAlbum
+import com.dot.gallery.core.presentation.components.filterByMonthKey
+import com.dot.gallery.domain.model.timestampFor
 import com.dot.gallery.domain.model.LockedAlbum
 import com.dot.gallery.domain.model.MergedSubfolderAlbum
 import com.dot.gallery.domain.model.PinnedAlbum
 import com.dot.gallery.domain.model.TimelineDateSource
 import com.dot.gallery.domain.model.TimelineSettings
 import com.dot.gallery.domain.model.pageGrouping
+import com.dot.gallery.domain.model.resolveAlbumSort
 import com.dot.gallery.domain.model.UIEvent
 import com.dot.gallery.domain.model.Vault
 import com.dot.gallery.domain.model.VaultState
@@ -388,6 +392,17 @@ class MediaDistributorImpl @Inject constructor(
         Settings.Album.getAlbumMediaSortFlow(context)
             .distinctUntilChanged()
             .stateIn(appScope, SharingStarted.Eagerly, Settings.Album.LastSort(OrderType.Descending, FilterKind.DATE))
+
+    private val albumViewOverridesFlow: StateFlow<Map<Long, AlbumViewPrefs>> =
+        Settings.Album.getAlbumViewOverridesFlow(context)
+            .distinctUntilChanged()
+            .stateIn(appScope, SharingStarted.Eagerly, emptyMap())
+
+    /** The sort for one album: its saved sort when it keeps its own view, otherwise the shared album order. */
+    private fun albumSortFlowFor(albumId: Long): Flow<Settings.Album.LastSort> =
+        combine(albumMediaSortFlow, albumViewOverridesFlow) { global, overrides ->
+            resolveAlbumSort(global, overrides, albumId)
+        }.distinctUntilChanged()
 
     private val timelineSortFlow: StateFlow<Settings.Album.LastSort> =
         Settings.Misc.getTimelineSortFlow(context)
@@ -1106,6 +1121,28 @@ class MediaDistributorImpl @Inject constructor(
      * by the type predicate. Grouping is disabled so every matching item is shown (e.g. RAW
      * files are not folded into a RAW/JPG group).
      */
+    override fun monthMediaFlow(monthKey: Int): Flow<MediaState<UriMedia>> =
+        timelineMediaFlow.map { timelineState ->
+            val filtered = filterByMonthKey(timelineState.media, monthKey) {
+                it.timestampFor(timelineState.dateSource)
+            }
+            mapMediaToItem(
+                data = filtered,
+                error = timelineState.error,
+                albumId = -1L,
+                groupSimilarMedia = false,
+                enabledGroupTypes = emptySet(),
+                defaultDateFormat = dateFormatsFlow.value.first,
+                extendedDateFormat = dateFormatsFlow.value.second,
+                weeklyDateFormat = dateFormatsFlow.value.third,
+                dateSource = timelineState.dateSource
+            ).copy(
+                isPartial = timelineState.isPartial,
+                // A partial timeline is the startup cache. Its empty result doesn't mean the month is empty yet.
+                isLoading = timelineState.isLoading || (timelineState.isPartial && filtered.isEmpty()),
+            )
+        }
+
     private fun mediaTypeAlbumTimelineMediaFlow(albumId: Long): Flow<MediaState<UriMedia>> {
         val type = MediaTypeAlbum.fromAlbumId(albumId)
         return timelineMediaFlow
@@ -1147,7 +1184,7 @@ class MediaDistributorImpl @Inject constructor(
                         ),
                         settingsFlow,
                         dateFormatsFlow,
-                        albumMediaSortFlow,
+                        albumSortFlowFor(albumId),
                         _cloudCachedMedia,
                         captureTimeIndexFlow
                     ) { values ->
@@ -1203,7 +1240,7 @@ class MediaDistributorImpl @Inject constructor(
             _cloudAlbumMemberIds,
             settingsFlow,
             dateFormatsFlow,
-            albumMediaSortFlow
+            albumSortFlowFor(albumId)
         ) { cachedMedia, memberIds, settings, dateFormats, albumSort ->
             // Scope to the provider this unsorted album belongs to — otherwise opening one
             // provider's "unsorted" album would show the merged cloud media of every provider.
@@ -1262,7 +1299,7 @@ class MediaDistributorImpl @Inject constructor(
                     settingsFlow,
                     _blacklistedAlbumsInternal,
                     dateFormatsFlow,
-                    albumMediaSortFlow,
+                    albumSortFlowFor(albumId),
                     groupSimilarMedia,
                     enabledGroupTypes,
                     albumDateHeaders,
@@ -1334,6 +1371,8 @@ class MediaDistributorImpl @Inject constructor(
             val isMainTimeline = albumId == -1L && target == null
             val isFavorites = target == Constants.Target.TARGET_FAVORITES
             val isTrash = target == Constants.Target.TARGET_TRASH
+            // Only a real album keeps its own view; favorites, trash and the timeline use the shared order.
+            val albumSort = if (target == null && albumId != -1L) albumSortFlowFor(albumId) else albumMediaSortFlow
             val cloudMediaSource: Flow<List<UriMedia>> = when {
                 isMainTimeline -> _cloudCachedMedia
                 isFavorites -> _cloudCachedFavorites
@@ -1351,7 +1390,7 @@ class MediaDistributorImpl @Inject constructor(
                 .onEach { StartupTracer.begin("$tag.dep.lockedAlbums(${it?.size ?: -1})").also { s -> StartupTracer.end(s) } },
             dateFormatsFlow
                 .onEach { StartupTracer.begin("$tag.dep.dateFormats").also { s -> StartupTracer.end(s) } },
-            albumMediaSortFlow
+            albumSort
                 .onEach { StartupTracer.begin("$tag.dep.albumMediaSort").also { s -> StartupTracer.end(s) } },
             timelineSortFlow
                 .onEach { StartupTracer.begin("$tag.dep.timelineSort").also { s -> StartupTracer.end(s) } },

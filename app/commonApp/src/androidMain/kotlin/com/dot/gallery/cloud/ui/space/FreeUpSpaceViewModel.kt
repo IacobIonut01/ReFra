@@ -48,6 +48,7 @@ import com.dot.gallery.generated.resources.cloud_free_space_none_verified
 import com.dot.gallery.generated.resources.cloud_free_space_remove_failed
 import com.dot.gallery.generated.resources.cloud_free_space_removed_count
 import com.dot.gallery.generated.resources.cloud_free_space_removing_count
+import com.dot.gallery.generated.resources.cloud_free_space_kept_by_age
 import com.dot.gallery.generated.resources.cloud_free_space_verified_count
 import com.dot.gallery.generated.resources.error_title
 import com.dot.gallery.core.util.getString
@@ -230,21 +231,26 @@ class FreeUpSpaceViewModel @Inject constructor(
                     totalLocal = result.totalLocal,
                     backedUpItems = result.verified,
                     verifiedHashes = result.verifiedHashes,
-                    message = when (
-                        freeUpSpaceScanOutcome(result.verified.size, result.totalLocal, result.backedUpLocal)
-                    ) {
-                        FreeUpSpaceScanOutcome.VERIFIED ->
-                            context.getString(
-                                Res.string.cloud_free_space_verified_count,
-                                result.verified.size
-                            )
-                        FreeUpSpaceScanOutcome.NOTHING_MATCHES ->
-                            context.getString(Res.string.cloud_free_space_none_match)
-                        FreeUpSpaceScanOutcome.NOTHING_BACKED_UP ->
-                            context.getString(Res.string.cloud_free_space_none_backed_up)
-                        FreeUpSpaceScanOutcome.NONE_VERIFIED ->
-                            context.getString(Res.string.cloud_free_space_none_matched_cloud)
-                    }
+                    message = listOfNotNull(
+                        when (
+                            freeUpSpaceScanOutcome(result.verified.size, result.totalLocal, result.backedUpLocal)
+                        ) {
+                            FreeUpSpaceScanOutcome.VERIFIED ->
+                                context.getString(
+                                    Res.string.cloud_free_space_verified_count,
+                                    result.verified.size
+                                )
+                            FreeUpSpaceScanOutcome.NOTHING_MATCHES ->
+                                context.getString(Res.string.cloud_free_space_none_match)
+                            FreeUpSpaceScanOutcome.NOTHING_BACKED_UP ->
+                                context.getString(Res.string.cloud_free_space_none_backed_up)
+                            FreeUpSpaceScanOutcome.NONE_VERIFIED ->
+                                context.getString(Res.string.cloud_free_space_none_matched_cloud)
+                        },
+                        result.keptByAge.takeIf { it > 0 }?.let {
+                            context.getString(Res.string.cloud_free_space_kept_by_age, it)
+                        }
+                    ).joinToString(" ")
                 )
             } catch (e: Exception) {
                 _uiState.value = _uiState.value.copy(

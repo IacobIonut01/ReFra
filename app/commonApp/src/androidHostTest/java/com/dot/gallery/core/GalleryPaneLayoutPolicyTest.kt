@@ -10,6 +10,7 @@ import com.dot.gallery.core.presentation.components.galleryDetailPaneFits
 import com.dot.gallery.core.presentation.components.galleryDetailPaneActive
 import com.dot.gallery.core.presentation.components.galleryMasterPaneWidth
 import com.dot.gallery.core.presentation.components.galleryPaneFractionFor
+import com.dot.gallery.core.presentation.components.settingsSplitFits
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -82,5 +83,22 @@ class GalleryPaneLayoutPolicyTest {
     fun fractionSavedOnAWiderWindowIsClampedOnANarrowerOne() {
         val fraction = galleryPaneFractionFor(1_280.dp, 900.dp)
         assertEquals(468.dp, galleryMasterPaneWidth(840.dp, fraction))
+    }
+
+    @Test
+    fun phoneLandscapeKeepsSettingsOnOnePage() {
+        // Pixel 6 in landscape: 914 x 411 dp, minus the floating rail.
+        assertFalse(settingsSplitFits(914.dp - 78.dp, 411.dp))
+    }
+
+    @Test
+    fun unfoldedAndTabletWindowsSplitSettings() {
+        assertTrue(settingsSplitFits(1_080.dp - 78.dp, 780.dp))
+        assertTrue(settingsSplitFits(800.dp - 78.dp, 1_280.dp))
+    }
+
+    @Test
+    fun narrowContentKeepsSettingsOnOnePage() {
+        assertFalse(settingsSplitFits(719.dp, 1_200.dp))
     }
 }
