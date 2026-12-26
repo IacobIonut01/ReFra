@@ -7,31 +7,34 @@ package com.dot.gallery.feature.viewer
 
 import android.graphics.Bitmap
 import android.graphics.Color
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.ui.Modifier
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.MediumTest
-import com.dot.gallery.feature.viewer.components.media.requestSizeFrom
 import com.github.panpf.sketch.AsyncImageState
 import com.github.panpf.sketch.PainterState
 import com.github.panpf.sketch.Sketch
 import com.github.panpf.sketch.rememberAsyncImagePainter
 import com.github.panpf.sketch.rememberAsyncImageState
 import com.github.panpf.sketch.request.ImageRequest
+import com.github.panpf.sketch.request.ImageResult
 import com.github.panpf.sketch.request.LoadState
+import com.github.panpf.sketch.resize.Precision
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
+import java.util.concurrent.CopyOnWriteArrayList
 
 /**
  * Sketch sizes a request from the first draw of its painter, so a painter that is only drawn after
- * it loads never starts. [requestSizeFrom] feeds the size from layout instead.
+ * it loads never starts. The viewer's full painter carries an explicit window size instead, and
+ * stays in Success while a new size reloads, so the page keeps its full image on screen.
  */
 @RunWith(AndroidJUnit4::class)
 @MediumTest
@@ -44,6 +47,8 @@ class ViewerRequestSizeTest {
     private val sketch by lazy { Sketch.Builder(context).build() }
 
     private lateinit var state: AsyncImageState
+    private val states = CopyOnWriteArrayList<PainterState>()
+    private val size = mutableStateOf<IntSize?>(null)
 
     private fun jpegUri(): String {
         val file = File(context.cacheDir, "viewer-request-size.jpg")
@@ -60,43 +65,74 @@ class ViewerRequestSizeTest {
         return "file://${file.absolutePath}"
     }
 
-    private fun setContentWithUndrawnPainter(sizeFromLayout: Boolean, uri: String = jpegUri()) {
+    private fun setContentWithUndrawnPainter(uri: String = jpegUri()) {
         rule.setContent {
             val imageState = rememberAsyncImageState()
             state = imageState
+            imageState.onPainterState = { states += it }
+            val request = remember(size.value) {
+                ImageRequest(context, uri) {
+                    size.value?.let { resize(it.width, it.height, precision = Precision.LESS_PIXELS) }
+                }
+            }
             // The painter is hosted but never drawn, like the viewer's full painter before it loads.
             rememberAsyncImagePainter(
-                request = ImageRequest(context, uri),
+                request = request,
                 sketch = sketch,
                 state = imageState,
-            )
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .then(if (sizeFromLayout) Modifier.requestSizeFrom(imageState) else Modifier)
             )
         }
     }
 
+    private fun AsyncImageState.resultWidth(): Int? =
+        (result as? ImageResult.Success)?.image?.width
+
     @Test
-    fun undrawnPainterLoadsWhenSizedFromLayout() {
-        setContentWithUndrawnPainter(sizeFromLayout = true)
+    fun undrawnPainterLoadsWithExplicitSize() {
+        size.value = IntSize(1080, 2400)
+        setContentWithUndrawnPainter()
         rule.waitUntil(timeoutMillis = 5_000) { state.painterState is PainterState.Success }
-        assertTrue(state.painterState is PainterState.Success)
+        val image = (state.result as ImageResult.Success).image
+        assertTrue(image.width == 800 && image.height == 600)
     }
 
     @Test
     fun brokenImageReportsLoadStateErrorWithoutPainterError() {
-        setContentWithUndrawnPainter(sizeFromLayout = true, uri = brokenJpegUri())
+        size.value = IntSize(1080, 2400)
+        setContentWithUndrawnPainter(uri = brokenJpegUri())
         rule.waitUntil(timeoutMillis = 5_000) { state.loadState is LoadState.Error }
         assertFalse(state.painterState is PainterState.Error)
     }
 
     @Test
-    fun undrawnPainterDoesNotLoadWithoutLayoutSize() {
-        setContentWithUndrawnPainter(sizeFromLayout = false)
+    fun undrawnPainterDoesNotLoadWithoutSize() {
+        setContentWithUndrawnPainter()
         Thread.sleep(1_000)
         rule.waitForIdle()
         assertFalse(state.painterState is PainterState.Success)
+    }
+
+    @Test
+    fun newSizeReloadsWithoutLeavingSuccess() {
+        size.value = IntSize(400, 300)
+        setContentWithUndrawnPainter()
+        rule.waitUntil(timeoutMillis = 5_000) {
+            state.painterState is PainterState.Success && state.resultWidth() == 400
+        }
+
+        size.value = IntSize(1080, 2400)
+        rule.waitUntil(timeoutMillis = 5_000) {
+            state.painterState is PainterState.Success && state.resultWidth() == 800
+        }
+
+        // Without a placeholder Sketch never reports Loading for the new size, so the viewer's
+        // isFullImageLoaded stays true and the page keeps its full image while it reloads.
+        val firstSuccess = states.indexOfFirst { it is PainterState.Success }
+        val afterFirst = states.drop(firstSuccess)
+        assertTrue(
+            "painter states after the first success: $afterFirst",
+            afterFirst.all { it is PainterState.Success },
+        )
+        assertTrue(afterFirst.size >= 2)
     }
 }

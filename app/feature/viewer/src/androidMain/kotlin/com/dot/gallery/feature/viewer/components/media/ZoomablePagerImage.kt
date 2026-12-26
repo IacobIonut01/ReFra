@@ -101,6 +101,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -631,6 +632,15 @@ fun <T : Media> ZoomablePagerImage(
 
     // Full-res painter with state tracking
     val fullImageState = rememberAsyncImageState()
+    // The request carries the window size. Sketch would otherwise take it from the painter's first
+    // draw, which never comes because the viewer only draws this painter after it loads, and a size
+    // fed from layout does not restart the request when it changes. A new window size (unfold,
+    // rotation, window resize) builds a new request, so the page reloads at that size. LESS_PIXELS
+    // never upscales, so an image that fits in one zoomimage tile (and so gets no tiles), such as a
+    // 690x533 JPEG, decodes at native size, and larger ones decode at about window size with zoom
+    // detail from tiles. The size is capped so even an RGBA_F16 decode stays under Android's bitmap
+    // draw limit.
+    val fullRequestSize = LocalWindowInfo.current.containerSize.coerceToDrawableBitmap()
     val fullPainter = rememberAsyncImagePainter(
         request = ComposableImageRequest(mediaUri) {
             if (isEncrypted || isAnimated || isAnimatedRaster) {
@@ -642,6 +652,8 @@ fun <T : Media> ZoomablePagerImage(
             // small GIFs still decode at native size and only oversized ones are downsampled.
             if (isAnimatedRaster) {
                 resize(width = ANIMATED_MAX_DIM, height = ANIMATED_MAX_DIM, precision = Precision.LESS_PIXELS)
+            } else if (fullRequestSize.width > 0 && fullRequestSize.height > 0) {
+                resize(width = fullRequestSize.width, height = fullRequestSize.height, precision = Precision.LESS_PIXELS)
             }
             if (!isCloudMedia) {
                 setExtra("realMimeType", media.mimeType)
@@ -875,7 +887,6 @@ fun <T : Media> ZoomablePagerImage(
     var swipeOffsetY by remember { mutableIntStateOf(0) }
     val imageModifier = Modifier
         .fillMaxSize()
-        .requestSizeFrom(fullImageState)
         .pointerInput(Unit) {
             awaitEachGesture {
                 val down = awaitFirstDown(
