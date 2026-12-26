@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
@@ -171,10 +172,7 @@ fun GalleryHomeTopBar(
                             painter = painterResource(Res.drawable.refra_mark),
                             contentDescription = brandDescription,
                             // Reuse the launcher's padded monochrome mark at its original geometry.
-                            modifier = Modifier.size(24.dp).graphicsLayer {
-                                scaleX = 2.35f
-                                scaleY = 2.35f
-                            },
+                            modifier = Modifier.requiredSize(24.dp * 2.35f),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
