@@ -1,0 +1,104 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="action_cancel">取消</string>
+    <string name="action_save">保存</string>
+    <string name="albums">相册</string>
+    <string name="continue_string">继续</string>
+    <string name="go_back">返回</string>
+    <string name="ignored_albums">已忽略相册</string>
+    <string name="no_ignored_albums">暂无已忽略项目</string>
+    <string name="setup_type_regex_example_second_subtitle">.*/WhatsApp/.*</string>
+    <string name="setup_type_regex_example_third_subtitle">/storage/emulated/0/DCIM/.*</string>
+    <string name="setup_type_regex_example_title">示例</string>
+    <string name="setup_type_regex_first_subtitle">.*Screenshots.*</string>
+    <string name="unknown_album">未知</string>
+    <string name="no_matches">无匹配项</string>
+    <string name="matched_more_count">另有 %1$d 项</string>
+    <string name="album_items_count">%1$d 项</string>
+    <string name="continue_with_count">%1$s · %2$d</string>
+    <string name="ignored_summary_title">仅作隐藏，文件仍留在手机上</string>
+    <string name="ignored_summary_body">已忽略的相册不会被移动或删除，只是不再显示在你选择隐藏的位置。</string>
+    <plurals name="ignored_rules_count">
+        <item quantity="one">%1$d 条规则</item>
+        <item quantity="other">%1$d 条规则</item>
+    </plurals>
+    <string name="ignored_rules_label">生效中</string>
+    <plurals name="ignored_albums_hidden_count">
+        <item quantity="one">%1$d 个相册</item>
+        <item quantity="other">%1$d 个相册</item>
+    </plurals>
+    <string name="ignored_albums_hidden_label">已隐藏</string>
+    <string name="ignored_filter_all">全部</string>
+    <string name="ignored_filter_single">单个相册</string>
+    <string name="ignored_filter_several">多个相册</string>
+    <string name="ignored_filter_patterns">路径规则</string>
+    <string name="ignored_filter_empty">暂无此类规则</string>
+    <string name="ignored_group_both">相册与时间轴</string>
+    <string name="ignored_group_both_summary">在图库各处均隐藏</string>
+    <string name="ignored_group_albums">仅限相册标签页</string>
+    <string name="ignored_group_albums_summary">其中的照片仍会显示在时间轴中</string>
+    <string name="ignored_group_timeline">仅限时间轴</string>
+    <string name="ignored_group_timeline_summary">相册仍保留在媒体库中，其中的照片将从时间轴隐藏</string>
+    <string name="ignored_kind_single">单个相册</string>
+    <plurals name="ignored_kind_several">
+        <item quantity="one">%1$d 个相册</item>
+        <item quantity="other">%1$d 个相册</item>
+    </plurals>
+    <plurals name="ignored_kind_pattern">
+        <item quantity="one">路径规则 · 匹配 %1$d 项</item>
+        <item quantity="other">路径规则 · 匹配 %1$d 项</item>
+    </plurals>
+    <string name="ignored_footnote">文件仍保留在原位置，因此其他应用和云端备份仍能访问。如需加密隐藏照片，请改用保险箱。</string>
+    <string name="ignored_add_action">忽略相册</string>
+    <string name="ignored_empty_body">隐藏不想在浏览时看到的相册（例如截图或聊天下载内容）。文件不会被移动或删除。</string>
+    <string name="ignored_rule_hidden_from">隐藏位置</string>
+    <string name="ignored_rule_name">名称</string>
+    <string name="ignored_rule_name_unset">未设置</string>
+    <string name="ignored_rule_pattern">路径规则</string>
+    <string name="ignored_location_albums">相册标签页</string>
+    <string name="ignored_location_timeline">时间轴</string>
+    <string name="ignored_location_both">相册与时间轴</string>
+    <string name="ignored_stop">取消忽略</string>
+    <string name="ignored_stopped">已取消忽略 %1$s</string>
+    <string name="ignored_undo">撤销</string>
+    <string name="ignored_setup_step">第 %1$d 步，共 %2$d 步</string>
+    <string name="ignored_setup_choose_title">选择要忽略的内容</string>
+    <string name="ignored_setup_edit_albums_title">修改忽略内容</string>
+    <string name="ignored_method_albums">相册</string>
+    <string name="ignored_method_pattern">路径规则</string>
+    <string name="ignored_search_albums">搜索相册</string>
+    <string name="ignored_search_empty">没有匹配“%1$s”的相册</string>
+    <string name="ignored_album_already_ignored">已忽略</string>
+    <string name="ignored_action_back">返回</string>
+    <string name="ignored_pattern_label">文件夹路径规则</string>
+    <plurals name="ignored_pattern_matches">
+        <item quantity="one">匹配 %1$d 个相册，输入时将实时更新。</item>
+        <item quantity="other">匹配 %1$d 个相册，输入时将实时更新。</item>
+    </plurals>
+    <string name="ignored_pattern_no_matches">暂未匹配到相册。今后新建的匹配文件夹也会被自动隐藏。</string>
+    <string name="ignored_pattern_invalid">规则无效，请检查括号和特殊字符。</string>
+    <string name="ignored_pattern_in_use">已有其他规则使用了此表达式。</string>
+    <string name="ignored_matches_title">匹配结果</string>
+    <string name="ignored_examples_summary">轻触示例即可快速套用。规则必须匹配完整的文件夹路径。</string>
+    <string name="ignored_example_screenshots">路径中包含“Screenshots”的所有文件夹</string>
+    <string name="ignored_example_whatsapp">WhatsApp 文件夹中的所有内容</string>
+    <string name="ignored_example_dcim">内部存储 DCIM 目录下的所有内容</string>
+    <string name="ignored_setup_where_title">希望在哪些位置隐藏？</string>
+    <string name="ignored_setup_edit_where_title">编辑此规则</string>
+    <string name="ignored_hide_from">隐藏范围</string>
+    <string name="ignored_hide_from_summary">不会删除任何文件，之后可随时更改。</string>
+    <string name="ignored_option_albums_summary">该相册将从媒体库隐藏，但其中的照片仍会显示在时间轴中。</string>
+    <string name="ignored_option_timeline_summary">其中的照片将从时间轴隐藏，但该相册仍会保留在媒体库中。</string>
+    <string name="ignored_option_both">所有位置</string>
+    <string name="ignored_option_both_summary">同时在媒体库和时间轴中隐藏。</string>
+    <string name="ignored_name_label">规则名称（可选）</string>
+    <plurals name="ignored_selection_summary">
+        <item quantity="one">%1$d 个相册 · %2$d 项</item>
+        <item quantity="other">%1$d 个相册 · %2$d 项</item>
+    </plurals>
+    <plurals name="ignored_confirm_albums">
+        <item quantity="one">忽略 %1$d 个相册</item>
+        <item quantity="other">忽略 %1$d 个相册</item>
+    </plurals>
+    <string name="ignored_confirm_pattern">忽略匹配的相册</string>
+</resources>

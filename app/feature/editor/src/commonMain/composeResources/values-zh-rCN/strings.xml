@@ -1,5 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="raw_export_jpeg">JPEG</string>
+    <string name="raw_export_png">巴布亚新几内亚</string>
+    <string name="raw_export_tiff8">TIFF（8位）</string>
+    <string name="raw_export_tiff16">TIFF（16位）</string>
+    <string name="raw_export_choose_format">保存已处理的底片</string>
+    <string name="raw_export_choose_format_subtitle">为已处理的RAW文件选择一种格式</string>
+    <string name="raw_export_tiff_unavailable">TIFF 格式可保留完整的位深度，但无法包含裁剪、滤镜或标注——若要导出 TIFF 文件，请先将其移除。</string>
     <string name="editor_colour">色彩</string>
     <string name="editor_effects">效果</string>
     <string name="editor_lighting">光效</string>
@@ -8,11 +15,11 @@
     <string name="effect_borders">边框</string>
     <string name="effect_edges">线稿</string>
     <string name="effect_posterize">色调分离</string>
-    <string name="filter_style_airy">Airy</string>
-    <string name="filter_style_ember">Ember</string>
-    <string name="filter_style_luminous">Luminous</string>
-    <string name="filter_style_radiant">Radiant</string>
-    <string name="filter_style_vivid">Vivid</string>
+    <string name="filter_style_airy">轻盈</string>
+    <string name="filter_style_ember">余晖</string>
+    <string name="filter_style_luminous">流光</string>
+    <string name="filter_style_radiant">明媚</string>
+    <string name="filter_style_vivid">鲜明</string>
     <string name="filters">滤镜</string>
     <string name="markup">标记</string>
     <string name="preset_dynamic">动态</string>
@@ -50,19 +57,12 @@
     <string name="editor_highlighter">萤光笔</string>
     <string name="editor_text">文本</string>
     <string name="editor_add_or_select_text">添加或选择一段文本以更改其颜色</string>
-    <string name="editor_type_something">请输入</string>
-    <string name="editor_remove">删除</string>
     <string name="editor_brush_size">大小</string>
     <string name="editor_brush_strength">强度</string>
     <string name="editor_blur_faces">模糊面孔</string>
-    <string name="raw_export_jpeg">JPEG</string>
-    <string name="raw_export_png">巴布亚新几内亚</string>
-    <string name="raw_export_tiff8">TIFF（8位）</string>
-    <string name="raw_export_tiff16">TIFF（16位）</string>
-    <string name="raw_export_choose_format">保存已处理的底片</string>
-    <string name="raw_export_choose_format_subtitle">为已处理的RAW文件选择一种格式</string>
-    <string name="raw_export_tiff_unavailable">TIFF 格式可保留完整的位深度，但无法包含裁剪、滤镜或标注——若要导出 TIFF 文件，请先将其移除。</string>
     <string name="editor_mosaic_faces">马赛克人脸</string>
+    <string name="editor_type_something">请输入</string>
+    <string name="editor_remove">删除</string>
     <string name="cutout_no_object">长按时未检测到任何对象</string>
     <string name="cutout_init_failed">无法初始化剪切引擎</string>
     <string name="edited_folder_name">已编辑</string>
