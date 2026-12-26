@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="locations">地点</string>
+    <string name="cloud_people">人物</string>
+    <string name="categories">分类</string>
+    <string name="categorise_your_media">为你的媒体分类</string>
+    <string name="library_customize_title">自定义媒体库</string>
+    <string name="library_customize_hint">快捷入口：拖动可调整顺序；轻触磁贴后拖动边缘可调整大小</string>
+    <string name="library_shortcuts_more">展开更多</string>
+    <string name="library_shortcuts_less">收起</string>
+    <string name="library_section_all_shortcuts">显示全部快捷入口</string>
+    <string name="library_section_all_shortcuts_summary">直接显示所有快捷入口，不折叠为“展开更多”</string>
+    <string name="library_section_pinned">置顶相册</string>
+    <string name="library_section_pinned_summary">在相册列表上方横向轮播显示</string>
+    <string name="library_section_album_sections">相册分区</string>
+    <string name="library_section_album_sections_summary">将相册归类到常用、应用等分区</string>
+    <string name="library_section_media_types">媒体类型</string>
+    <string name="library_section_media_types_summary">将视频、照片、GIF 和 RAW 以相册形式展示</string>
+    <string name="library_edit_done">完成</string>
+    <string name="library_shortcut_hide">隐藏快捷入口</string>
+    <string name="library_shortcut_resize_width">调整宽度，当前为 %1$s</string>
+    <string name="library_shortcut_resize_height">调整高度，当前为 %1$s</string>
+    <string name="library_shortcut_select">选择以调整大小</string>
+    <string name="library_shortcut_cover">收藏磁贴上显示的照片</string>
+    <string name="library_shortcut_cover_latest">最新</string>
+    <string name="library_shortcut_cover_oldest">最早</string>
+    <string name="library_shortcut_cover_shuffle">随机</string>
+    <string name="library_shortcut_layout">布局</string>
+    <string name="library_shortcut_layout_grid">网格</string>
+    <string name="library_shortcut_layout_scrapbook">剪贴簿</string>
+    <string name="library_shortcut_scrapbook_frames">白色边框</string>
+    <string name="library_albums_order">相册排序</string>
+    <string name="library_albums_order_summary">拖动相册以自定义排列顺序</string>
+    <string name="library_albums_order_unavailable">需要至少两个相册，且需关闭相册分区</string>
+    <string name="library_vault_locked">已锁定</string>
+    <plurals name="library_vault_count">
+        <item quantity="one">%1$d 个保险箱</item>
+        <item quantity="other">%1$d 个保险箱</item>
+    </plurals>
+    <plurals name="library_trash_next_expiry">
+        <item quantity="one">下一项将在 %1$d 天后过期删除</item>
+        <item quantity="other">下一项将在 %1$d 天后过期删除</item>
+    </plurals>
+    <string name="library_trash_expiry_today">下一项将于今日过期删除</string>
+    <string name="library_section_hidden">已隐藏</string>
+    <string name="library_shortcut_show">显示快捷入口</string>
+    <string name="library_sections_title">分区</string>
+    <string name="trash">回收站</string>
+    <string name="favorites">收藏</string>
+    <string name="vault">保险箱</string>
+    <string name="ignored">已忽略</string>
+    <string name="memories">回忆</string>
+    <string name="security_private_folder">私密文件夹</string>
+    <string name="cloud_archive">归档</string>
+    <string name="cloud_shared_links">分享链接</string>
+    <string name="cloud_backup_and_sync">备份与同步</string>
+    <string name="cloud_accounts">云端账号</string>
+    <string name="favorites_info_title">我的收藏</string>
+    <string name="favorites_info_summary">长按任意照片或视频将其选中，然后轻触心形图标即可添加到收藏。此处添加的项目仅为快捷方式，不会从原相册中移除。</string>
+    <string name="unknown_location">未知地点</string>
+    <string name="duplicates">重复项</string>
+    <plurals name="library_duplicates_summary">
+        <item quantity="one">%1$d 组 · %2$s</item>
+        <item quantity="other">%1$d 组 · %2$s</item>
+    </plurals>
+</resources>
