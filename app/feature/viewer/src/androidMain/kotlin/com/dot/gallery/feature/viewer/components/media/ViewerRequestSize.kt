@@ -5,18 +5,8 @@
 
 package com.dot.gallery.feature.viewer.components.media
 
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.IntSize
-import com.github.panpf.sketch.AsyncImageState
 import kotlin.math.sqrt
-
-/**
- * Feeds a Sketch [AsyncImageState] its request size from layout. Sketch otherwise takes the size from
- * the first draw of its painter, so a painter that is only drawn after it loads never starts.
- */
-fun Modifier.requestSizeFrom(state: AsyncImageState): Modifier =
-    onSizeChanged { state.setSizeWithLeast(it) }
 
 /**
  * Android's hardware canvas refuses to draw a bitmap larger than this and throws "Canvas: trying to
