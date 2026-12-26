@@ -241,6 +241,9 @@ kotlin.sourceSets.getByName("androidMain").kotlin.apply {
 if (includeMaps) {
     kotlin.sourceSets.getByName("androidHostTest").kotlin.srcDir("src/mapsTest/kotlin")
 }
+if (includeNfs) {
+    kotlin.sourceSets.getByName("androidHostTest").kotlin.srcDir("src/nfsTest/kotlin")
+}
 
 // Room migration tests read schema JSONs from the test APK's assets via
 // MigrationTestHelper. The KMP deviceTest exposes no assets srcDir API, so the
