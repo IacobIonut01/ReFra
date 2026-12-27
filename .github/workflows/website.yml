@@ -32,7 +32,7 @@ jobs:
     if: ${{ github.event_name == 'pull_request' }}
     # ubuntu-latest moved to 26.04, which playwright install --with-deps
     # does not support yet; stay on the latest LTS until it does.
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
@@ -59,7 +59,7 @@ jobs:
     if: ${{ (github.event_name != 'workflow_run' && github.event_name != 'pull_request') || github.event.workflow_run.conclusion == 'success' }}
     # ubuntu-latest moved to 26.04, which playwright install --with-deps
     # does not support yet; stay on the latest LTS until it does.
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 60
     permissions:
       contents: read
