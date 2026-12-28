@@ -17,8 +17,8 @@ import com.dot.gallery.core.util.Query
 import com.dot.gallery.core.util.SdkCompat
 import com.dot.gallery.core.util.and
 import com.dot.gallery.core.util.eq
+import com.dot.gallery.core.util.inValues
 import com.dot.gallery.core.util.join
-import com.dot.gallery.core.util.or
 import com.dot.gallery.core.util.ext.mapEachRow
 import com.dot.gallery.core.util.ext.queryFlow
 import com.dot.gallery.core.util.ext.querySteppedFlow
@@ -39,12 +39,11 @@ import com.dot.gallery.domain.date.EpochSecFormatter
 import com.dot.gallery.domain.date.parseTimestampFromFilename
 
 
-private fun mediaBucketQuery(bucketCount: Int): Query? = List(bucketCount) {
-    MediaStore.Files.FileColumns.BUCKET_ID eq Query.ARG
-}.join(Query::or)
+private fun mediaBucketQuery(orderedBucketIds: List<Long>): Query? =
+    orderedBucketIds.takeIf { it.isNotEmpty() }?.let { MediaStore.Files.FileColumns.BUCKET_ID inValues it }
 
-fun mediaBucketSelection(bucketCount: Int): String =
-    mediaBucketQuery(bucketCount)?.build().orEmpty()
+fun mediaBucketSelection(orderedBucketIds: List<Long>): String =
+    mediaBucketQuery(orderedBucketIds)?.build().orEmpty()
 
 internal const val MEDIA_IDS_MAX = 100
 
@@ -56,7 +55,7 @@ fun validatedMediaIds(mediaIds: Set<Long>?): List<Long>? {
 }
 
 fun mediaIdsQuery(orderedMediaIds: List<Long>): Query? =
-    List(orderedMediaIds.size) { MediaStore.Files.FileColumns._ID eq Query.ARG }.join(Query::or)
+    orderedMediaIds.takeIf { it.isNotEmpty() }?.let { MediaStore.Files.FileColumns._ID inValues it }
 
 /**
  * Media flow
@@ -114,7 +113,6 @@ class MediaFlow(
             else -> MediaQuery.Selection.imageOrVideo
         }
         val orderedBucketIds = bucketIds.sorted()
-        val usesBucketFilter = MediaStoreBuckets.entries.none { it.id == buckedId }
         val albumFilter = when (buckedId) {
             MediaStoreBuckets.MEDIA_STORE_BUCKET_FAVORITES.id ->
                 if (SdkCompat.supportsFavorites)
@@ -130,7 +128,7 @@ class MediaFlow(
             MediaStoreBuckets.MEDIA_STORE_BUCKET_PHOTOS.id,
             MediaStoreBuckets.MEDIA_STORE_BUCKET_VIDEOS.id -> null
 
-            else -> mediaBucketQuery(orderedBucketIds.size)
+            else -> mediaBucketQuery(orderedBucketIds)
         }
         val rawMimeType = mimeType?.takeIf { PickerUtils.isMimeTypeNotGeneric(it) }
         val mimeTypeQuery = rawMimeType?.let {
@@ -143,11 +141,7 @@ class MediaFlow(
             mimeTypeQuery,
             idQuery,
         ).join(Query::and)?.build()
-        val selectionArgs = buildList {
-            if (usesBucketFilter) addAll(orderedBucketIds.map(Long::toString))
-            rawMimeType?.let(::add)
-            orderedMediaIds?.let { ids -> addAll(ids.map(Long::toString)) }
-        }.toTypedArray()
+        val selectionArgs = listOfNotNull(rawMimeType).toTypedArray()
 
         val sortOrder = when {
             queryLimit != null ->
