@@ -14,6 +14,7 @@ import android.os.CancellationSignal
 import android.os.Handler
 import android.os.Looper
 import android.os.OperationCanceledException
+import com.dot.gallery.core.logging.printError
 import com.dot.gallery.core.logging.printWarn
 import com.dot.gallery.core.metrics.StartupTracer
 import com.dot.gallery.core.util.ChangeCoalescer
@@ -54,6 +55,12 @@ private fun ProducerScope<Cursor?>.coalescedRequery(
         if (t !is CancellationException && t !is OperationCanceledException) {
             printWarn("db.mediastore", "MediaStore requery failed: ${t.javaClass.simpleName}")
         }
+    }
+}
+
+private fun logInitialQueryFailure(uri: Uri, t: Throwable) {
+    if (t !is CancellationException && t !is OperationCanceledException) {
+        printError("db.mediastore", "MediaStore query failed", throwable = t, ctx = mapOf("uri" to uri.toString()))
     }
 }
 
@@ -106,7 +113,7 @@ fun ContentResolver.querySteppedFlow(
                 StartupTracer.begin("MediaStore.fullResult(${fullCursor?.count ?: 0} rows)").also { s -> StartupTracer.end(s) }
                 trySend(fullCursor)
             }
-        }
+        }.onFailure { logInitialQueryFailure(uri, it) }
     }
 
     awaitClose {
@@ -152,7 +159,7 @@ fun ContentResolver.queryFlow(
             trySend(
                 query(uri, projection, queryArgs, null)
             )
-        }
+        }.onFailure { logInitialQueryFailure(uri, it) }
     }
 
     awaitClose {
