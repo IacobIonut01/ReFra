@@ -39,13 +39,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxState
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberBottomSheetState
-import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -284,9 +285,12 @@ internal fun ActionEditorListItem(
             .then(dragModifier)
     ) {
         if (!isLocked && canRemove && !isDragging) {
-            val dismissState = rememberSwipeToDismissBoxState(
-                positionalThreshold = { totalDistance -> totalDistance * 0.4f }
-            )
+            val dismissState = remember {
+                SwipeToDismissBoxState(
+                    initialValue = SwipeToDismissBoxValue.Settled,
+                    positionalThreshold = { totalDistance -> totalDistance * 0.4f },
+                )
+            }
             LaunchedEffect(dismissState.targetValue) {
                 if (dismissState.targetValue == SwipeToDismissBoxValue.EndToStart) {
                     onRemove()
