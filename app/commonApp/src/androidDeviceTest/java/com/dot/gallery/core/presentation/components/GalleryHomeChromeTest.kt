@@ -43,6 +43,7 @@ import com.dot.gallery.core.ui.components.PreviewHost
 import com.dot.gallery.core.ui.settings.LocalSettingsStore
 import com.dot.gallery.domain.settings.MapSettingsStore
 import com.dot.gallery.domain.settings.SettingsKeys
+import kotlin.math.abs
 import kotlinx.coroutines.test.StandardTestDispatcher
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -143,6 +144,32 @@ class GalleryHomeChromeTest {
             assertEquals(1, brandClicks)
             assertEquals(1, menuClicks)
         }
+    }
+
+    @Test
+    fun brandMarkIsLaidOutAtTheSizeItIsShown() {
+        rule.setContent {
+            PreviewHost {
+                Box(Modifier.width(320.dp)) {
+                    GalleryHomeTopBar(
+                        onBrandClick = {},
+                        brandDescription = "Settings",
+                        statusBarInsets = WindowInsets(0, 0, 0, 0),
+                        menu = {
+                            IconButton(onClick = {}) {
+                                Icon(Icons.Outlined.MoreVert, contentDescription = "More options")
+                            }
+                        },
+                    )
+                }
+            }
+        }
+
+        val mark = rule.onNodeWithContentDescription("Settings", useUnmergedTree = true)
+            .fetchSemanticsNode().size
+        val expected = with(rule.density) { (24.dp * 2.35f).roundToPx() }
+        assertTrue("mark width ${mark.width} != $expected", abs(mark.width - expected) <= 1)
+        assertTrue("mark height ${mark.height} != $expected", abs(mark.height - expected) <= 1)
     }
 
     @Test
