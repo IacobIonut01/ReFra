@@ -764,11 +764,23 @@ class CloudAccountsViewModel @Inject constructor(
 
     fun triggerSync(configId: Long) {
         viewModelScope.launch {
-            val provider = registry.getByConfigId(configId) as? RemoteMediaProvider ?: return@launch
             _syncProgress.value = _syncProgress.value + (configId to SyncProgress(
                 isSyncing = true, message = "Fetching media..."
             ))
             try {
+                if (registry.connectionStates.value[configId] != ConnectionState.CONNECTED) {
+                    providerInitializer.reconnectAccount(configId).onFailure { error ->
+                        _syncProgress.value = _syncProgress.value + (configId to SyncProgress(
+                            isSyncing = false, message = "Sync failed: ${error.message}"
+                        ))
+                        return@launch
+                    }
+                }
+                val provider = registry.getByConfigId(configId) as? RemoteMediaProvider
+                    ?: run {
+                        _syncProgress.value = _syncProgress.value - configId
+                        return@launch
+                    }
                 val mediaCount = fetchAllCloudIndexPages(
                     pageSize = 500,
                     maxPages = 500,

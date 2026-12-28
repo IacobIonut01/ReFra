@@ -35,7 +35,10 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.IOException
+import java.net.ConnectException
+import com.dot.gallery.cloud.di.configIdsToReconnect
 import com.dot.gallery.cloud.di.retryCloudAuthentication
+import com.dot.gallery.cloud.webdav.webDavConnectionErrorKind
 import com.dot.gallery.cloud.sync.fetchAllCloudIndexPages
 import com.dot.gallery.cloud.sync.fetchCloudIndexPage
 import com.dot.gallery.cloud.sync.syncIncrementally
@@ -336,6 +339,41 @@ class CloudSyncRegressionTest {
 
         assertTrue(result.isFailure)
         assertEquals(1, attempts)
+    }
+
+    @Test
+    fun persistedAccountAuthenticationRetriesRefusedConnection() = runTest {
+        var attempts = 0
+
+        retryCloudAuthentication(delayBeforeRetry = {}) {
+            attempts++
+            if (attempts == 1) {
+                throw CloudConnectionException(
+                    webDavConnectionErrorKind(ConnectException("Failed to connect")),
+                    "Failed to connect",
+                    ConnectException("Connection refused")
+                )
+            }
+        }
+
+        assertEquals(2, attempts)
+    }
+
+    @Test
+    fun configIdsToReconnectSkipsConnectedAndInactiveAccounts() {
+        val configs = listOf(
+            config(1, 60, false),
+            config(2, 60, false),
+            config(3, 60, false),
+            config(4, 60, false).copy(isActive = false)
+        )
+        val states = mapOf(
+            1L to ConnectionState.ERROR,
+            3L to ConnectionState.CONNECTED,
+            4L to ConnectionState.ERROR
+        )
+
+        assertEquals(listOf(1L, 2L), configIdsToReconnect(configs, states))
     }
 
     @Test
