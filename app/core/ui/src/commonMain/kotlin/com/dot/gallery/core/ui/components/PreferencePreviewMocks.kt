@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
@@ -53,7 +54,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -159,7 +159,7 @@ fun MiniHomeScreen(
                 painter = painterResource(Res.drawable.refra_mark),
                 contentDescription = null,
                 tint = c.onSurfaceVariant,
-                modifier = Modifier.size(u * 6.5f).graphicsLayer { scaleX = 2.35f; scaleY = 2.35f },
+                modifier = Modifier.requiredSize(u * 6.5f * 2.35f),
             )
         }
         Row(
