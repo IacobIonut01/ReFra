@@ -20,6 +20,7 @@ import com.dot.gallery.data.dao.CloudMediaDao
 import com.dot.gallery.data.dao.CloudServerConfigDao
 import com.dot.gallery.data.dao.CloudTagDao
 import com.dot.gallery.data.entity.CloudMediaTagEntity
+import com.dot.gallery.data.entity.CloudServerConfigEntity
 import com.dot.gallery.data.entity.CloudTagEntity
 import com.dot.gallery.cloud.data.repository.CloudRepository
 import com.dot.gallery.cloud.sync.CloudCellularPolicy
@@ -30,9 +31,11 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.io.IOException
@@ -68,6 +71,13 @@ internal fun shouldReconfigureProvider(
     connectionState: ConnectionState?,
     force: Boolean
 ): Boolean = force || lastResolvedUrl != resolvedUrl || connectionState != ConnectionState.CONNECTED
+
+internal fun configIdsToReconnect(
+    configs: List<CloudServerConfigEntity>,
+    states: Map<Long, ConnectionState>
+): List<Long> = configs
+    .filter { it.isActive && states[it.id] != ConnectionState.CONNECTED }
+    .map { it.id }
 
 internal suspend fun retryCloudAuthentication(
     maxAttempts: Int = 3,
@@ -381,6 +391,25 @@ class CloudProviderInitializer @Inject constructor(
                 }
             }
         }
+    }
+
+    suspend fun retryTransientAuthenticationFailuresOnForeground() {
+        if (startupInitialization.isCompleted) retryTransientAuthenticationFailures()
+    }
+
+    suspend fun reconnectAccount(configId: Long): Result<Unit> = withContext(Dispatchers.IO) {
+        accountMutex(configId).withLock {
+            if (registry.connectionStates.value[configId] == ConnectionState.CONNECTED) {
+                Result.success(Unit)
+            } else {
+                registerAccountUnlocked(configId)
+            }
+        }
+    }
+
+    suspend fun reconnectFailedAccounts() = coroutineScope {
+        configIdsToReconnect(configDao.getAll().first(), registry.connectionStates.value)
+            .forEach { configId -> launch { reconnectAccount(configId) } }
     }
 
     /**
