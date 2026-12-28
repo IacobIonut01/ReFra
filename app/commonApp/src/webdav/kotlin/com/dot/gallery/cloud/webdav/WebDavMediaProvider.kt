@@ -68,6 +68,7 @@ import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
+import java.net.SocketException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 import java.time.ZoneId
@@ -960,17 +961,7 @@ open class WebDavMediaProvider(
 
     private fun Exception.toConnectionException(): CloudConnectionException {
         if (this is CloudConnectionException) return this
-        val kind = when (this) {
-            is WebDavException -> when (statusCode) {
-                401, 403 -> CloudConnectionErrorKind.AUTHENTICATION
-                404 -> CloudConnectionErrorKind.NOT_FOUND
-                in 500..599 -> CloudConnectionErrorKind.SERVER
-                else -> CloudConnectionErrorKind.UNKNOWN
-            }
-            is SSLException -> CloudConnectionErrorKind.TLS
-            is UnknownHostException, is SocketTimeoutException -> CloudConnectionErrorKind.NETWORK
-            else -> CloudConnectionErrorKind.UNKNOWN
-        }
+        val kind = webDavConnectionErrorKind(this)
         val message = when (kind) {
             CloudConnectionErrorKind.AUTHENTICATION -> "Authentication failed. Use an app password when two-factor authentication is enabled."
             CloudConnectionErrorKind.NOT_FOUND -> "Nextcloud WebDAV endpoint was not found. Check the server address."
@@ -1154,4 +1145,17 @@ open class WebDavMediaProvider(
             fileId = serverFileId
         )
     }
+}
+
+internal fun webDavConnectionErrorKind(error: Exception): CloudConnectionErrorKind = when (error) {
+    is WebDavException -> when (error.statusCode) {
+        401, 403 -> CloudConnectionErrorKind.AUTHENTICATION
+        404 -> CloudConnectionErrorKind.NOT_FOUND
+        in 500..599 -> CloudConnectionErrorKind.SERVER
+        else -> CloudConnectionErrorKind.UNKNOWN
+    }
+    is SSLException -> CloudConnectionErrorKind.TLS
+    is UnknownHostException, is SocketTimeoutException, is SocketException ->
+        CloudConnectionErrorKind.NETWORK
+    else -> CloudConnectionErrorKind.UNKNOWN
 }

@@ -44,6 +44,7 @@ import com.dot.gallery.domain.DomainHooks
 import com.dot.gallery.core.logging.AppLogger
 import com.dot.gallery.core.logging.CrashCapture
 import com.dot.gallery.core.logging.LogLevel
+import com.dot.gallery.core.logging.printWarn
 import com.dot.gallery.core.metadata.MetadataSanitizer
 import com.dot.gallery.core.sandbox.IsolatedImageDecoder
 import com.dot.gallery.core.sandbox.SandboxedDecoderHolder
@@ -443,8 +444,27 @@ class GalleryApp : Application(), SingletonSketch.Factory, ComponentOwner {
             override fun onStart(owner: LifecycleOwner) {
                 appScope.launch {
                     startupGate.awaitFirstContent()
+                    runCatching { cloudProviderInitializer.retryTransientAuthenticationFailuresOnForeground() }
+                        .onFailure {
+                            if (it is CancellationException) throw it
+                            printWarn(
+                                "cloud.auth",
+                                "reconnect on app open failed",
+                                mapOf("error" to it.javaClass.simpleName, "message" to (it.message ?: ""))
+                            )
+                        }
+                }
+                appScope.launch {
+                    startupGate.awaitFirstContent()
                     runCatching { cloudSyncScheduler.syncOnAppOpen() }
-                        .onFailure { if (it is CancellationException) throw it }
+                        .onFailure {
+                            if (it is CancellationException) throw it
+                            printWarn(
+                                "cloud.sync",
+                                "sync on app open failed",
+                                mapOf("error" to it.javaClass.simpleName, "message" to (it.message ?: ""))
+                            )
+                        }
                 }
                 appScope.launch(Dispatchers.Main.immediate) { mediaStoreRefresh.onForeground() }
             }

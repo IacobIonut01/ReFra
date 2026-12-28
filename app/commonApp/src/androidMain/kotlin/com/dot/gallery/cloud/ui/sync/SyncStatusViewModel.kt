@@ -11,6 +11,7 @@ import dev.brewkits.kmpworkmanager.background.domain.BackgroundTaskScheduler
 import com.dot.gallery.cloud.core.SyncState
 import com.dot.gallery.data.dao.CloudMediaDao
 import com.dot.gallery.cloud.data.repository.CloudRepository
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -21,6 +22,7 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 import com.dot.gallery.core.Resource
 import com.dot.gallery.cloud.core.ProviderRegistry
+import com.dot.gallery.cloud.di.CloudProviderInitializer
 import com.dot.gallery.cloud.sync.CloudDownloadWorker
 
 
@@ -39,7 +41,8 @@ class SyncStatusViewModel @Inject constructor(
     private val repository: CloudRepository,
     private val registry: ProviderRegistry,
     private val cloudMediaDao: CloudMediaDao,
-    private val scheduler: BackgroundTaskScheduler
+    private val scheduler: BackgroundTaskScheduler,
+    private val providerInitializer: CloudProviderInitializer
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(SyncStatusUiState())
@@ -82,11 +85,15 @@ class SyncStatusViewModel @Inject constructor(
     }
 
     fun triggerSync() {
-        val providers = registry.getRemoteProviders().filter { it.isAvailable }
-        if (providers.isEmpty()) return
         _uiState.value = _uiState.value.copy(isLoading = true, lastSyncError = null)
         viewModelScope.launch {
             try {
+                providerInitializer.reconnectFailedAccounts()
+                val providers = registry.getRemoteProviders().filter { it.isAvailable }
+                if (providers.isEmpty()) {
+                    _uiState.value = _uiState.value.copy(isLoading = false)
+                    return@launch
+                }
                 // Page through ALL remote assets instead of only the first 200 — a single fixed
                 // page silently truncated larger libraries. Stop when a page comes back empty.
                 var page = 0
@@ -109,6 +116,9 @@ class SyncStatusViewModel @Inject constructor(
                     page++
                 }
                 loadSyncStatus()
+            } catch (e: CancellationException) {
+                _uiState.value = _uiState.value.copy(isLoading = false)
+                throw e
             } catch (e: Exception) {
                 _uiState.value = _uiState.value.copy(
                     isLoading = false,
