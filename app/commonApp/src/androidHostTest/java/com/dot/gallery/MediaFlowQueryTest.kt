@@ -25,25 +25,24 @@ import com.dot.gallery.domain.model.UriMedia
 class MediaFlowQueryTest {
 
     @Test
-    fun bucketSelectionIsStableAndDeduplicated() {
-        assertEquals("((bucket_id = ?) OR (bucket_id = ?)) OR (bucket_id = ?)", mediaBucketSelection(3))
+    fun bucketSelectionListsEveryBucketInOneInClause() {
+        assertEquals("bucket_id IN (-7,2,9)", mediaBucketSelection(listOf(-7L, 2L, 9L)))
     }
 
     @Test
-    fun largeBucketSelectionUsesBoundArguments() {
-        val selection = mediaBucketSelection(1_500)
+    fun largeBucketSelectionStaysFlat() {
+        val selection = mediaBucketSelection((1L..1_500L).toList())
 
-        assertEquals(1_500, selection.count { it == '?' })
-        assertTrue(selection.contains("bucket_id = ?"))
+        assertFalse(selection.contains("OR"))
+        assertFalse(selection.contains("?"))
+        assertEquals(1, selection.count { it == '(' })
+        assertTrue(selection.startsWith("bucket_id IN ("))
     }
 
     @Test
-    fun mediaIdsSelectionBindsSortedArguments() {
+    fun mediaIdsSelectionListsSortedIds() {
         assertEquals(listOf(2L, 5L, 9L), validatedMediaIds(setOf(9L, 2L, 5L)))
-        assertEquals(
-            "((_id = ?) OR (_id = ?)) OR (_id = ?)",
-            mediaIdsQuery(listOf(2L, 5L, 9L))?.build()
-        )
+        assertEquals("_id IN (2,5,9)", mediaIdsQuery(listOf(2L, 5L, 9L))?.build())
     }
 
     @Test
