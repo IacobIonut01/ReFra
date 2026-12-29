@@ -103,6 +103,10 @@ build_abi() {
     # Disable rarely-used Highway multiversion targets (SVE/SVE2/BF16/EMU128/AVX3) so the static
     # archive and final .so stay compact while keeping full NEON / SSE4 / AVX2 acceleration.
     local FLAGS="-Os -ffunction-sections -fdata-sections ${NATIVE_REPRO_FLAGS}"
+    # Highway disables NEON on armv7 without VFPv4, and the NDK's armeabi-v7a default is VFPv3, so
+    # EMU128 is the only baseline target there and has to stay enabled.
+    local HWY_EMU128=OFF
+    if [ "$ABI" = "armeabi-v7a" ]; then HWY_EMU128=ON; fi
 
     "$CMAKE_BIN" -S "$JXL_SRC" -B "$BUILD" -G Ninja \
         -DCMAKE_MAKE_PROGRAM="$NINJA_BIN" \
@@ -130,7 +134,7 @@ build_abi() {
         -DJPEGXL_ENABLE_HWY_SVE2=OFF \
         -DJPEGXL_ENABLE_HWY_SVE2_128=OFF \
         -DJPEGXL_ENABLE_HWY_NEON_BF16=OFF \
-        -DJPEGXL_ENABLE_HWY_EMU128=OFF \
+        -DJPEGXL_ENABLE_HWY_EMU128="$HWY_EMU128" \
         -DJPEGXL_ENABLE_HWY_AVX3=OFF \
         -DJPEGXL_ENABLE_HWY_AVX3_DL=OFF \
         -DBROTLI_DISABLE_TESTS=ON \
