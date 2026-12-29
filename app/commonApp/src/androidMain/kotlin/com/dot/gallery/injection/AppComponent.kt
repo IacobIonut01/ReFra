@@ -102,6 +102,7 @@ import com.dot.gallery.cloud.ui.memories.MemoriesViewModel
 import com.dot.gallery.cloud.ui.offline.OfflineModeViewModel
 import com.dot.gallery.cloud.ui.people.PeopleListViewModel
 import com.dot.gallery.cloud.ui.people.PersonDetailViewModel
+import com.dot.gallery.cloud.ui.settings.CloudLibraryScopePromptViewModel
 import com.dot.gallery.cloud.ui.settings.CloudSettingsViewModel
 import com.dot.gallery.cloud.ui.sharing.SharedLinksViewModel
 import com.dot.gallery.cloud.ui.space.FreeUpSpaceViewModel
@@ -714,6 +715,7 @@ abstract class AppComponent(
     abstract val cloudMediaViewModel: CloudMediaViewModel
     abstract val cloudSelectionViewModel: CloudSelectionViewModel
     abstract val cloudSettingsViewModel: CloudSettingsViewModel
+    abstract val cloudLibraryScopePromptViewModel: CloudLibraryScopePromptViewModel
     abstract val collectionViewModel: CollectionViewModel
     abstract val developerViewModel: DeveloperViewModel
     abstract val editBackupsViewModel: EditBackupsViewModel
