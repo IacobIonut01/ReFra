@@ -8,9 +8,7 @@ import java.io.IOException
 import kotlin.coroutines.coroutineContext
 import kotlinx.coroutines.ensureActive
 import org.bytedeco.ffmpeg.avcodec.AVCodec
-import org.bytedeco.ffmpeg.avcodec.AVCodecParameters
 import org.bytedeco.ffmpeg.avcodec.AVPacket
-import org.bytedeco.ffmpeg.avcodec.AVPacketSideData
 import org.bytedeco.ffmpeg.avformat.AVFormatContext
 import org.bytedeco.ffmpeg.avformat.AVIOContext
 import org.bytedeco.ffmpeg.avformat.AVInputFormat
@@ -21,13 +19,10 @@ import org.bytedeco.ffmpeg.avutil.AVRational
 import org.bytedeco.ffmpeg.global.avcodec.AV_CODEC_ID_AAC
 import org.bytedeco.ffmpeg.global.avcodec.AV_CODEC_ID_H264
 import org.bytedeco.ffmpeg.global.avcodec.AV_CODEC_ID_HEVC
-import org.bytedeco.ffmpeg.global.avcodec.AV_PKT_DATA_DISPLAYMATRIX
 import org.bytedeco.ffmpeg.global.avcodec.AV_PKT_FLAG_KEY
 import org.bytedeco.ffmpeg.global.avcodec.av_new_packet
 import org.bytedeco.ffmpeg.global.avcodec.av_packet_alloc
 import org.bytedeco.ffmpeg.global.avcodec.av_packet_free
-import org.bytedeco.ffmpeg.global.avcodec.av_packet_side_data_get
-import org.bytedeco.ffmpeg.global.avcodec.av_packet_side_data_new
 import org.bytedeco.ffmpeg.global.avcodec.av_packet_unref
 import org.bytedeco.ffmpeg.global.avcodec.avcodec_parameters_copy
 import org.bytedeco.ffmpeg.global.avformat.AVIO_FLAG_WRITE
@@ -51,10 +46,7 @@ import org.bytedeco.ffmpeg.global.avutil.AV_NOPTS_VALUE
 import org.bytedeco.ffmpeg.global.avutil.AV_TIME_BASE
 import org.bytedeco.ffmpeg.global.avutil.av_dict_free
 import org.bytedeco.ffmpeg.global.avutil.av_dict_set
-import org.bytedeco.ffmpeg.global.avutil.av_display_rotation_set
 import org.bytedeco.ffmpeg.global.avutil.av_rescale_q
-import org.bytedeco.javacpp.IntPointer
-import org.bytedeco.javacpp.PointerPointer
 
 /**
  * Packet-level exporter — the fast path for single-source cut sequences
@@ -154,7 +146,9 @@ internal object FfmpegRemuxer {
             try {
                 val vOut = addStream(oc, vIn)
                 val aOut = aIn?.let { addStream(oc, it) }
-                ensureDisplayRotation(
+                // The copied codecpar normally already carries the source's
+                // display matrix; older par-copy paths would silently drop it.
+                DisplayMatrix.ensure(
                     vOut.codecpar(), probe.info.asset.rotationDegrees
                 )
                 val pb = AVIOContext(null)
@@ -596,38 +590,6 @@ internal object FfmpegRemuxer {
             oc.oformat(), out, inSt, -1
         )
         return out
-    }
-
-    /**
-     * The copied `codecpar` normally already carries the source's display
-     * matrix as coded side data; when it does not (older par-copy paths) the
-     * rotation would silently drop, so it is written explicitly.
-     */
-    private fun ensureDisplayRotation(
-        par: AVCodecParameters, rotation: Int
-    ) {
-        if (rotation % 360 == 0) return
-        val existing = av_packet_side_data_get(
-            par.coded_side_data(), par.nb_coded_side_data(),
-            AV_PKT_DATA_DISPLAYMATRIX
-        )
-        if (existing != null) return
-        val sd = par.coded_side_data()
-        val holder = if (sd != null) {
-            PointerPointer<AVPacketSideData>(sd)
-        } else {
-            PointerPointer(1)
-        }
-        val count = IntPointer(par.nb_coded_side_data())
-        val entry = av_packet_side_data_new(
-            holder, count, AV_PKT_DATA_DISPLAYMATRIX, 9L * 4, 0
-        ) ?: throw IOException("cannot allocate display matrix side data")
-        par.coded_side_data(AVPacketSideData(holder.get()))
-        par.nb_coded_side_data(count.get())
-        av_display_rotation_set(
-            org.bytedeco.javacpp.IntPointer(entry.data()),
-            rotation.toDouble()
-        )
     }
 
     private fun tbToUs(ts: Long, tb: AVRational): Long =

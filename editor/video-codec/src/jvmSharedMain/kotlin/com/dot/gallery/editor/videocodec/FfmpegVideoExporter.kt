@@ -578,6 +578,9 @@ class FfmpegVideoExporter(
         try {
             configure(recorder, probe, converter, encoderName)
             recorder.start()
+            // Original display rotation survives as a display matrix, never
+            // as re-rotated pixels.
+            DisplayMatrix.applyToRecorder(recorder, probe.info.asset.rotationDegrees)
             val totalSamples =
                 plan.sequence.duration.samplesAtOrAfter(FfmpegPcmReader.OUTPUT_RATE)
             for (n in 0 until totalFrames) {
@@ -704,13 +707,6 @@ class FfmpegVideoExporter(
             ?.getString()?.takeUnless { it == "unknown" }
             ?.let { recorder.setVideoOption("color_trc", it) }
         recorder.setVideoOption("color_range", "tv")
-        // Original display rotation survives as a display matrix, never as
-        // re-rotated pixels. The probe normalizes to positive CCW degrees —
-        // the same value round-trips through setDisplayRotation.
-        val rotation = probe.info.asset.rotationDegrees
-        if (rotation != 0) {
-            recorder.setDisplayRotation(rotation.toDouble())
-        }
     }
 
     companion object {
