@@ -62,6 +62,7 @@ kotlinxBrowser = "0.3"
 uiToolingPreview = "1.13.0"
 uriKmp = "0.0.21"
 kmpworkmanager = "3.5.0"
+androidxWork = "2.11.2"
 zoomimage = "1.6.0"
 lifecycleProcess = "2.11.1"
 desugarJdkLibs = "2.1.5"
@@ -109,6 +110,7 @@ androidx-profileinstaller = { module = "androidx.profileinstaller:profileinstall
 androidx-security-crypto = { module = "androidx.security:security-crypto", version.ref = "securityCrypto" }
 androidx-startup-runtime = { module = "androidx.startup:startup-runtime", version.ref = "startupRuntime" }
 androidx-uiautomator = { module = "androidx.test.uiautomator:uiautomator", version.ref = "uiautomator" }
+androidx-work-runtime = { module = "androidx.work:work-runtime", version.ref = "androidxWork" }
 kmpworkmanager = { module = "dev.brewkits:kmpworkmanager", version.ref = "kmpworkmanager" }
 kmpworkmanager-http = { module = "dev.brewkits:kmpworkmanager-http", version.ref = "kmpworkmanager" }
 kmpworker-annotations = { module = "dev.brewkits:kmpworker-annotations", version.ref = "kmpworkmanager" }

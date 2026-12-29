@@ -162,6 +162,7 @@ kotlin {
             api(libs.androidx.security.crypto)
             api(libs.androidx.biometric)
             api(libs.core)
+            api(libs.androidx.work.runtime)
             api(libs.kmpworkmanager)
             api(libs.kmpworkmanager.http)
             api(libs.kmpworker.annotations)
