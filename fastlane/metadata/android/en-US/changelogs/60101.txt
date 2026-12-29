@@ -1,0 +1,25 @@
+What's new in 6.0.1:
+
+• RAW photos open on the camera preview; tap Full RAW for a full develop
+• Very large JPEG XL photos open and zoom without running out of memory
+• WebDAV, Nextcloud and ownCloud libraries start on your backup folders
+• Complete Simplified Chinese translation
+
+Improvements:
+
+• Viewer loads the full-size image for every photo
+• Smoother swiping between RAW photos
+• Server videos sort by capture date
+• Restarted Smart Scans stay in the background
+
+Bug fixes:
+
+• Rotated video export no longer crashes
+• No crash when Android times out long background work
+• Cloud accounts reconnect after their server comes back
+• Merged albums with many subfolders load
+• SMB/NFS JPEG XL thumbnails no longer run out of memory
+• JPEG XL files can be trashed, edited and favorited
+• Blend & opacity and Offline & cache crashes fixed
+• Removed actions can be added back in the action editors
+• Sharp home brand mark, fixed NFS permissions and WebDAV names
