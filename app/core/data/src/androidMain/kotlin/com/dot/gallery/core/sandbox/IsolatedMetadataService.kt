@@ -452,13 +452,7 @@ class IsolatedMetadataService : Service() {
                                     ?.takeIf { it > 0 }?.let { result.putInt(KEY_VIDEO_HEIGHT, it) }
                         }
                         if (!result.containsKey(KEY_CAPTURE_TIMESTAMP_MILLIS)) {
-                            meta.directories.asSequence()
-                                .flatMap { it.tags.asSequence() }
-                                .filter {
-                                    it.tagName.contains("creation", ignoreCase = true) ||
-                                        it.tagName.contains("date/time original", ignoreCase = true)
-                                }
-                                .firstNotNullOfOrNull { parseCaptureTimestamp(it.description) }
+                            meta.videoCreationTimestamp()
                                 ?.let { result.putLong(KEY_CAPTURE_TIMESTAMP_MILLIS, it) }
                         }
                     }
