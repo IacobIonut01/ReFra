@@ -1181,6 +1181,18 @@
     <string name="help_tip_view_codes_p2_s1">Open Settings, then Media viewer</string>
     <string name="help_tip_view_codes_p2_s2">Open QR code and barcode options, then under When to look choose Only when I tap Scan to add a Scan button to the viewer</string>
     <string name="help_tip_view_codes_p2_s3">On the same page, use Code types to choose QR codes, other 2D codes, product barcodes or other barcodes</string>
+    <string name="help_tip_view_raw_preview_title">RAW preview and Full RAW</string>
+    <string name="help_tip_view_raw_preview_subtitle">Switch RAW photos between the camera preview and a full develop</string>
+    <string name="help_tip_view_raw_preview_p1_title">Camera preview first</string>
+    <string name="help_tip_view_raw_preview_p1_desc">RAW photos (ARW, CR3, RAF, DNG and more) open on the JPEG preview the camera stored in the file. It shows the camera's own colours, opens fast and zooms sharply without developing the sensor data.</string>
+    <string name="help_tip_view_raw_preview_p1_s1">Open a RAW photo in the viewer</string>
+    <string name="help_tip_view_raw_preview_p1_s2">Pinch or double-tap to zoom into the camera preview</string>
+    <string name="help_tip_view_raw_preview_p1_s3">Swipe between RAW photos; each file is read only once</string>
+    <string name="help_tip_view_raw_preview_p2_title">Develop the sensor data</string>
+    <string name="help_tip_view_raw_preview_p2_desc">The Full RAW pill under the date develops the sensor data instead. Full-resolution detail is developed the first time you zoom in, and your choice is remembered for every RAW photo.</string>
+    <string name="help_tip_view_raw_preview_p2_s1">Tap Full RAW under the date to switch to the developed image</string>
+    <string name="help_tip_view_raw_preview_p2_s2">Zoom in to develop full-resolution detail on demand</string>
+    <string name="help_tip_view_raw_preview_p2_s3">Tap the pill again to go back to the camera preview</string>
     <string name="help_tip_view_cutout_title">Cut out a subject</string>
     <string name="help_tip_view_cutout_subtitle">Lift a person or object from the background</string>
     <string name="help_tip_view_cutout_p1_title">Lift the detected subject</string>
@@ -1384,7 +1396,7 @@
     <string name="help_tip_cloud_upload_paths_title">Custom upload folders</string>
     <string name="help_tip_cloud_upload_paths_subtitle">Choose where backups land on the server</string>
     <string name="help_tip_cloud_upload_paths_p1_title">Per-account and per-album paths</string>
-    <string name="help_tip_cloud_upload_paths_p1_desc">Path-based providers — WebDAV, ownCloud, Nextcloud, SMB and NFS — can upload to folders you choose. Set an account-level upload folder and an optional separate folder for videos in Backup options, then override individual albums with a custom remote folder. Immich stays content-addressed and ignores paths.</string>
+    <string name="help_tip_cloud_upload_paths_p1_desc">Path-based providers — WebDAV, ownCloud, Nextcloud, SMB and NFS — can upload to folders you choose. Set an account-level upload folder and an optional separate folder for videos in Backup options, then override individual albums with a custom remote folder. New WebDAV, Nextcloud and ownCloud accounts show only these backup folders in your library; change that with Library folder in Backup options. Immich stays content-addressed and ignores paths.</string>
     <string name="help_tip_cloud_upload_paths_p1_s1">Open an account's Backup options</string>
     <string name="help_tip_cloud_upload_paths_p1_s2">Set the Upload folder and optionally a Videos folder</string>
     <string name="help_tip_cloud_upload_paths_p1_s3">Open the album picker to set a Custom remote folder per album</string>

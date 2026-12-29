@@ -26,6 +26,18 @@ import com.dot.gallery.feature.help.generated.resources.help_tip_view_codes_p2_d
 import com.dot.gallery.feature.help.generated.resources.help_tip_view_codes_p2_s1
 import com.dot.gallery.feature.help.generated.resources.help_tip_view_codes_p2_s2
 import com.dot.gallery.feature.help.generated.resources.help_tip_view_codes_p2_s3
+import com.dot.gallery.feature.help.generated.resources.help_tip_view_raw_preview_title
+import com.dot.gallery.feature.help.generated.resources.help_tip_view_raw_preview_subtitle
+import com.dot.gallery.feature.help.generated.resources.help_tip_view_raw_preview_p1_title
+import com.dot.gallery.feature.help.generated.resources.help_tip_view_raw_preview_p1_desc
+import com.dot.gallery.feature.help.generated.resources.help_tip_view_raw_preview_p1_s1
+import com.dot.gallery.feature.help.generated.resources.help_tip_view_raw_preview_p1_s2
+import com.dot.gallery.feature.help.generated.resources.help_tip_view_raw_preview_p1_s3
+import com.dot.gallery.feature.help.generated.resources.help_tip_view_raw_preview_p2_title
+import com.dot.gallery.feature.help.generated.resources.help_tip_view_raw_preview_p2_desc
+import com.dot.gallery.feature.help.generated.resources.help_tip_view_raw_preview_p2_s1
+import com.dot.gallery.feature.help.generated.resources.help_tip_view_raw_preview_p2_s2
+import com.dot.gallery.feature.help.generated.resources.help_tip_view_raw_preview_p2_s3
 import androidx.compose.material.icons.outlined.QrCodeScanner
 import androidx.compose.material.icons.outlined.Animation
 import androidx.compose.material.icons.outlined.Apps
@@ -1858,6 +1870,12 @@ object HelpRepository {
                 TutorialPage(title = Res.string.help_tip_view_codes_p1_title, description = Res.string.help_tip_view_codes_p1_desc, steps = listOf(Res.string.help_tip_view_codes_p1_s1, Res.string.help_tip_view_codes_p1_s2, Res.string.help_tip_view_codes_p1_s3), previewType = PreviewType.CODE_SCAN),
                 TutorialPage(title = Res.string.help_tip_view_codes_p2_title, description = Res.string.help_tip_view_codes_p2_desc, steps = listOf(Res.string.help_tip_view_codes_p2_s1, Res.string.help_tip_view_codes_p2_s2, Res.string.help_tip_view_codes_p2_s3))
             ), sinceVersion = "6.0.0"),
+        HelpTip(id = "view_raw_preview", title = Res.string.help_tip_view_raw_preview_title, subtitle = Res.string.help_tip_view_raw_preview_subtitle,
+            icon = HelpIcon.ofVector(Icons.Outlined.RawOn), category = HelpCategory.VIEWING,
+            pages = listOf(
+                TutorialPage(title = Res.string.help_tip_view_raw_preview_p1_title, description = Res.string.help_tip_view_raw_preview_p1_desc, steps = listOf(Res.string.help_tip_view_raw_preview_p1_s1, Res.string.help_tip_view_raw_preview_p1_s2, Res.string.help_tip_view_raw_preview_p1_s3)),
+                TutorialPage(title = Res.string.help_tip_view_raw_preview_p2_title, description = Res.string.help_tip_view_raw_preview_p2_desc, steps = listOf(Res.string.help_tip_view_raw_preview_p2_s1, Res.string.help_tip_view_raw_preview_p2_s2, Res.string.help_tip_view_raw_preview_p2_s3))
+            ), sinceVersion = "6.0.1"),
         HelpTip(id = "slideshow_play", title = Res.string.help_tip_slideshow_play_title, subtitle = Res.string.help_tip_slideshow_play_subtitle,
             icon = HelpIcon.ofVector(Icons.Outlined.Slideshow), category = HelpCategory.VIEWING,
             deepLink = HelpRoute.Target.SLIDESHOW_SETTINGS,
