@@ -30,6 +30,7 @@ order: 10
 - **Sync albums to server**: create and update server albums matching the local albums (where the provider supports albums).
 - **Upload folder**: the remote folder uploads go into; each backed-up album becomes a subfolder. Empty uses the provider default (**Photos**), and you can type a remote path such as `Backups/Phone`. Path-based destinations apply to folder-oriented providers; Immich manages its own library instead.
 - **Videos folder**: an optional separate remote folder for videos; empty keeps them with photos. Per album, a **Custom remote folder** can override the account default.
+- **Library folder** (WebDAV, Nextcloud, and ownCloud): the same setting and sheet as on the account settings page; see [per-account cloud settings](/ReFra/features/cloud-settings). When the account shows the whole server, the Upload folder and Videos folder dialogs offer **Show only backup folders in my library**. It is checked by default for an account that never picked a Library folder, and unchecked after you pick **Whole account** yourself.
 
 <PreviewCollection feature="cloud-backup" section="options" />
 

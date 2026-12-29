@@ -1075,6 +1075,19 @@ object Settings {
             context.activeDataStore.edit { it[TAP_SIDES_TO_NAVIGATE_PROMPT_SHOWN] = true }
         }
 
+        private val CLOUD_LIBRARY_SCOPE_PROMPTED = stringSetPreferencesKey("cloud_library_scope_prompted")
+
+        fun cloudLibraryScopePromptedIds(context: Context): Flow<Set<Long>> =
+            context.activeDataStore.data.map { prefs ->
+                prefs[CLOUD_LIBRARY_SCOPE_PROMPTED].orEmpty().mapNotNull { it.toLongOrNull() }.toSet()
+            }
+
+        suspend fun markCloudLibraryScopePrompted(context: Context, configId: Long) {
+            context.activeDataStore.edit { prefs ->
+                prefs[CLOUD_LIBRARY_SCOPE_PROMPTED] = prefs[CLOUD_LIBRARY_SCOPE_PROMPTED].orEmpty() + configId.toString()
+            }
+        }
+
         @Composable
         fun rememberAutoHideOnVideoPlay() =
             rememberPreference(SettingsKeys.autoHideOnVideoPlay)

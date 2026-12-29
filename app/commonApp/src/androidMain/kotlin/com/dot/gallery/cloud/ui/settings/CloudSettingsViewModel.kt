@@ -9,6 +9,8 @@ import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.dot.gallery.cloud.core.CloudRuntimeSettings
+import com.dot.gallery.cloud.core.cloudLibraryRootsChanged
+import com.dot.gallery.core.MediaDistributor
 import com.dot.gallery.data.dao.CloudServerConfigDao
 import com.dot.gallery.data.entity.CloudServerConfigEntity
 import com.dot.gallery.cloud.sync.cloudSyncScheduleChanged
@@ -38,7 +40,8 @@ class CloudSettingsViewModel @Inject constructor(
     private val urlResolver: ServerUrlResolver,
     private val providerInitializer: CloudProviderInitializer,
     private val cloudMediaCache: CloudMediaCache,
-    private val syncScheduler: CloudSyncScheduler
+    private val syncScheduler: CloudSyncScheduler,
+    private val mediaDistributor: MediaDistributor
 ) : ViewModel() {
 
     private val _cacheClearing = MutableStateFlow(false)
@@ -120,6 +123,9 @@ class CloudSettingsViewModel @Inject constructor(
             }
             if (updates.any { (before, after) -> cloudSyncScheduleChanged(before, after) }) {
                 syncScheduler.reconcile()
+            }
+            if (updates.any { (before, after) -> cloudLibraryRootsChanged(before, after) }) {
+                mediaDistributor.invalidate()
             }
         }
     }

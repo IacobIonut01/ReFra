@@ -44,6 +44,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.datastore.preferences.core.emptyPreferences
+import com.dot.gallery.cloud.ui.settings.CloudLibraryScopePrompt
 import com.dot.gallery.core.AppConstants
 import com.dot.gallery.core.MediaDistributor
 import com.dot.gallery.core.MediaHandler
@@ -426,6 +427,7 @@ class MainActivity : AppCompatActivity() {
                                                 initialStartDestination = initialStartDestination
                                             )
                                             CrashReportPrompt()
+                                            CloudLibraryScopePrompt()
                                         }
                                     }
                                 )
