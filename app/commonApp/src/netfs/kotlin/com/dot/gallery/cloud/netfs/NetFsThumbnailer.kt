@@ -44,6 +44,10 @@ internal object NetFsThumbnailer {
     private const val SOFTWARE_CONCURRENT_DECODES = 2
     private val softwareDecodePermits = Semaphore(SOFTWARE_CONCURRENT_DECODES)
 
+    // Held from the full read until the downscale finishes, so cache misses on different files can't
+    // each buffer a whole original at once and exhaust the heap (#1587).
+    private val fullReadBudget = NetFsReadBudget.forHeap()
+
     fun targetDimension(size: ThumbnailSize): Int =
         if (size == ThumbnailSize.THUMBNAIL) 256 else 1024
 
@@ -69,22 +73,16 @@ internal object NetFsThumbnailer {
         // Fallback: decode + downscale the full original (bounded to avoid OOM on huge files).
         if (declaredSize in 1..MAX_IMAGE_BYTES || declaredSize <= 0L) {
             CloudTrace.d("NetFsThumbnailer full-read fallback for $size (declared ${CloudTrace.bytes(declaredSize)})")
-            val bytes = CloudTrace.time("NetFsThumbnailer read+decode $size") {
-                val raw = open(true).use { readAll(it) }
-                CloudTrace.d("NetFsThumbnailer read ${CloudTrace.bytes(raw.size.toLong())} from network")
-                downscale(raw, target)
+            return fullReadBudget.withReservation(declaredSize) {
+                CloudTrace.time("NetFsThumbnailer read+decode $size") {
+                    val raw = open(true).use { readFully(it, declaredSize, READ_BUFFER_BYTES) }
+                    CloudTrace.d("NetFsThumbnailer read ${CloudTrace.bytes(raw.size.toLong())} from network")
+                    downscale(raw, target)
+                }
             }
-            return bytes
         }
         return null
     }
-
-    /** Reads a stream fully using a large buffer to minimise SMB/NFS round-trips (see [READ_BUFFER_BYTES]). */
-    private fun readAll(input: InputStream): ByteArray =
-        ByteArrayOutputStream().use { out ->
-            input.copyTo(out, READ_BUFFER_BYTES)
-            out.toByteArray()
-        }
 
     fun fromVideoUrl(context: Context, url: String, size: ThumbnailSize): ByteArray? {
         val retriever = MediaMetadataRetriever()
