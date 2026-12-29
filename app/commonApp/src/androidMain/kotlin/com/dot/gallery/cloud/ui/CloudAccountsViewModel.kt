@@ -19,6 +19,7 @@ import com.dot.gallery.cloud.core.ProviderCapability
 import com.dot.gallery.cloud.core.ProviderType
 import com.dot.gallery.cloud.core.SyncState
 import com.dot.gallery.cloud.core.encode
+import com.dot.gallery.cloud.core.newAccountSyncFolders
 import com.dot.gallery.cloud.core.auth.CloudInteractiveAuthHandler
 import com.dot.gallery.cloud.core.auth.InteractiveAuthErrorKind
 import com.dot.gallery.cloud.core.auth.InteractiveAuthException
@@ -885,6 +886,7 @@ internal fun mergeCloudServerConfig(
         wifiOnly = state.wifiOnly,
         autoUrlSwitch = state.autoUrlSwitch,
         localWifiSsid = state.localWifiSsid.trim(),
-        localServerUrl = localServerUrl
+        localServerUrl = localServerUrl,
+        syncFolders = newAccountSyncFolders(state.providerType)
     )
 }

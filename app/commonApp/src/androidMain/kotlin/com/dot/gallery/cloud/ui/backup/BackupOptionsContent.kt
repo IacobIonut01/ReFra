@@ -5,8 +5,13 @@
 
 package com.dot.gallery.cloud.ui.backup
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -15,11 +20,23 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.toMutableStateList
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.stringResource
+import com.dot.gallery.cloud.core.CloudLibraryScope
 import com.dot.gallery.cloud.core.ProviderType
 import com.dot.gallery.cloud.core.UploadTargetResolver
+import com.dot.gallery.cloud.core.libraryScope
+import com.dot.gallery.cloud.core.limitedToBackupFolders
+import com.dot.gallery.cloud.core.withLibraryScope
+import com.dot.gallery.cloud.ui.settings.CloudLibraryScopeSheet
+import com.dot.gallery.cloud.ui.settings.libraryScopeSummary
+import com.dot.gallery.core.ui.util.rememberAppBottomSheetState
+import kotlinx.coroutines.launch
 import com.dot.gallery.core.Position
 import com.dot.gallery.core.SettingsEntity
 import com.dot.gallery.core.ui.components.SettingsItem
@@ -28,6 +45,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.BatteryChargingFull
 import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.Movie
 import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.SignalCellularAlt
@@ -58,6 +76,8 @@ import com.dot.gallery.generated.resources.cloud_backup_videos_folder
 import com.dot.gallery.generated.resources.cloud_backup_videos_folder_same
 import com.dot.gallery.generated.resources.cloud_backup_videos_folder_summary
 import com.dot.gallery.generated.resources.cloud_global
+import com.dot.gallery.generated.resources.cloud_library_folder
+import com.dot.gallery.generated.resources.cloud_library_limit_to_backup
 
 
 /**
@@ -79,9 +99,12 @@ fun BackupOptionsContent(
     // Content-addressed providers (Immich) have no folder semantics; the destination
     // section is only meaningful for path-based stores (WebDAV/ownCloud/Nextcloud/SMB/NFS).
     val supportsUploadPaths = config.providerType != ProviderType.IMMICH
+    val libraryScopeSupported = supportsUploadPaths && config.providerType in CloudLibraryScope.PROVIDERS
     val uploadBasePath = config.uploadBasePath
     val uploadVideosPath = config.uploadVideosPath
     var editingPath by remember { mutableStateOf<PathField?>(null) }
+    val scope = rememberCoroutineScope()
+    val libraryScopeSheet = rememberAppBottomSheetState()
 
     val networkHeader = stringResource(Res.string.cloud_backup_network)
     val cellularPhotosTitle = stringResource(Res.string.cloud_backup_cellular_photos)
@@ -101,6 +124,8 @@ fun BackupOptionsContent(
     val videosFolderTitle = stringResource(Res.string.cloud_backup_videos_folder)
     val videosFolderSummary = stringResource(Res.string.cloud_backup_videos_folder_summary)
     val videosFolderSame = stringResource(Res.string.cloud_backup_videos_folder_same)
+    val libraryFolderTitle = stringResource(Res.string.cloud_library_folder)
+    val libraryFolderSummary = libraryScopeSummary(config.libraryScope)
     val resourceStrings = listOf(
         networkHeader,
         cellularPhotosTitle,
@@ -128,6 +153,8 @@ fun BackupOptionsContent(
         requireCharging,
         syncAlbums,
         supportsUploadPaths,
+        libraryScopeSupported,
+        libraryFolderSummary,
         uploadBasePath,
         uploadVideosPath,
         resourceStrings,
@@ -201,9 +228,20 @@ fun BackupOptionsContent(
                         summary = videosFolderSummary,
                         rightText = uploadVideosPath.ifBlank { videosFolderSame },
                         onClick = { editingPath = PathField.VIDEOS },
-                        screenPosition = Position.Bottom
+                        screenPosition = if (libraryScopeSupported) Position.Middle else Position.Bottom
                     )
                 )
+                if (libraryScopeSupported) {
+                    add(
+                        SettingsEntity.Preference(
+                            icon = Icons.Outlined.FolderOpen,
+                            title = libraryFolderTitle,
+                            summary = libraryFolderSummary,
+                            onClick = { scope.launch { libraryScopeSheet.show() } },
+                            screenPosition = Position.Bottom
+                        )
+                    )
+                }
             }
         }.toMutableStateList()
     }
@@ -221,23 +259,50 @@ fun BackupOptionsContent(
         var text by remember(field) {
             mutableStateOf(if (isVideos) uploadVideosPath else uploadBasePath)
         }
+        val showLimitToBackup = libraryScopeSupported && config.libraryScope == CloudLibraryScope.WholeAccount
+        var limitToBackup by remember(field) {
+            mutableStateOf(!CloudLibraryScope.isChosen(config.syncFolders))
+        }
         AlertDialog(
             onDismissRequest = { editingPath = null },
             title = { Text(if (isVideos) videosFolderTitle else uploadFolderTitle) },
             text = {
-                OutlinedTextField(
-                    value = text,
-                    onValueChange = { text = it },
-                    placeholder = { Text(stringResource(Res.string.cloud_backup_folder_dialog_hint)) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
+                Column {
+                    OutlinedTextField(
+                        value = text,
+                        onValueChange = { text = it },
+                        placeholder = { Text(stringResource(Res.string.cloud_backup_folder_dialog_hint)) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    if (showLimitToBackup) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 8.dp)
+                                .toggleable(
+                                    value = limitToBackup,
+                                    role = Role.Checkbox,
+                                    onValueChange = { limitToBackup = it }
+                                ),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Checkbox(checked = limitToBackup, onCheckedChange = null)
+                            Text(
+                                text = stringResource(Res.string.cloud_library_limit_to_backup),
+                                modifier = Modifier.padding(start = 8.dp)
+                            )
+                        }
+                    }
+                }
             },
             confirmButton = {
                 TextButton(onClick = {
                     val sanitized = UploadTargetResolver.sanitizePath(text)
+                    val limit = showLimitToBackup && limitToBackup
                     onUpdateConfig {
-                        if (isVideos) copy(uploadVideosPath = sanitized) else copy(uploadBasePath = sanitized)
+                        val pathed = if (isVideos) copy(uploadVideosPath = sanitized) else copy(uploadBasePath = sanitized)
+                        if (limit) pathed.limitedToBackupFolders() else pathed
                     }
                     editingPath = null
                 }) { Text(stringResource(Res.string.action_save)) }
@@ -249,6 +314,12 @@ fun BackupOptionsContent(
             }
         )
     }
+
+    CloudLibraryScopeSheet(
+        sheetState = libraryScopeSheet,
+        initial = config.libraryScope,
+        onSave = { chosen -> onUpdateConfig { withLibraryScope(chosen) } },
+    )
 }
 
 private enum class PathField { BASE, VIDEOS }

@@ -612,6 +612,14 @@
     <string name="cloud_library_backup_folders_summary">Only the folders this account backs up to</string>
     <string name="cloud_library_chosen_folder">Chosen folder</string>
     <string name="cloud_library_folder_hint">e.g. Photos/Family</string>
+    <string name="cloud_library_limit_to_backup">Show only backup folders in my library</string>
+    <string name="cloud_library_prompt_title">Choose library folders</string>
+    <string name="cloud_library_prompt_desc">This account shows every folder on the server in your library. Choose which ones appear.</string>
+    <string name="cloud_library_prompt_note">You can change this later in the account's settings under Library folder.</string>
+    <string name="cloud_library_prompt_later">Not now</string>
+    <string name="cloud_library_chosen_folder_summary">One folder and the folders inside it</string>
+    <string name="cloud_library_whole_account_summary">Every folder on the server</string>
+    <string name="cloud_library_folder_path">Folder on the server</string>
     <string name="cloud_upload_albums">Albums to upload</string>
     <string name="cloud_storage_used">%1$s of %2$s used</string>
     <string name="cloud_account_unavailable">Cloud account unavailable. Return and select an account again.</string>
