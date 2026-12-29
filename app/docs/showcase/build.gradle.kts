@@ -99,7 +99,7 @@ kotlin.sourceSets.getByName("androidMain").resources.srcDir(
 )
 
 // The default production pipeline (repeated -O3 with --gufa and --type-ssa) needs over 14 GB
-// for this bundle and fails on a 32 GB machine. The docs host keeps Kotlin 2.4.10's feature
+// for this bundle and fails on a 32 GB machine. The docs host keeps Kotlin 2.4's feature
 // flags and replaces only the pass list with -O2 -Oz: about 2.3 GB, 19.6 MB of wasm.
 tasks.withType<BinaryenExec>().configureEach {
     binaryenArguments.set(
