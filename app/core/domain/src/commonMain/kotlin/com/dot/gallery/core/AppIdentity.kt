@@ -20,10 +20,19 @@ object AppIdentity {
     var mlModelsBundled: Boolean = false
 
     /**
-     * Mirrors `BuildConfig.BUILD_TYPE == "release"` so module code can gate
-     * debug-only instrumentation without seeing BuildConfig.
+     * Set from [isReleaseBuildType] of `BuildConfig.BUILD_TYPE` so module code can
+     * gate debug-only instrumentation without seeing BuildConfig.
      */
     var isReleaseBuild: Boolean = true
+
+    /** Build types that keep debug-only instrumentation; every other type ships to users. */
+    private val DIAGNOSTIC_BUILD_TYPES = setOf("debug", "staging")
+
+    /**
+     * Whether [buildType] is a user-facing build. Store build types such as `gplay`
+     * are release builds under another name, so only the diagnostic types opt out.
+     */
+    fun isReleaseBuildType(buildType: String): Boolean = buildType !in DIAGNOSTIC_BUILD_TYPES
 
     /**
      * Mirrors the app's per-flavor `BuildConfig.CONTENT_AUTHORITY` FileProvider

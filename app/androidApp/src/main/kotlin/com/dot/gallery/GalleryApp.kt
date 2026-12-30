@@ -250,7 +250,7 @@ class GalleryApp : Application(), SingletonSketch.Factory, ComponentOwner {
         StaticMapDefaults.apiKey = BuildConfig.CARTO_BASEMAP_KEY
         AppIdentity.allowAllFilesAccess = BuildConfig.ALLOW_ALL_FILES_ACCESS
         AppIdentity.mlModelsBundled = BuildConfig.ML_MODELS_BUNDLED
-        AppIdentity.isReleaseBuild = BuildConfig.BUILD_TYPE == "release"
+        AppIdentity.isReleaseBuild = AppIdentity.isReleaseBuildType(BuildConfig.BUILD_TYPE)
         AppIdentity.contentAuthority = BuildConfig.CONTENT_AUTHORITY
         AppIdentity.versionName = BuildConfig.VERSION_NAME
         AppIdentity.versionCode = BuildConfig.VERSION_CODE.toLong()
@@ -263,7 +263,7 @@ class GalleryApp : Application(), SingletonSketch.Factory, ComponentOwner {
         CloudMediaDownloadHook.downloadCloudMedia = CloudMediaDownloader::downloadCloudMedia
         CloudMediaDownloadHook.downloadCloudMediaExact = CloudMediaDownloader::downloadCloudMediaExact
         AppLogger.breadcrumbSink = AppLog::breadcrumb
-        AppLogger.debugLogToSystemLog = BuildConfig.BUILD_TYPE != "release"
+        AppLogger.debugLogToSystemLog = !AppIdentity.isReleaseBuild
         com.dot.gallery.core.logging.crashWriter = AppLog::writeCrashSync
         StartupTracer.clock = SystemClock::elapsedRealtime
         StartupTracer.currentThreadName = { Thread.currentThread().name }

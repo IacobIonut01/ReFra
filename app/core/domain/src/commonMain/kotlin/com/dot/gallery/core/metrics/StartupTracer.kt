@@ -67,11 +67,12 @@ object StartupTracer {
 
     private val spans = mutableListOf<Span>()
     private val lock = Mutex()
-    private val appStartMs by lazy { clock() }
+    private var appStartMs = 0L
 
     fun begin(label: String): Span {
         if (!ENABLED) return NOOP_SPAN
         val span = Span(label = label, startMs = clock(), threadName = currentThreadName())
+        if (appStartMs == 0L) appStartMs = span.startMs
         if (lock.tryLock()) {
             try { spans.add(span) } finally { lock.unlock() }
         }
