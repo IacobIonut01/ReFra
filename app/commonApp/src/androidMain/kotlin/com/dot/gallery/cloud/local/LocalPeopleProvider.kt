@@ -46,6 +46,18 @@ data class PersonMergeSuggestion(
     val similarity: Float
 )
 
+/** Unset birthdays are stored blank; [PersonInfo] carries null so the detail chip offers to add one. */
+internal fun PersonEntity.toInfo(photoCount: Int) = PersonInfo(
+    id = id,
+    name = name,
+    providerType = ProviderType.LOCAL_PEOPLE,
+    serverConfigId = LOCAL_PEOPLE_CONFIG_ID,
+    thumbnailUrl = thumbnailUrl,
+    assetCount = photoCount,
+    hidden = hidden,
+    birthDate = birthDate.ifBlank { null }
+)
+
 /**
  * Local, on-device people provider backed by the [PersonDao]/[DetectedFaceDao] tables that the
  * SmartScan FACE_INDEX/FACE_CLUSTER phases populate. Available whenever the face
@@ -85,17 +97,6 @@ class LocalPeopleProvider @Inject constructor(
 
     override val isAvailable: Boolean
         get() = modelManager.isReady(ModelGroup.FACE_DETECT)
-
-    private fun PersonEntity.toInfo(photoCount: Int) = PersonInfo(
-        id = id,
-        name = name,
-        providerType = ProviderType.LOCAL_PEOPLE,
-        serverConfigId = LOCAL_PEOPLE_CONFIG_ID,
-        thumbnailUrl = thumbnailUrl,
-        assetCount = photoCount,
-        hidden = hidden,
-        birthDate = birthDate
-    )
 
     override fun getPeople(): Flow<Resource<List<PersonInfo>>> = combine(
         personDao.getVisibleByProvider(ProviderType.LOCAL_PEOPLE),
