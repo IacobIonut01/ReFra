@@ -6,6 +6,10 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
+import androidx.compose.runtime.mutableStateOf
+import com.dot.gallery.domain.model.MediaState
+import com.dot.gallery.domain.model.UriMedia
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import com.dot.gallery.feature.viewer.shouldCommitViewerDismiss
@@ -38,6 +42,57 @@ class MediaViewerOverlayControllerTest {
 
         controller.clearRetained()
         assertNull(controller.retainedRoute)
+    }
+
+    @Test
+    fun timelineViewerUsesLiveSourceUntilRetainedEntryIsCleared() {
+        val controller = MediaViewerOverlayController()
+        val source = mutableStateOf(MediaState<UriMedia>(isLoading = true))
+        val route = controller.prepareTimelineSource(
+            Screen.MediaViewScreen.idAndAlbum(id = 42L, albumId = -1L), source
+        )
+
+        assertTrue(canPresentMediaViewerOverlay(route, Screen.TimelineScreen.route))
+        assertEquals(42L, parseMediaViewerRoute(route).mediaId)
+        assertTrue(controller.open(route))
+        assertSame(source, controller.timelineSource)
+        val updated = MediaState<UriMedia>(isLoading = false)
+        source.value = updated
+        assertSame(updated, controller.timelineSource?.value)
+
+        controller.dismiss()
+        assertSame(source, controller.timelineSource)
+        controller.clearRetained()
+        assertNull(controller.timelineSource)
+    }
+
+    @Test
+    fun unrelatedViewerOpenDoesNotInheritTimelineSource() {
+        val controller = MediaViewerOverlayController()
+        val route = Screen.MediaViewScreen.idAndAlbum(id = 42L, albumId = -1L)
+        val source = mutableStateOf(MediaState<UriMedia>())
+        val scopedRoute = controller.prepareTimelineSource(route, source)
+        assertNotEquals(route, scopedRoute)
+        assertTrue(controller.open(scopedRoute))
+        assertSame(source, controller.timelineSource)
+
+        // The same photo opened from a widget or another source is unscoped.
+        assertTrue(controller.open(route))
+        assertNull(controller.timelineSource)
+        assertTrue(controller.open(scopedRoute))
+        assertNull(controller.timelineSource)
+    }
+
+    @Test
+    fun cancelledTimelineOpenDoesNotLeakItsSource() {
+        val controller = MediaViewerOverlayController()
+        val route = controller.prepareTimelineSource(
+            Screen.MediaViewScreen.idAndAlbum(id = 42L, albumId = -1L),
+            mutableStateOf(MediaState<UriMedia>())
+        )
+        controller.dismiss()
+        assertTrue(controller.open(route))
+        assertNull(controller.timelineSource)
     }
 
     @Test

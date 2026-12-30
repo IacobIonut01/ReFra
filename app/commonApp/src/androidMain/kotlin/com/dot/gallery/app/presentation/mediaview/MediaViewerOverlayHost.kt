@@ -117,7 +117,8 @@ fun MediaViewerOverlayHost(
                 PrivateFolderViewModel.PRIVATE_FOLDER_ALBUM_ID ->
                     injectViewModel<PrivateFolderViewModel>(viewModelStoreOwner = originEntry) {privateFolderViewModel}
                         .mediaState.collectAsStateWithLifecycle()
-                -1L -> navigationViewModel.timelineMediaState.collectAsStateWithLifecycle()
+                -1L -> controller.timelineSource
+                    ?: navigationViewModel.timelineMediaState.collectAsStateWithLifecycle()
                 else -> injectViewModel<AlbumTimelineViewModel>(viewModelStoreOwner = originEntry) {albumTimelineViewModel(it)}
                     .mediaState.collectAsStateWithLifecycle()
             }

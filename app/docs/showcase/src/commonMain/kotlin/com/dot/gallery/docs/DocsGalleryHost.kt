@@ -295,7 +295,7 @@ private fun DocsTimelinePage(
         scrollToTopRoute = Routes.TIMELINE,
         sharedTransitionScope = sharedTransitionScope,
         animatedContentScope = animatedContentScope,
-        onMediaClick = {},
+        onMediaClick = { _, _ -> },
         selectionOverlay = { allMedia, selectedMediaList ->
             DocsTimelineSelectionSheet(
                 allMedia = allMedia,
