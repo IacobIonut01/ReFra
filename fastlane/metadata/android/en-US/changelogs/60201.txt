@@ -1,0 +1,22 @@
+What's new in 6.0.2:
+
+• Much faster full-size saves from the editor
+• Videos that can't play say why, with Retry and Open with
+• Timeline scrollbar reaches both ends and is grabbed by its handle
+
+Improvements:
+
+• OCR language packs say which files they still need
+• Smaller offline NoML APKs without the ONNX runtime
+• No debug logging in Play Store builds
+
+Bug fixes:
+
+• Vault items stay when a photo is hidden in several vaults
+• Category editor no longer runs out of memory
+• Grid and viewer update after rotating a photo
+• Samsung HEIC photos render fully in a 2-column grid
+• WebDAV, SMB and NFS backups keep their original dates
+• Your own CARTO key replaces the built-in map key
+• Wallpaper, developer mode and birthday fixes
+• Complete crash logs, no empty crash reports

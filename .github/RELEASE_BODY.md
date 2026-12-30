@@ -1,34 +1,26 @@
-## What's new in 6.0.1
+## What's new in 6.0.2
 
-ReFra 6.0.1 is a follow-up to 6.0.0. RAW photos now open on the camera's own preview, with a Full RAW switch for the developed image, and very large JPEG XL files open without running out of memory. WebDAV, Nextcloud and ownCloud libraries start on your backup folders, and Simplified Chinese is fully translated. The viewer loads its full-size image again, and this release fixes crashes in video export, background work, the editor and the Offline & cache screen, plus cloud reconnect and merged-album loading.
-
-### New Features
-
-- **RAW preview and Full RAW** — RAW photos open on the camera's embedded JPEG preview, and zoom stays on that same image. A Full RAW pill under the date switches to a full develop of the sensor data, which is developed at full resolution only when you zoom in. The choice is remembered. CR3 and RAF files now preview at full size, and CR3 files appear in the library when all-files access is on
-- **Very large JPEG XL files** — A streaming JPEG XL decoder with disk-backed tiled zoom opens photos over 16,384 px or hundreds of megabytes without running out of memory (#1602)
-- **Library scope for WebDAV-family accounts** — New WebDAV, Nextcloud and ownCloud accounts show only their backup folders in the library. Existing accounts are asked once, and the Library folder picker is also in Backup options (#1620)
-- **Simplified Chinese** — The Simplified Chinese translation is complete across the app and the editor (#1614)
+ReFra 6.0.2 is a bug-fix release. Full-size saves from the editor are much faster, videos that can't play now say why, and the timeline scrollbar reaches both ends of the library. It also fixes vault items going missing, a crash in the category editor, stale thumbnails after rotating a photo, broken Samsung HEIC grid cells, backup dates and several smaller problems.
 
 ### Improvements
 
-- **Sharper viewer** — The viewer loads its full-size image for every photo instead of stopping at the 600 px preview, follows rotation, unfolding and window resizes, and stays within Android's bitmap limit on very large external displays
-- **Smoother RAW browsing** — Each RAW file is read once and the preview is sized to the screen, which cut janky frames when swiping between RAW photos from about 12% to under 4%
-- **Server video dates** — Videos on a server sort by their capture date (#1624)
-- **Smart Scan stays in the background** — A Smart Scan that Android restarts after a force stop continues as a background job instead of a foreground service (#1589)
-- **Faster startup** — App startup no longer opens the database for the local people provider (#1538)
-- **Platform updates** — Compose 1.13, Android Gradle Plugin 9.5.3, Gradle 9.9.4 and other dependency updates
+- **Faster full-size saves** — The editor reads the source photo once and spreads the work over every core. Saving a copy of a 9248×6936 JPEG with an exposure change took 3 s instead of 92 s on a Pixel 6, and saves with large Mosaic strokes no longer sit at 12% for minutes (#1642)
+- **Unplayable videos** — When a video can't play, such as a 10-bit H.264 MKV, the viewer says why and offers Retry and Open with. A decoder that fails to start now falls back to the next one for the format (#1650)
+- **Timeline scrollbar** — The scrollbar reaches the first and last items, is grabbed by its handle instead of a wide strip that blocked the grid, and stays visible for 3 seconds after scrolling (#1616, #1365)
+- **OCR language packs** — A pack that has its recognizer but lacks the shared text finder or text direction files says which files it still needs, and Download fetches only those (#1652). In release builds, Pack list and download links opens the list for that build's own version (#1536)
+- **Smaller offline NoML builds** — Offline NoML APKs no longer carry the ONNX runtime: about 32 MB less for arm64 and about 132 MB less for the universal APK. These builds have no text recognition; Offline WithML keeps it
+- **Play Store builds** — Play Store builds no longer record debug logs and startup tracing, so shared logs are no longer filled with startup telemetry (#1651)
 
 ### Bug Fixes
 
-- **Rotated video export** — Exporting a rotated video with the hardware encoder no longer crashes the app (#1630)
-- **SMB/NFS JPEG XL thumbnails** — Folders of large JPEG XL files on SMB and NFS no longer run out of memory while making thumbnails (#1587)
-- **Background work timeouts** — The app no longer crashes when Android stops a long background task after its daily foreground time limit (#1611)
-- **Cloud reconnect** — Accounts whose server was down reconnect from Retry, Sync now or when you return to the app (#1609)
-- **Large merged albums** — Albums merged from more than about 80 subfolders load instead of loading forever (#1606)
-- **Home brand mark** — The ReFra mark on the home bars is sharp again (#1605)
-- **Action editors** — An action swiped away in the viewer or selection action editor can be added back (#1593)
-- **NFS permissions** — Folders and files created on NFS get 0755/0644 permissions instead of 0000 (#1619)
-- **JPEG XL actions** — JPEG XL files can be favorited, trashed, renamed, edited and indexed by Smart Scan without all-files access (#1600)
-- **Blend & opacity** — Opening Blend & opacity no longer closes the editor, and layer frames stay on the photo when zoomed (#1597)
-- **Offline & cache** — The Offline & cache screen no longer crashes while an offline download runs (#1588)
-- **WebDAV names** — Album and file names from WebDAV servers that omit a display name are decoded properly (#1590)
+- **Vault items** — A photo hidden in more than one vault stays in each of them instead of disappearing from the first (#839). Hide in vault from a selection opens vault setup when you have no vault yet
+- **Category editor** — Editing categories no longer runs out of memory on large libraries (#1649), and saving a category, changing its sensitivity or resetting categories starts a visible rescan right away instead of waiting for the charger (#1290)
+- **Rotated photos** — After rotating a photo from the selection bar or the viewer, the grid, month cards and viewer all show the new orientation, also after a restart (#1646)
+- **Samsung HEIC grid** — 64 MP HEIC photos no longer show black blocks or misplaced slices in a 2-column grid (#1644)
+- **Backup dates** — Photos backed up to WebDAV, SMB or NFS keep their local original's date instead of appearing under Today (#1375)
+- **Set as wallpaper** — When the default wallpaper cropper declines a photo, the app uses the device's preinstalled cropper instead of showing "no app available" (#1584)
+- **Developer mode** — Developer mode stays off after you disable it, and the Developer row stays hidden until you unlock it again (#1581)
+- **People birthdays** — People without a birthday show "Add a birthday" again instead of an empty chip (#1230)
+- **Map tiles** — A CARTO basemap key entered in settings now replaces the built-in key, so maps showing "API key expired" tiles can use your own, and the setting is shown whenever maps are on (#1532)
+- **Crash reports** — Each crash writes one complete log, and the crash prompt no longer offers empty "Uncaught exception" reports (#1653)
+- **Thumbnail errors** — Photos trashed or deleted while the grid loads no longer log thumbnail errors that offered a bug report (#1647)

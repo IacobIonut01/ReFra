@@ -601,7 +601,7 @@
     <string name="help_tip_vault_add_p1_title">Hide photos</string>
     <string name="help_tip_vault_add_p1_desc">Moving a photo to the vault encrypts it and removes it from your visible gallery. The encrypted file is stored in the app's secure storage, inaccessible to other apps or file managers. This is the safest way to keep private photos on your device.</string>
     <string name="help_tip_vault_add_p2_title">How to hide</string>
-    <string name="help_tip_vault_add_p2_desc">From the viewer: tap the three-dot menu and select 'Hide in vault'. From the grid: select one or more photos, then use the 'Hide in vault' action in the selection sheet. You can hide photos, videos, or a mix of both. If you have multiple vaults, you'll be asked which one to use.</string>
+    <string name="help_tip_vault_add_p2_desc">From the viewer: tap the three-dot menu and select 'Hide in vault'. From the grid: select one or more photos, then use the 'Hide in vault' action in the selection sheet. You can hide photos, videos, or a mix of both. If you have multiple vaults, you'll be asked which one to use. If you don't have a vault yet, you'll be asked to set one up first.</string>
     <string name="help_tip_vault_add_p2_s1">Open a photo, or select multiple in the grid</string>
     <string name="help_tip_vault_add_p2_s2">Tap the menu or selection action</string>
     <string name="help_tip_vault_add_p2_s3">Select 'Hide in vault'</string>
@@ -1523,7 +1523,7 @@
     <string name="help_tip_advanced_developer_title">Developer menu &amp; session logs</string>
     <string name="help_tip_advanced_developer_subtitle">Anonymized diagnostics for bug reports</string>
     <string name="help_tip_advanced_developer_p1_title">Unlock diagnostics</string>
-    <string name="help_tip_advanced_developer_p1_desc">Long-press the version footer at the bottom of Settings to unlock the Developer menu. It records anonymized session logs — paths, URLs and credentials are stripped at write time — with level, area, date and search filters, breadcrumbs leading up to errors, and crash capture. Entries can be copied, exported as a zip, or sent straight into a GitHub issue, and a post-crash prompt offers to report the last crash on the next launch.</string>
+    <string name="help_tip_advanced_developer_p1_desc">Long-press the version footer at the bottom of Settings to unlock the Developer menu. It records anonymized session logs — paths, URLs and credentials are stripped at write time — with level, area, date and search filters, breadcrumbs leading up to errors, and crash capture. Entries can be copied, exported as a zip, or sent straight into a GitHub issue, and a post-crash prompt offers to report the last crash on the next launch. Tap Disable developer mode on the Developer screen to stop collection, delete every log and hide the menu until you unlock it again.</string>
     <string name="help_tip_advanced_developer_p1_s1">Go to Settings and long-press the version footer</string>
     <string name="help_tip_advanced_developer_p1_s2">Open Developer &gt; Session logs</string>
     <string name="help_tip_advanced_developer_p1_s3">Filter by level, area or date and tap an entry</string>
