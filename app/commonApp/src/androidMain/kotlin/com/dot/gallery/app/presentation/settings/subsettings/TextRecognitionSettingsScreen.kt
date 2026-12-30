@@ -71,8 +71,16 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Locale
 
-/** Published pack list (languages, files, sizes, SHA-256, pinned links), opened in the browser. */
-private const val PACK_LIST_URL = "https://github.com/IacobIonut01/ReFra/blob/main/app/ml-models/catalog/PACKS.md"
+/**
+ * Published pack list (languages, files, sizes, SHA-256, pinned links), opened in the browser. It is
+ * read at the commit the app was built from, because `main` may list another catalog than the bundled
+ * one and its files are then rejected as unknown (#1536); builds without a commit fall back to `main`.
+ */
+internal fun ocrPackListUrl(commit: String): String {
+    val ref = commit.takeIf { it.matches(Regex("[0-9a-f]{40}")) } ?: "main"
+    return "https://github.com/IacobIonut01/ReFra/blob/$ref/app/ml-models/catalog/PACKS.md"
+}
+
 private const val TAG = "ml.ocr"
 
 /**
@@ -349,11 +357,12 @@ private fun sortedNames(tags: List<String>, uiLocale: Locale): List<String> {
 }
 
 private fun openPackList(context: Context) {
+    val url = ocrPackListUrl(BuildConfig.SOURCE_COMMIT)
     try {
-        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(PACK_LIST_URL)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     } catch (e: ActivityNotFoundException) {
         printWarn(TAG, "No browser for the pack list", mapOf("error" to e.toString()))
-        Toast.makeText(context, PACK_LIST_URL, Toast.LENGTH_LONG).show()
+        Toast.makeText(context, url, Toast.LENGTH_LONG).show()
     }
 }
 

@@ -1,3 +1,4 @@
+import com.android.build.api.variant.BuildConfigField
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import java.io.FileInputStream
 import java.util.Properties
@@ -216,6 +217,7 @@ android {
             .replace("\\", "\\\\")
             .replace("\"", "\\\"")
         buildConfigField("String", "CARTO_BASEMAP_KEY", "\"$escapedCartoBasemapKey\"")
+        buildConfigField("String", "SOURCE_COMMIT", "\"\"")
 
         externalNativeBuild {
             cmake {
@@ -642,4 +644,15 @@ androidComponents.onVariants { variant ->
     if (isOffline && ("ml" to "NoML") in variant.productFlavors) {
         variant.packaging.jniLibs.excludes.addAll("**/libonnxruntime.so", "**/libonnxruntime4j_jni.so")
     }
+}
+// Store builds (release, gplay) record the commit they are built from, so the OCR pack list link opens
+// the list of the bundled catalog. It is read from git, which GitHub Actions and F-Droid both build
+// from, so the APKs stay reproducible; outside a git checkout the app links to `main`.
+androidComponents.onVariants { variant ->
+    if (variant.buildType !in setOf("release", "gplay")) return@onVariants
+    val head = providers.exec {
+        commandLine("git", "rev-parse", "HEAD")
+        isIgnoreExitValue = true
+    }.standardOutput.asText.map { BuildConfigField("String", "\"${it.trim().filter(Char::isLetterOrDigit)}\"", null) }
+    variant.buildConfigFields?.put("SOURCE_COMMIT", head)
 }

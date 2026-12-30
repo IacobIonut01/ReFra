@@ -156,6 +156,7 @@ class GalleryApp : Application(), SingletonSketch.Factory, ComponentOwner {
         BuildConfig.ALLOW_ALL_FILES_ACCESS = AppBuildConfig.ALLOW_ALL_FILES_ACCESS
         BuildConfig.ENABLE_INDEXING = AppBuildConfig.ENABLE_INDEXING
         BuildConfig.ML_MODELS_BUNDLED = AppBuildConfig.ML_MODELS_BUNDLED
+        BuildConfig.SOURCE_COMMIT = AppBuildConfig.SOURCE_COMMIT
     }
 
     @SuppressLint("NewApi")
