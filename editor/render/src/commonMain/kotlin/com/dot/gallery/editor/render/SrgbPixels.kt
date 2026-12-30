@@ -60,6 +60,11 @@ class SrgbPixels private constructor(
 
     internal fun component(index: Int): Int = storage[index]
 
+    /** Copies [count] pixels starting at [start] into [target] at [offset]. */
+    internal fun copyRowInto(start: Int, count: Int, target: IntArray, offset: Int) {
+        storage.copyInto(target, offset, start, start + count)
+    }
+
     internal val componentCount: Int get() = storage.size
 
     internal companion object {

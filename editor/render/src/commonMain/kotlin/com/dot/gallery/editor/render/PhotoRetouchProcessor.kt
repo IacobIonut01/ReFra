@@ -59,6 +59,19 @@ internal class PhotoRetouchRenderer(
     /** Full-width Mosaic cell averages by block and cell row, kept across bands. */
     private val mosaicRows = HashMap<Long, IntArray>()
 
+    /**
+     * Markup scratch kept for the next frame of the same size: the frame
+     * before markup, and a coverage raster every stroke clears behind it.
+     */
+    private var markupBase: IntArray? = null
+    private var markupCoverage: FloatArray? = null
+
+    /** Whether [process] returns every frame unchanged. */
+    val isIdentity: Boolean get() = retouch.isNeutral && !shape.isShaped
+
+    /** Whether [processArgb] applies: a recipe that paints, with no shaped crop after it. */
+    val hasArgbResult: Boolean get() = !retouch.isNeutral && !shape.isShaped
+
     /** The vertical/horizontal read margin for output rows `top until top + rows`. */
     fun halo(top: Int, rows: Int): Int {
         if (retouch.isNeutral) return 0
@@ -114,6 +127,43 @@ internal class PhotoRetouchRenderer(
     }
 
     /**
+     * How many rows a full-width band starting at [top] keeps, at least
+     * [rows]. A band whose last row falls inside a Mosaic cell row nothing
+     * has cached yet reads that whole cell row anyway, so it keeps those rows
+     * too instead of leaving the next bands to render them a second time. The
+     * band never grows by more than the largest block it reads.
+     */
+    fun bandRows(top: Int, rows: Int): Int {
+        if (retouch.isNeutral) return rows
+        var end = top + rows
+        var limit = end
+        for (stroke in retouch.markup.strokes) {
+            if (stroke.type == PhotoMarkupType.Mosaic && strokeTouchesRows(stroke, top, rows)) {
+                val block = PhotoMarkupMetrics.mosaicBlock(stroke.strength, fullSize)
+                limit = max(limit, min(top + rows + block, fullSize.height))
+            }
+        }
+        while (end < limit) {
+            var next = end
+            for (stroke in retouch.markup.strokes) {
+                if (stroke.type != PhotoMarkupType.Mosaic ||
+                    !strokeTouchesRows(stroke, top, end - top)
+                ) {
+                    continue
+                }
+                val block = PhotoMarkupMetrics.mosaicBlock(stroke.strength, fullSize)
+                val cellY = (end - 1) / block
+                if (!mosaicRows.containsKey(mosaicKey(block, cellY))) {
+                    next = max(next, min((cellY + 1) * block, fullSize.height))
+                }
+            }
+            if (next == end) break
+            end = min(next, limit)
+        }
+        return end - top
+    }
+
+    /**
      * Applies the stage to [frame], placed at ([originX], [originY]) in
      * absolute output coordinates. Markup paints only the absolute rows in
      * [keep], the ones the caller keeps. A neutral recipe returns the frame
@@ -130,12 +180,37 @@ internal class PhotoRetouchRenderer(
         return if (shape.isShaped) clipToShape(retouched, originY, originX) else retouched
     }
 
+    /**
+     * The retouched [frame] as packed sRGB ARGB, for a non-neutral recipe
+     * without a shaped crop. Every pixel is exactly what [process] followed
+     * by an sRGB encode gives, because each 8-bit level decodes to a value
+     * that encodes back to the same level.
+     */
+    suspend fun processArgb(
+        frame: LinearRgbaFrame,
+        originY: Int = 0,
+        originX: Int = 0,
+        keep: IntRange = originY until originY + frame.size.height
+    ): IntArray {
+        check(!retouch.isNeutral && !shape.isShaped) {
+            "only a non-neutral unshaped retouch has an ARGB result"
+        }
+        return retouchPixels(frame, originY, originX, keep)
+    }
+
     private suspend fun retouch(
         frame: LinearRgbaFrame,
         originY: Int,
         originX: Int,
         keep: IntRange
-    ): LinearRgbaFrame {
+    ): LinearRgbaFrame = decode(frame.size, retouchPixels(frame, originY, originX, keep))
+
+    private suspend fun retouchPixels(
+        frame: LinearRgbaFrame,
+        originY: Int,
+        originX: Int,
+        keep: IntRange
+    ): IntArray {
         val width = frame.size.width
         val height = frame.size.height
         require(originY >= 0 && originY + height <= fullSize.height) {
@@ -158,7 +233,7 @@ internal class PhotoRetouchRenderer(
         if (retouch.effects.borderWidth > 0f) {
             applyBorder(pixels, width, height, retouch.effects, fullSize, originX, originY)
         }
-        return decode(frame.size, pixels)
+        return pixels
     }
 
     /** Multiplies alpha by the crop outline's coverage in absolute output coordinates. */
@@ -184,16 +259,12 @@ internal class PhotoRetouchRenderer(
 
     private suspend fun encode(frame: LinearRgbaFrame): IntArray {
         val width = frame.size.width
+        val source = frame.readOnlyStorage
         val out = IntArray(frame.componentCount / LinearRgbaFrame.COMPONENTS_PER_PIXEL)
-        for (y in 0 until frame.size.height) {
-            coroutineContext.ensureActive()
-            val row = y * width
-            for (x in 0 until width) {
-                val i = (row + x) * LinearRgbaFrame.COMPONENTS_PER_PIXEL
-                out[row + x] = (encodeAlpha(frame.component(i + 3)) shl 24) or
-                    (encodeChannel(frame.component(i)) shl 16) or
-                    (encodeChannel(frame.component(i + 1)) shl 8) or
-                    encodeChannel(frame.component(i + 2))
+        forEachRowChunk(frame.size.height) { from, to ->
+            for (y in from until to) {
+                coroutineContext.ensureActive()
+                encodeSrgbPixels(source, out, y * width, (y + 1) * width, y * width)
             }
         }
         return out
@@ -201,9 +272,11 @@ internal class PhotoRetouchRenderer(
 
     private suspend fun decode(size: PixelSize, pixels: IntArray): LinearRgbaFrame {
         coroutineContext.ensureActive()
+        val width = size.width
         val out = FloatArray(pixels.size * LinearRgbaFrame.COMPONENTS_PER_PIXEL)
-        for (index in pixels.indices) {
-            decodeSrgbPixel(pixels[index], out, index * LinearRgbaFrame.COMPONENTS_PER_PIXEL)
+        forEachRowChunk(size.height) { from, to ->
+            coroutineContext.ensureActive()
+            decodeSrgbPixels(pixels, out, from * width, to * width)
         }
         return LinearRgbaFrame.fromOwned(size, out)
     }
@@ -218,8 +291,18 @@ internal class PhotoRetouchRenderer(
     ) {
         val strokes = retouch.markup.strokes
         // Blur and Mosaic read the frame as it stood before markup.
-        val base = if (strokes.any { it.readsBase }) pixels.copyOf() else null
-        val coverage = FloatArray(pixels.size)
+        val base = if (strokes.any { it.readsBase }) {
+            val copy = markupBase?.takeIf { it.size == pixels.size } ?: IntArray(pixels.size)
+            pixels.copyInto(copy)
+            markupBase = copy
+            copy
+        } else {
+            null
+        }
+        // Taken out while in use, so a failed frame never leaves a dirty raster behind.
+        val coverage = markupCoverage?.takeIf { it.size == pixels.size }
+            ?.also { markupCoverage = null }
+            ?: FloatArray(pixels.size)
         // The absolute rows of a full-width frame whose base matches a
         // full-frame render; a frame edge inside the picture reads as no edge.
         val edge = if (retouch.effects.edges > 0f) 1 else 0
@@ -232,7 +315,7 @@ internal class PhotoRetouchRenderer(
         }
         for (stroke in strokes) {
             coroutineContext.ensureActive()
-            val bounds = rasterizeStroke(
+            val bounds = rasterizeStrokeParallel(
                 stroke, coverage, width, originX, originY, paint
             ) ?: continue
             when (stroke.type) {
@@ -251,6 +334,8 @@ internal class PhotoRetouchRenderer(
             }
             clearCoverage(coverage, width, bounds)
         }
+        // Every stroke cleared what it covered, so the raster is blank again.
+        markupCoverage = coverage
         for (text in retouch.markup.texts) {
             coroutineContext.ensureActive()
             paintText(pixels, width, text, originX, originY, paint)
@@ -272,6 +357,36 @@ internal class PhotoRetouchRenderer(
         originY: Int,
         rows: IntRange
     ): StrokeBounds? {
+        val plan = strokePlan(stroke, width, originX, originY, rows) ?: return null
+        plan.rasterize(coverage, width, plan.bounds.top, plan.bounds.bottom + 1)
+        return plan.bounds
+    }
+
+    /** [rasterizeStroke] with its rows spread over the default dispatcher. */
+    private suspend fun rasterizeStrokeParallel(
+        stroke: PhotoMarkupStroke,
+        coverage: FloatArray,
+        width: Int,
+        originX: Int,
+        originY: Int,
+        rows: IntRange
+    ): StrokeBounds? {
+        val plan = strokePlan(stroke, width, originX, originY, rows) ?: return null
+        val top = plan.bounds.top
+        forEachRowChunk(plan.bounds.bottom - top + 1) { from, to ->
+            plan.rasterize(coverage, width, top + from, top + to)
+        }
+        return plan.bounds
+    }
+
+    /** The stroke's kept segments in frame coordinates, or null when it misses [rows]. */
+    private fun strokePlan(
+        stroke: PhotoMarkupStroke,
+        width: Int,
+        originX: Int,
+        originY: Int,
+        rows: IntRange
+    ): StrokePlan? {
         val radius = PhotoMarkupMetrics.strokeWidth(stroke.size, fullSize) / 2.0
         val reach = radius + 1.0
         val points = stroke.points
@@ -310,44 +425,61 @@ internal class PhotoRetouchRenderer(
             if (bottom > maxY) maxY = bottom
         }
         if (segments == 0) return null
-        val span = DoubleArray(2)
-        val solids = LongArray(segments)
-        // Slack on both thresholds, so rounding never skips a pixel the exact
-        // distance covers or fills one it leaves below full.
-        val rimReach = radius + .5 + SPAN_MARGIN
-        val solidReach = radius - .5 - SPAN_MARGIN
-        for (py in minY..maxY) {
-            val row = py * width
-            val cy = py + .5
-            var solidCount = 0
-            for (segment in 0 until segments) {
-                val at = segment * 4
-                if (py < boxes[at + 1] || py > boxes[at + 3]) continue
-                val ax = ends[at]
-                val ay = ends[at + 1]
-                val bx = ends[at + 2]
-                val by = ends[at + 3]
-                if (!capsuleSpan(cy, ax, ay, bx, by, rimReach, span)) continue
-                // A pixel of slack each side; pixels past the rim measure as zero.
-                val left = (floor(span[0] - .5).toInt() - 1).coerceAtLeast(boxes[at])
-                val right = (ceil(span[1] - .5).toInt() + 1).coerceAtMost(boxes[at + 2])
-                var solidLeft = right + 1
-                var solidRight = right
-                if (solidReach > 0.0 && capsuleSpan(cy, ax, ay, bx, by, solidReach, span)) {
-                    val from = max(ceil(span[0] - .5).toInt(), left)
-                    val to = min(floor(span[1] - .5).toInt(), right)
-                    if (from <= to) {
-                        solidLeft = from
-                        solidRight = to
-                        solids[solidCount++] = (from.toLong() shl 32) or to.toLong()
+        return StrokePlan(radius, ends, boxes, segments, StrokeBounds(minX, minY, maxX, maxY))
+    }
+
+    /**
+     * A stroke ready to rasterize: each row fills the merged solid interiors
+     * of the segments' capsules and measures distances only across their rims.
+     * Rows are independent, so disjoint row ranges can run at once.
+     */
+    private class StrokePlan(
+        private val radius: Double,
+        private val ends: DoubleArray,
+        private val boxes: IntArray,
+        private val segments: Int,
+        val bounds: StrokeBounds
+    ) {
+        /** Writes coverage for frame rows `from until to`. */
+        fun rasterize(coverage: FloatArray, width: Int, from: Int, to: Int) {
+            val span = DoubleArray(2)
+            val solids = LongArray(segments)
+            // Slack on both thresholds, so rounding never skips a pixel the exact
+            // distance covers or fills one it leaves below full.
+            val rimReach = radius + .5 + SPAN_MARGIN
+            val solidReach = radius - .5 - SPAN_MARGIN
+            for (py in from until to) {
+                val row = py * width
+                val cy = py + .5
+                var solidCount = 0
+                for (segment in 0 until segments) {
+                    val at = segment * 4
+                    if (py < boxes[at + 1] || py > boxes[at + 3]) continue
+                    val ax = ends[at]
+                    val ay = ends[at + 1]
+                    val bx = ends[at + 2]
+                    val by = ends[at + 3]
+                    if (!capsuleSpan(cy, ax, ay, bx, by, rimReach, span)) continue
+                    // A pixel of slack each side; pixels past the rim measure as zero.
+                    val left = (floor(span[0] - .5).toInt() - 1).coerceAtLeast(boxes[at])
+                    val right = (ceil(span[1] - .5).toInt() + 1).coerceAtMost(boxes[at + 2])
+                    var solidLeft = right + 1
+                    var solidRight = right
+                    if (solidReach > 0.0 && capsuleSpan(cy, ax, ay, bx, by, solidReach, span)) {
+                        val first = max(ceil(span[0] - .5).toInt(), left)
+                        val last = min(floor(span[1] - .5).toInt(), right)
+                        if (first <= last) {
+                            solidLeft = first
+                            solidRight = last
+                            solids[solidCount++] = (first.toLong() shl 32) or last.toLong()
+                        }
                     }
+                    coverRim(coverage, row, left, solidLeft - 1, radius, cy, ax, ay, bx, by)
+                    coverRim(coverage, row, solidRight + 1, right, radius, cy, ax, ay, bx, by)
                 }
-                coverRim(coverage, row, left, solidLeft - 1, radius, cy, ax, ay, bx, by)
-                coverRim(coverage, row, solidRight + 1, right, radius, cy, ax, ay, bx, by)
+                fillSolids(coverage, row, solids, solidCount)
             }
-            fillSolids(coverage, row, solids, solidCount)
         }
-        return StrokeBounds(minX, minY, maxX, maxY)
     }
 
     private fun clearCoverage(coverage: FloatArray, width: Int, bounds: StrokeBounds) {
@@ -356,19 +488,19 @@ internal class PhotoRetouchRenderer(
         }
     }
 
-    private fun paintPen(
+    private suspend fun paintPen(
         pixels: IntArray,
         coverage: FloatArray,
         width: Int,
         bounds: StrokeBounds,
         color: Int
     ) {
-        forEachCovered(coverage, width, bounds) { index, amount ->
+        forEachCoveredInParallel(coverage, width, bounds) { index, amount ->
             pixels[index] = mixOpaque(pixels[index], color, amount)
         }
     }
 
-    private fun paintHighlighter(
+    private suspend fun paintHighlighter(
         pixels: IntArray,
         coverage: FloatArray,
         width: Int,
@@ -378,7 +510,7 @@ internal class PhotoRetouchRenderer(
         val inkR = (color shr 16) and 0xFF
         val inkG = (color shr 8) and 0xFF
         val inkB = color and 0xFF
-        forEachCovered(coverage, width, bounds) { index, amount ->
+        forEachCoveredInParallel(coverage, width, bounds) { index, amount ->
             val dst = pixels[index]
             val r = (dst shr 16) and 0xFF
             val g = (dst shr 8) and 0xFF
@@ -464,7 +596,7 @@ internal class PhotoRetouchRenderer(
         }
     }
 
-    private fun paintMosaic(
+    private suspend fun paintMosaic(
         pixels: IntArray,
         base: IntArray,
         coverage: FloatArray,
@@ -477,20 +609,24 @@ internal class PhotoRetouchRenderer(
         exact: IntRange?
     ) {
         // Cells sit on the absolute output grid, so bands agree on every block.
-        var cellY = -1
-        var cells = IntArray(0)
-        for (y in bounds.top..bounds.bottom) {
-            if ((y + originY) / block != cellY) {
-                cellY = (y + originY) / block
-                val cacheable = exact != null && cellY * block >= exact.first &&
-                    min((cellY + 1) * block, fullSize.height) - 1 <= exact.last
-                cells = mosaicCells(base, width, height, block, cellY, originX, originY, cacheable)
-            }
-            val row = y * width
-            for (x in bounds.left..bounds.right) {
-                val amount = coverage[row + x]
-                if (amount > 0f) {
-                    pixels[row + x] = mixOpaque(pixels[row + x], cells[(x + originX) / block], amount)
+        val firstCellY = (bounds.top + originY) / block
+        val cellRows = Array((bounds.bottom + originY) / block - firstCellY + 1) { index ->
+            val cellY = firstCellY + index
+            val cacheable = exact != null && cellY * block >= exact.first &&
+                min((cellY + 1) * block, fullSize.height) - 1 <= exact.last
+            mosaicCells(base, width, height, block, cellY, originX, originY, cacheable)
+        }
+        // Each pixel mixes with its own cell's average only, so rows paint at once.
+        forEachRowChunk(bounds.bottom - bounds.top + 1) { from, to ->
+            for (y in bounds.top + from until bounds.top + to) {
+                val cells = cellRows[(y + originY) / block - firstCellY]
+                val row = y * width
+                for (x in bounds.left..bounds.right) {
+                    val amount = coverage[row + x]
+                    if (amount > 0f) {
+                        pixels[row + x] =
+                            mixOpaque(pixels[row + x], cells[(x + originX) / block], amount)
+                    }
                 }
             }
         }
@@ -500,7 +636,7 @@ internal class PhotoRetouchRenderer(
      * Every cell average along one cell row, by absolute cell column. A row
      * the frame holds whole across the full width is kept for later bands.
      */
-    private fun mosaicCells(
+    private suspend fun mosaicCells(
         base: IntArray,
         width: Int,
         height: Int,
@@ -513,10 +649,13 @@ internal class PhotoRetouchRenderer(
         val key = mosaicKey(block, cellY)
         mosaicRows[key]?.let { return it }
         val cells = IntArray((fullSize.width + block - 1) / block)
-        for (cellX in originX / block..(originX + width - 1) / block) {
-            cells[cellX] = averageCell(
-                base, width, height, cellX * block - originX, cellY * block - originY, block
-            )
+        val firstCellX = originX / block
+        forEachRowChunk((originX + width - 1) / block - firstCellX + 1) { from, to ->
+            for (cellX in firstCellX + from until firstCellX + to) {
+                cells[cellX] = averageCell(
+                    base, width, height, cellX * block - originX, cellY * block - originY, block
+                )
+            }
         }
         if (cacheable) mosaicRows[key] = cells
         return cells
@@ -657,17 +796,40 @@ private inline fun forEachCovered(
     }
 }
 
+/**
+ * [forEachCovered] with the rows spread over the default dispatcher, for an
+ * [action] that touches only the pixel it is given.
+ */
+private suspend fun forEachCoveredInParallel(
+    coverage: FloatArray,
+    width: Int,
+    bounds: StrokeBounds,
+    action: (Int, Float) -> Unit
+) {
+    forEachRowChunk(bounds.bottom - bounds.top + 1) { from, to ->
+        for (y in bounds.top + from until bounds.top + to) {
+            val row = y * width
+            for (x in bounds.left..bounds.right) {
+                val amount = coverage[row + x]
+                if (amount > 0f) action(row + x, amount)
+            }
+        }
+    }
+}
+
 /** Mixes [ink] over [dst]; the result's alpha rises with the covered amount. */
 private fun mixOpaque(dst: Int, ink: Int, amount: Float): Int {
-    val t = amount.coerceIn(0f, 1f)
+    // The clamps written out: a painted stroke calls this for every pixel it covers.
+    val t = if (amount < 0f) 0f else if (amount > 1f) 1f else amount
     val inverse = 1f - t
-    val a = ((dst ushr 24) * inverse + (ink ushr 24) * t + .5f).toInt().coerceIn(0, 255)
+    val a = clampByte(((dst ushr 24) * inverse + (ink ushr 24) * t + .5f).toInt())
     val r = (((dst shr 16) and 0xFF) * inverse + ((ink shr 16) and 0xFF) * t + .5f).toInt()
     val g = (((dst shr 8) and 0xFF) * inverse + ((ink shr 8) and 0xFF) * t + .5f).toInt()
     val b = ((dst and 0xFF) * inverse + (ink and 0xFF) * t + .5f).toInt()
-    return (a shl 24) or (r.coerceIn(0, 255) shl 16) or
-        (g.coerceIn(0, 255) shl 8) or b.coerceIn(0, 255)
+    return (a shl 24) or (clampByte(r) shl 16) or (clampByte(g) shl 8) or clampByte(b)
 }
+
+private fun clampByte(value: Int): Int = if (value < 0) 0 else if (value > 255) 255 else value
 
 private fun segmentDistance(
     px: Double, py: Double,

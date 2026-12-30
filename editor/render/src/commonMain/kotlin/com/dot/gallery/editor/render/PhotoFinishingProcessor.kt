@@ -46,97 +46,138 @@ internal suspend fun processPhotoFinishing(
     originX: Int = 0
 ): LinearRgbaFrame {
     if (finishing.isNeutral) return frame
-    val width = frame.size.width
-    val height = frame.size.height
-    require(originY >= 0 && originY + height <= fullSize.height) {
-        "finishing originY $originY + height $height exceeds " +
-            "full output height ${fullSize.height}"
-    }
-    require(originX >= 0 && originX + width <= fullSize.width) {
-        "finishing region exceeds the full output width"
-    }
-    // Stage gates and per-frame constants — a neutral stage keeps its
-    // pixels untouched, never multiplied by an identity factor.
-    val wbGains =
-        if (finishing.whiteBalance.isNeutral) null
-        else whiteBalanceGains(finishing.whiteBalance)
-    val grade =
-        if (finishing.grade.isNeutral) null
-        else ColourGradeContext(finishing.grade)
-    val gradeOut = grade?.let { FloatArray(3) }
-    val curves =
-        if (finishing.curves.isNeutral) null else finishing.curves
-    val look = if (finishing.look.isNeutral) null else finishing.look
-    val lookTarget = look?.let { FloatArray(3) }
-    val vignette =
-        if (finishing.vignette.amount == 0f) null else finishing.vignette
-    val grain =
-        if (finishing.grain.amount == 0f) null else finishing.grain
-    val vignetteContext = vignette?.let { VignetteContext(it, fullSize) }
-    val grainCell = grain?.let { 1 + (it.size * 7f).roundToInt() }
+    val kernel = FinishingKernel(finishing, frame.size, originY, fullSize, originX)
+    val out = FloatArray(frame.componentCount)
+    kernel.rows(frame.readOnlyStorage, out, 0, frame.size.height)
+    return LinearRgbaFrame.fromOwned(frame.size, out)
+}
 
-    val out = FloatArray(width * height * LinearRgbaFrame.COMPONENTS_PER_PIXEL)
-    for (y in 0 until height) {
-        coroutineContext.ensureActive()
-        val absY = originY + y
-        val rowBase = y * width * LinearRgbaFrame.COMPONENTS_PER_PIXEL
-        for (x in 0 until width) {
-            val i = rowBase + x * LinearRgbaFrame.COMPONENTS_PER_PIXEL
-            var r = frame.component(i)
-            var g = frame.component(i + 1)
-            var b = frame.component(i + 2)
-            val a = frame.component(i + 3)
+/**
+ * [processPhotoFinishing] with its rows spread over the default dispatcher;
+ * every pixel gets exactly the same arithmetic. A non-neutral result is
+ * written into [out], which the returned frame then owns.
+ */
+internal suspend fun processPhotoFinishingParallel(
+    frame: LinearRgbaFrame,
+    finishing: PhotoFinishing,
+    originY: Int,
+    fullSize: PixelSize,
+    originX: Int = 0,
+    out: FloatArray = FloatArray(frame.componentCount)
+): LinearRgbaFrame {
+    if (finishing.isNeutral) return frame
+    require(out.size == frame.componentCount && out !== frame.readOnlyStorage) {
+        "finishing needs its own ${frame.size.width}x${frame.size.height} buffer"
+    }
+    val kernel = FinishingKernel(finishing, frame.size, originY, fullSize, originX)
+    val source = frame.readOnlyStorage
+    forEachRowChunk(frame.size.height) { from, to -> kernel.rows(source, out, from, to) }
+    return LinearRgbaFrame.fromOwned(frame.size, out)
+}
 
-            if (wbGains != null) {
-                r *= wbGains[0]
-                g *= wbGains[1]
-                b *= wbGains[2]
-            }
-            if (grade != null && gradeOut != null) {
-                grade.apply(r, g, b, gradeOut)
-                r = gradeOut[0]
-                g = gradeOut[1]
-                b = gradeOut[2]
-            }
-            if (curves != null) {
-                r = curveAt(curves.master, curves.red, r)
-                g = curveAt(curves.master, curves.green, g)
-                b = curveAt(curves.master, curves.blue, b)
-            }
-            if (look != null && lookTarget != null) {
-                lookTarget(look.id, r, g, b, lookTarget)
-                r += (lookTarget[0] - r) * look.amount
-                g += (lookTarget[1] - g) * look.amount
-                b += (lookTarget[2] - b) * look.amount
-            }
-            if (vignetteContext != null) {
-                val gain = vignetteContext.gain(originX + x, absY, r, g, b)
-                r *= gain
-                g *= gain
-                b *= gain
-            }
-            if (grain != null && grainCell != null) {
-                val noise = grainNoise(grain, grainCell, originX + x, absY)
-                val luma = 0.2126f * r + 0.7152f * g + 0.0722f * b
-                val envelope = 0.35f +
-                    0.65f * (1f - abs(luma.coerceIn(0f, 1f) * 2f - 1f))
-                val delta = noise * grain.amount * 0.12f * envelope
-                r += delta
-                g += delta
-                b += delta
-            }
-            require(
-                r.isFinite() && g.isFinite() && b.isFinite() && a.isFinite()
-            ) {
-                "photo.finishing produced a non-finite pixel at ($x, $absY)"
-            }
-            out[i] = r
-            out[i + 1] = g
-            out[i + 2] = b
-            out[i + 3] = a
+/** The per-frame constants of a non-neutral [PhotoFinishing] and its pixel loop. */
+private class FinishingKernel(
+    finishing: PhotoFinishing,
+    size: PixelSize,
+    private val originY: Int,
+    fullSize: PixelSize,
+    private val originX: Int
+) {
+    private val width = size.width
+
+    init {
+        require(originY >= 0 && originY + size.height <= fullSize.height) {
+            "finishing originY $originY + height ${size.height} exceeds " +
+                "full output height ${fullSize.height}"
+        }
+        require(originX >= 0 && originX + width <= fullSize.width) {
+            "finishing region exceeds the full output width"
         }
     }
-    return LinearRgbaFrame.fromOwned(frame.size, out)
+
+    // Stage gates and per-frame constants — a neutral stage keeps its
+    // pixels untouched, never multiplied by an identity factor.
+    private val wbGains =
+        if (finishing.whiteBalance.isNeutral) null
+        else whiteBalanceGains(finishing.whiteBalance)
+    private val grade =
+        if (finishing.grade.isNeutral) null
+        else ColourGradeContext(finishing.grade)
+    private val curves =
+        if (finishing.curves.isNeutral) null else finishing.curves
+    private val look = if (finishing.look.isNeutral) null else finishing.look
+    private val vignette =
+        if (finishing.vignette.amount == 0f) null else finishing.vignette
+    private val grain =
+        if (finishing.grain.amount == 0f) null else finishing.grain
+    private val vignetteContext = vignette?.let { VignetteContext(it, fullSize) }
+    private val grainCell = grain?.let { 1 + (it.size * 7f).roundToInt() }
+
+    /** Finishes rows `from until to` of [source] into the same rows of [out]. */
+    suspend fun rows(source: FloatArray, out: FloatArray, from: Int, to: Int) {
+        val gradeOut = grade?.let { FloatArray(3) }
+        val lookTarget = look?.let { FloatArray(3) }
+        for (y in from until to) {
+            coroutineContext.ensureActive()
+            val absY = originY + y
+            val rowBase = y * width * LinearRgbaFrame.COMPONENTS_PER_PIXEL
+            for (x in 0 until width) {
+                val i = rowBase + x * LinearRgbaFrame.COMPONENTS_PER_PIXEL
+                var r = source[i]
+                var g = source[i + 1]
+                var b = source[i + 2]
+                val a = source[i + 3]
+
+                if (wbGains != null) {
+                    r *= wbGains[0]
+                    g *= wbGains[1]
+                    b *= wbGains[2]
+                }
+                if (grade != null && gradeOut != null) {
+                    grade.apply(r, g, b, gradeOut)
+                    r = gradeOut[0]
+                    g = gradeOut[1]
+                    b = gradeOut[2]
+                }
+                if (curves != null) {
+                    r = curveAt(curves.master, curves.red, r)
+                    g = curveAt(curves.master, curves.green, g)
+                    b = curveAt(curves.master, curves.blue, b)
+                }
+                if (look != null && lookTarget != null) {
+                    lookTarget(look.id, r, g, b, lookTarget)
+                    r += (lookTarget[0] - r) * look.amount
+                    g += (lookTarget[1] - g) * look.amount
+                    b += (lookTarget[2] - b) * look.amount
+                }
+                if (vignetteContext != null) {
+                    val gain = vignetteContext.gain(originX + x, absY, r, g, b)
+                    r *= gain
+                    g *= gain
+                    b *= gain
+                }
+                if (grain != null && grainCell != null) {
+                    val noise = grainNoise(grain, grainCell, originX + x, absY)
+                    val luma = 0.2126f * r + 0.7152f * g + 0.0722f * b
+                    val envelope = 0.35f +
+                        0.65f * (1f - abs(luma.coerceIn(0f, 1f) * 2f - 1f))
+                    val delta = noise * grain.amount * 0.12f * envelope
+                    r += delta
+                    g += delta
+                    b += delta
+                }
+                require(
+                    r.isFinite() && g.isFinite() && b.isFinite() && a.isFinite()
+                ) {
+                    "photo.finishing produced a non-finite pixel at ($x, $absY)"
+                }
+                out[i] = r
+                out[i + 1] = g
+                out[i + 2] = b
+                out[i + 3] = a
+            }
+        }
+    }
 }
 
 /**

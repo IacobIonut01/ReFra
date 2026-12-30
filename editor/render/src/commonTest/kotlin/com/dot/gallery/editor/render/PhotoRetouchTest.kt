@@ -352,6 +352,77 @@ class PhotoRetouchTest {
         )
     }
 
+    @Test
+    fun bandsThatKeepTheirMosaicCellRowsMatchTheFullFrame() = runTest {
+        val size = PixelSize(400, 300)
+        val frame = texture(size)
+        val retouch = PhotoRetouch(
+            tone = PhotoColourTone(skin = 0.3f),
+            effects = PhotoEffects(edges = 0.4f),
+            markup = PhotoMarkup(
+                persistentListOf(
+                    scribble(5, PhotoMarkupType.Mosaic, 100f, strength = 100f),
+                    scribble(6, PhotoMarkupType.Pen, 40f),
+                    scribble(7, PhotoMarkupType.Mosaic, 60f, strength = 40f),
+                    scribble(8, PhotoMarkupType.Blur, 50f, strength = 30f),
+                    scribble(9, PhotoMarkupType.Highlighter, 70f)
+                ),
+                persistentListOf(PhotoMarkupText(1L, "Band", 0.5f, 0.45f, -1, 0.2f, 20f))
+            )
+        )
+        val full = PhotoRetouchRenderer(retouch, size).process(frame).toSrgbPixels().copyPixels()
+        for (rows in intArrayOf(1, 4, 7, 64)) {
+            val banded = renderInBands(retouch, size, frame, rows, keepMosaicRows = true)
+            assertContentEquals(full, banded.pixels, "bands of $rows rows")
+        }
+    }
+
+    @Test
+    fun aBandKeepsTheMosaicCellRowItReadsInsteadOfReadingItAgain() = runTest {
+        val size = PixelSize(400, 300)
+        val frame = texture(size)
+        val stroke = PhotoMarkupStroke(
+            PhotoMarkupType.Mosaic,
+            persistentListOf(NormalizedPoint(0.5f, 0f), NormalizedPoint(0.5f, 1f)),
+            size = 100f,
+            strength = 100f
+        )
+        val retouch = PhotoRetouch(markup = PhotoMarkup(persistentListOf(stroke)))
+        val block = PhotoMarkupMetrics.mosaicBlock(stroke.strength, size)
+        val renderer = PhotoRetouchRenderer(retouch, size)
+        // The first band runs to the end of the first cell row, never past the block.
+        assertEquals(block, renderer.bandRows(0, 4))
+        assertEquals(RetouchHalo(0, 0), renderer.bandHalo(0, block))
+        val banded = renderInBands(retouch, size, frame, rows = 4, keepMosaicRows = true)
+        val full = PhotoRetouchRenderer(retouch, size).process(frame).toSrgbPixels().copyPixels()
+        assertContentEquals(full, banded.pixels)
+        // Every source row is read once: no band reads a margin a later band renders again.
+        assertEquals(size.height, banded.readRows)
+    }
+
+    @Test
+    fun theArgbResultIsTheRetouchedFrameEncoded() = runTest {
+        val size = PixelSize(400, 300)
+        val frame = texture(size)
+        val retouch = PhotoRetouch(
+            tone = PhotoColourTone(skin = 0.3f, hue = 0.2f),
+            effects = PhotoEffects(edges = 0.4f, posterize = 0.3f),
+            markup = PhotoMarkup(
+                persistentListOf(
+                    scribble(5, PhotoMarkupType.Mosaic, 100f, strength = 100f),
+                    scribble(8, PhotoMarkupType.Blur, 50f, strength = 30f),
+                    scribble(9, PhotoMarkupType.Highlighter, 70f)
+                )
+            )
+        )
+        val expected = PhotoRetouchRenderer(retouch, size).process(frame).toSrgbPixels().copyPixels()
+        val renderer = PhotoRetouchRenderer(retouch, size)
+        assertTrue(renderer.hasArgbResult)
+        assertContentEquals(expected, renderer.processArgb(frame))
+        assertTrue(!PhotoRetouchRenderer(retouch, size, PhotoCropShape.Circle).hasArgbResult)
+        assertTrue(PhotoRetouchRenderer(PhotoRetouch(), size).isIdentity)
+    }
+
     /** A busy pattern, so neighbouring Mosaic cells average to different colours. */
     private suspend fun texture(of: PixelSize): LinearRgbaFrame {
         val pixels = IntArray(of.width * of.height) { index ->
@@ -427,12 +498,16 @@ class PhotoRetouchTest {
 
     private class BandedRender(val pixels: IntArray, val widenedBands: Int, val readRows: Int)
 
-    /** Renders [frame] in bands the way the exporter does: band halos and kept rows. */
+    /**
+     * Renders [frame] in bands the way the exporter does: band halos and kept
+     * rows, and with [keepMosaicRows] the exporter's own band lengths.
+     */
     private suspend fun renderInBands(
         retouch: PhotoRetouch,
         size: PixelSize,
         frame: LinearRgbaFrame,
-        rows: Int
+        rows: Int,
+        keepMosaicRows: Boolean = false
     ): BandedRender {
         val renderer = PhotoRetouchRenderer(retouch, size)
         val source = frame.copyPixels()
@@ -441,7 +516,9 @@ class PhotoRetouchTest {
         var read = 0
         var y = 0
         while (y < size.height) {
-            val bandRows = minOf(rows, size.height - y)
+            val bandRows = minOf(rows, size.height - y).let {
+                if (keepMosaicRows) renderer.bandRows(y, it) else it
+            }
             val halo = renderer.bandHalo(y, bandRows)
             if (halo != RetouchHalo(0, 0)) widened++
             val top = maxOf(0, y - halo.above)

@@ -2,6 +2,7 @@ package com.dot.gallery.editor.render
 
 import com.dot.gallery.editor.core.graph.EffectDescriptor
 import com.dot.gallery.editor.core.graph.EffectParameters
+import com.dot.gallery.editor.core.model.PixelSize
 
 /**
  * A pluggable effect implementation. [descriptor] pins the contract a node
@@ -23,4 +24,20 @@ interface FrameEffect {
         inputs: List<LinearRgbaFrame>,
         parameters: EffectParameters
     ): LinearRgbaFrame
+
+    /**
+     * Renders a single-input effect over [source], a valid [size] frame's
+     * RGBA components, into [target], a different array of the same length,
+     * with exactly the result [render] gives. The default goes through
+     * [render]; an effect can override it to skip the intermediate frames.
+     */
+    suspend fun renderInto(
+        source: FloatArray,
+        target: FloatArray,
+        size: PixelSize,
+        parameters: EffectParameters
+    ) {
+        render(listOf(LinearRgbaFrame(size, source)), parameters)
+            .readOnlyStorage.copyInto(target)
+    }
 }

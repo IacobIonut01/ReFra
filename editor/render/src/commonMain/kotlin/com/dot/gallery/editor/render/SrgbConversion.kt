@@ -63,7 +63,8 @@ private val ENCODE_COARSE = ShortArray(ENCODE_COARSE_LAST + 1) { index ->
 
 /** [encodeChannelExact] without a `pow` for every channel of every pixel. */
 internal fun encodeChannel(linear: Float): Int {
-    val c = linear.coerceIn(0f, 1f)
+    // The clamp written out: a hot loop calls this three times a pixel.
+    val c = if (linear < 0f) 0f else if (linear > 1f) 1f else linear
     var level = ENCODE_COARSE[(c * ENCODE_COARSE_LAST).toInt()].toInt()
     while (level > 0 && c < ENCODE_LEVEL_START[level]) level--
     while (level < 255 && c >= ENCODE_LEVEL_START[level + 1]) level++
@@ -71,7 +72,7 @@ internal fun encodeChannel(linear: Float): Int {
 }
 
 internal fun encodeAlpha(linear: Float): Int =
-    (linear.coerceIn(0f, 1f) * 255f).roundToInt().coerceIn(0, 255)
+    if (linear == 1f) 255 else (linear.coerceIn(0f, 1f) * 255f).roundToInt().coerceIn(0, 255)
 
 /** One packed ARGB pixel's worth of [SRGB_DECODE_TABLE] into [output] at [index]. */
 internal fun decodeSrgbPixel(argb: Int, output: FloatArray, index: Int) {
@@ -79,6 +80,47 @@ internal fun decodeSrgbPixel(argb: Int, output: FloatArray, index: Int) {
     output[index + 1] = SRGB_DECODE_TABLE[(argb shr 8) and 0xFF]
     output[index + 2] = SRGB_DECODE_TABLE[argb and 0xFF]
     output[index + 3] = ((argb shr 24) and 0xFF) / 255f
+}
+
+/**
+ * Encodes linear pixels `from until to` of [source] into packed ARGB, writing
+ * pixel `from` to [target] at [targetOffset]; the same encoding as
+ * [toSrgbPixels].
+ */
+internal fun encodeSrgbPixels(
+    source: FloatArray,
+    target: IntArray,
+    from: Int,
+    to: Int,
+    targetOffset: Int
+) {
+    var out = targetOffset
+    for (pixel in from until to) {
+        val i = pixel * 4
+        val a = encodeAlpha(source[i + 3])
+        val r = encodeChannel(source[i])
+        val g = encodeChannel(source[i + 1])
+        val b = encodeChannel(source[i + 2])
+        target[out++] = (a shl 24) or (r shl 16) or (g shl 8) or b
+    }
+}
+
+/**
+ * Packed ARGB pixels `from until to` of [source] into linear [target],
+ * pixel `from` landing at component [targetOffset].
+ */
+internal fun decodeSrgbPixels(
+    source: IntArray,
+    target: FloatArray,
+    from: Int,
+    to: Int,
+    targetOffset: Int = from * 4
+) {
+    var out = targetOffset
+    for (pixel in from until to) {
+        decodeSrgbPixel(source[pixel], target, out)
+        out += 4
+    }
 }
 
 suspend fun SrgbPixels.toLinearFrame(): LinearRgbaFrame {

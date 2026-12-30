@@ -3,6 +3,7 @@ package com.dot.gallery.editor.render
 import com.dot.gallery.editor.core.graph.EffectDescriptor
 import com.dot.gallery.editor.core.graph.EffectParameters
 import com.dot.gallery.editor.core.model.ColorAdjustments
+import com.dot.gallery.editor.core.model.PixelSize
 import kotlin.coroutines.coroutineContext
 import kotlin.math.pow
 import kotlinx.coroutines.ensureActive
@@ -40,30 +41,61 @@ class BasicColorEffect : FrameEffect {
         return apply(inputs.single(), color.adjustments)
     }
 
+    override suspend fun renderInto(
+        source: FloatArray,
+        target: FloatArray,
+        size: PixelSize,
+        parameters: EffectParameters
+    ) {
+        val color = parameters as? EffectParameters.Color
+            ?: throw UnsupportedOperationException(
+                "color.basic requires EffectParameters.Color, got $parameters"
+            )
+        require(source !== target && source.size == target.size &&
+            source.size.toLong() == size.pixelCount * COMPONENTS_PER_PIXEL) {
+            "renderInto needs two distinct ${size.width}x${size.height} buffers"
+        }
+        if (isNeutral(color.adjustments)) {
+            source.copyInto(target)
+        } else {
+            applyRows(source, target, size, color.adjustments)
+        }
+    }
+
+    private fun isNeutral(adjustments: ColorAdjustments): Boolean =
+        adjustments.exposureStops == 0f &&
+            adjustments.isToneNeutral() &&
+            adjustments.contrast == 1f &&
+            adjustments.saturation == 1f
+
     private suspend fun apply(
         frame: LinearRgbaFrame,
         adjustments: ColorAdjustments
     ): LinearRgbaFrame {
-        if (adjustments.exposureStops == 0f &&
-            adjustments.isToneNeutral() &&
-            adjustments.contrast == 1f &&
-            adjustments.saturation == 1f
-        ) {
-            return frame
-        }
+        if (isNeutral(adjustments)) return frame
         val output = FloatArray(frame.componentCount)
+        applyRows(frame.readOnlyStorage, output, frame.size, adjustments)
+        return LinearRgbaFrame.fromOwned(frame.size, output)
+    }
+
+    private suspend fun applyRows(
+        source: FloatArray,
+        output: FloatArray,
+        size: PixelSize,
+        adjustments: ColorAdjustments
+    ) {
         val exposureGain = 2.0.pow(adjustments.exposureStops.toDouble()).toFloat()
         val toneActive = !adjustments.isToneNeutral()
-        val width = frame.size.width
+        val width = size.width
         val componentsPerRow = width * COMPONENTS_PER_PIXEL
-        for (y in 0 until frame.size.height) {
+        for (y in 0 until size.height) {
             coroutineContext.ensureActive()
             val rowStart = y * componentsPerRow
             for (x in 0 until width) {
                 val i = rowStart + x * COMPONENTS_PER_PIXEL
-                var r = frame.component(i)
-                var g = frame.component(i + 1)
-                var b = frame.component(i + 2)
+                var r = source[i]
+                var g = source[i + 1]
+                var b = source[i + 2]
 
                 if (exposureGain != 1f) {
                     r *= exposureGain
@@ -103,10 +135,9 @@ class BasicColorEffect : FrameEffect {
                 output[i] = r
                 output[i + 1] = g
                 output[i + 2] = b
-                output[i + 3] = frame.component(i + 3)
+                output[i + 3] = source[i + 3]
             }
         }
-        return LinearRgbaFrame.fromOwned(frame.size, output)
     }
 
     private companion object {

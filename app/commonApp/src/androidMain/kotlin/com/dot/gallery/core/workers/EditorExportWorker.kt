@@ -55,13 +55,21 @@ class EditorExportWorker @Inject constructor(
         val bridge = EditorExportBridgeHolder.bridge
             ?: return failure(workName, "editor export bridge is not installed")
         notifier.started()
+        // A photo export reports every finished band, several per percent on
+        // a large photo. The signal and the notification only show whole
+        // percents, and each update costs a notification post.
+        var reportedPercent = -1
         try {
             val output = bridge.export(input) { progress ->
-                WorkSignals.reportProgress(
-                    workName,
-                    workData(KEY_PROGRESS to progress)
-                )
-                notifier.progress(progress)
+                val percent = (progress.coerceIn(0f, 1f) * 100).toInt()
+                if (percent != reportedPercent) {
+                    reportedPercent = percent
+                    WorkSignals.reportProgress(
+                        workName,
+                        workData(KEY_PROGRESS to progress)
+                    )
+                    notifier.progress(progress)
+                }
             }
             val uri = output[KEY_RESULT_URI]
                 ?.let { (it as? kotlinx.serialization.json.JsonPrimitive)?.content }

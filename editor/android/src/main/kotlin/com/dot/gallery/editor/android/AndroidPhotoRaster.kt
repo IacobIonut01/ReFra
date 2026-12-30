@@ -15,6 +15,7 @@ import com.dot.gallery.editor.core.model.PixelSize
 import com.dot.gallery.editor.render.SrgbPixels
 import com.dot.gallery.editor.render.photo.PhotoInfo
 import com.dot.gallery.editor.render.photo.PhotoRaster
+import com.dot.gallery.editor.render.photo.PhotoRasterWindow
 import java.io.File
 import java.io.IOException
 import kotlin.coroutines.coroutineContext
@@ -47,6 +48,14 @@ internal class AndroidPhotoRaster(
     private val mutex = Mutex()
     private var closed = false
 
+    /**
+     * A second decoder over the same file, so two windows decode at once.
+     * The platform maps the file for each decoder, so they share no read
+     * position.
+     */
+    private val spareMutex = Mutex()
+    private var spareDecoder: BitmapRegionDecoder? = null
+
     override suspend fun readRegion(rect: PixelRect): SrgbPixels =
         withContext(ioDispatcher) { readRegionOnIo(rect) }
 
@@ -71,6 +80,64 @@ internal class AndroidPhotoRaster(
             bitmap.getPixels(pixels, 0, rect.width, 0, 0, rect.width, rect.height)
             return SrgbPixels(PixelSize(rect.width, rect.height), pixels)
         } finally {
+            bitmap.recycle()
+        }
+    }
+
+    /**
+     * Decodes [rect] into one bitmap that serves every read inside it until
+     * closed. Its pixels stay in the bitmap's native memory, so a large
+     * window adds nothing to the Java heap.
+     */
+    override suspend fun decodeWindow(rect: PixelRect): PhotoRasterWindow =
+        withContext(ioDispatcher) {
+            check(rect.isInside(info.rawSize)) {
+                "window $rect outside raw ${info.rawSize.width}x${info.rawSize.height}"
+            }
+            val region = Rect(rect.left, rect.top, rect.rightExclusive, rect.bottomExclusive)
+            val bitmap = if (mutex.tryLock()) {
+                try {
+                    check(!closed) { "raster is closed" }
+                    decoder.decodeRegion(region, decodeOptions())
+                } finally {
+                    mutex.unlock()
+                }
+            } else {
+                spareMutex.withLock {
+                    check(!closed) { "raster is closed" }
+                    val spare = spareDecoder ?: newDecoder().also { spareDecoder = it }
+                    spare.decodeRegion(region, decodeOptions())
+                }
+            } ?: throw IOException("region decode returned no bitmap")
+            if (bitmap.width != rect.width || bitmap.height != rect.height) {
+                bitmap.recycle()
+                throw IllegalStateException(
+                    "region decode returned ${bitmap.width}x${bitmap.height} " +
+                        "for ${rect.width}x${rect.height}"
+                )
+            }
+            BitmapWindow(rect, bitmap)
+        }
+
+    /** A decoded window; reads copy straight out of the bitmap. */
+    private class BitmapWindow(
+        override val rect: PixelRect,
+        private val bitmap: Bitmap
+    ) : PhotoRasterWindow {
+
+        override fun read(region: PixelRect, target: IntArray, offset: Int, stride: Int) {
+            require(
+                region.left >= rect.left && region.top >= rect.top &&
+                    region.rightExclusive <= rect.rightExclusive &&
+                    region.bottomExclusive <= rect.bottomExclusive
+            ) { "region $region outside window $rect" }
+            bitmap.getPixels(
+                target, offset, stride,
+                region.left - rect.left, region.top - rect.top, region.width, region.height
+            )
+        }
+
+        override fun close() {
             bitmap.recycle()
         }
     }
@@ -157,9 +224,15 @@ internal class AndroidPhotoRaster(
         }
     }
 
+    // The one-argument newInstance overload requires API 31; min is 29.
+    @Suppress("DEPRECATION")
+    private fun newDecoder(): BitmapRegionDecoder =
+        BitmapRegionDecoder.newInstance(descriptor.fileDescriptor, false)
+
     override fun close() {
         closed = true
         decoder.recycle()
+        spareDecoder?.recycle()
         descriptor.close()
         // Only a privately staged import copy is removed — never the source.
         importFile?.delete()

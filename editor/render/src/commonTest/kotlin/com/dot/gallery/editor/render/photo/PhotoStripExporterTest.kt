@@ -367,14 +367,14 @@ class PhotoStripExporterTest {
         val raster = FakeRaster("ref", PixelSize(2, 200))
         val sink = CollectingSink(expectedWidth = 2)
         val progress = mutableListOf<Float>()
-        PhotoStripExporter().export(
+        PhotoStripExporter(sourceWindowPixels = 2 * 128).export(
             raster, document("ref", PixelSize(2, 200)), sink
         ) { progress += it }
         assertEquals(200, sink.rows.size)
         assertTrue(sink.finished)
         // Progress is reported per band: 128 rows, then the remaining 72.
         assertEquals(listOf(128f / 200f, 1f), progress)
-        // Bands are capped at 128 rows -> at least two region reads.
+        // Source windows are capped at 128 rows -> at least two region reads.
         assertTrue(raster.requestedRects.size >= 2)
         // The union of reads covers the image exactly once, top to bottom.
         var covered = 0
@@ -384,6 +384,193 @@ class PhotoStripExporterTest {
             covered += rect.height
         }
         assertEquals(200, covered)
+    }
+
+    @Test
+    fun `windowed source reads match per band reads in every orientation`() = runTest {
+        val rawSize = PixelSize(260, 330)
+        val pixels = IntArray(rawSize.width * rawSize.height) { i ->
+            0xFF000000.toInt() or ((i * 37 and 255) shl 16) or
+                ((i * 73 and 255) shl 8) or (i * 11 and 255)
+        }
+        val geometries = listOf(
+            PhotoGeometry(),
+            PhotoGeometry(crop = NormalizedCrop(0.05, 0.1, 0.95, 0.85)),
+            PhotoGeometry(quarterTurns = 1, flipHorizontal = true),
+            PhotoGeometry(quarterTurns = 2, flipVertical = true),
+            PhotoGeometry(crop = NormalizedCrop(0.1, 0.0, 0.8, 1.0), quarterTurns = 3)
+        )
+        for (orientation in 1..8) {
+            for (geometry in geometries) {
+                val raster = FakeRaster("ref", rawSize, orientation, pixels)
+                val doc = document(
+                    "ref", raster.info.uprightSize, geometry,
+                    ColorAdjustments(exposureStops = 0.4f, saturation = 1.2f)
+                )
+                val mapping = PhotoMapping(rawSize, orientation, geometry)
+                val size = mapping.outputSize
+                // Windows of 200 or so rows against 128-row bands, so bands straddle windows.
+                val exporter = PhotoStripExporter(sourceWindowPixels = 200 * size.width)
+                val sink = CollectingSink(size.width)
+                exporter.export(raster, doc, sink) {}
+                val expected = exporter.renderRegion(
+                    FakeRaster("ref", rawSize, orientation, pixels), doc,
+                    PixelRect(0, 0, size.width, size.height)
+                )
+                val label = "orientation=$orientation geometry=$geometry"
+                assertContentEquals(expected.copyPixels(), flatten(sink.rows), label)
+                // One decode per window of output rows, together covering the output
+                // once; column strips reach past their cut edges.
+                val windowRows = 200
+                val acrossRawColumns = (mapping.sourcePointPacked(1, 0) shr 32) ==
+                    (mapping.sourcePointPacked(0, 0) shr 32)
+                val windows = (0 until size.height step windowRows).map { top ->
+                    val strip = mapping.sourceBounds(
+                        PixelRect(0, top, size.width, minOf(windowRows, size.height - top))
+                    )
+                    if (acrossRawColumns) {
+                        val left = maxOf(0, strip.left - 32)
+                        val right = minOf(rawSize.width, strip.rightExclusive + 32)
+                        PixelRect(left, strip.top, right - left, strip.height)
+                    } else {
+                        strip
+                    }
+                }
+                assertEquals(windows, raster.requestedRects, label)
+            }
+        }
+    }
+
+    /**
+     * A region decoder that, like a JPEG one, returns the columns at a cut
+     * edge slightly off from the whole-image decode.
+     */
+    private class CutEdgeRaster(
+        reference: String,
+        private val rawSize: PixelSize,
+        orientation: Int,
+        private val pixels: IntArray
+    ) : PhotoRaster {
+        override val info = PhotoInfo(reference, "img", rawSize, orientation)
+
+        override suspend fun readRegion(rect: PixelRect): SrgbPixels {
+            val out = IntArray(rect.width * rect.height)
+            for (y in 0 until rect.height) {
+                for (x in 0 until rect.width) {
+                    val cutEdge = (x == 0 && rect.left > 0) ||
+                        (x == rect.width - 1 && rect.rightExclusive < rawSize.width)
+                    val pixel = pixels[(rect.top + y) * rawSize.width + rect.left + x]
+                    out[y * rect.width + x] = if (cutEdge) pixel xor 0x010101 else pixel
+                }
+            }
+            return SrgbPixels(PixelSize(rect.width, rect.height), out)
+        }
+
+        override suspend fun readPreview(maxEdge: Int): SrgbPixels =
+            readRegion(PixelRect(0, 0, rawSize.width, rawSize.height))
+
+        override fun close() = Unit
+    }
+
+    @Test
+    fun `turned photos read every pixel away from a window's cut edge`() = runTest {
+        val rawSize = PixelSize(330, 260)
+        val pixels = IntArray(rawSize.width * rawSize.height) { i ->
+            0xFF000000.toInt() or ((i * 37 and 255) shl 16) or
+                ((i * 73 and 255) shl 8) or (i * 11 and 255)
+        }
+        for (orientation in 1..8) {
+            for (geometry in listOf(PhotoGeometry(), PhotoGeometry(quarterTurns = 1))) {
+                val upright = FakeRaster("ref", rawSize, orientation).info.uprightSize
+                val doc = document("ref", upright, geometry)
+                val size = PhotoMapping(rawSize, orientation, geometry).outputSize
+                val expected = CollectingSink(size.width)
+                PhotoStripExporter(sourceWindowPixels = Int.MAX_VALUE).export(
+                    FakeRaster("ref", rawSize, orientation, pixels), doc, expected
+                ) {}
+                val windowed = CollectingSink(size.width)
+                PhotoStripExporter(sourceWindowPixels = 150 * size.width).export(
+                    CutEdgeRaster("ref", rawSize, orientation, pixels), doc, windowed
+                ) {}
+                assertContentEquals(
+                    flatten(expected.rows), flatten(windowed.rows),
+                    "orientation=$orientation geometry=$geometry"
+                )
+            }
+        }
+    }
+
+    @Test
+    fun `a failing sink fails the export and is never finished`() = runTest {
+        val raster = FakeRaster("ref", PixelSize(4096, 300))
+        val sink = object : ScanlineSink {
+            var rows = 0
+            var finished = false
+            override fun writeRow(argb: IntArray, offset: Int) {
+                if (rows == 100) throw IllegalStateException("disk full")
+                rows++
+            }
+            override fun finish() {
+                finished = true
+            }
+            override fun close() = Unit
+        }
+        val failure = assertFailsWith<IllegalStateException> {
+            PhotoStripExporter().export(raster, document("ref", PixelSize(4096, 300)), sink) {}
+        }
+        assertEquals("disk full", failure.message)
+        assertFalse(sink.finished)
+        assertEquals(100, sink.rows)
+    }
+
+    /**
+     * Two Mosaic block sizes, a Blur and Edges in 64-row bands: bands that
+     * keep the cell rows they read still match the one-pass graph exactly.
+     */
+    @Test
+    fun `mixed mosaic blocks export in bands that match the CPU graph`() = runTest {
+        val size = PixelSize(4096, 300)
+        val pixels = IntArray(size.width * size.height) { i ->
+            val x = i % size.width
+            val y = i / size.width
+            (0xFF shl 24) or (((x * 7 + y * 3) % 256) shl 16) or
+                (((x * y) % 256) shl 8) or ((x + y * 5) % 256)
+        }
+        val raster = FakeRaster("ref", size, pixels = pixels)
+        val doc = document("ref", size, color = ColorAdjustments(exposureStops = 0.3f)).copy(
+            retouch = PhotoRetouch(
+                effects = PhotoEffects(edges = 0.3f),
+                markup = PhotoMarkup(
+                    persistentListOf(
+                        PhotoMarkupStroke(
+                            PhotoMarkupType.Mosaic,
+                            persistentListOf(NormalizedPoint(0.3f, 0f), NormalizedPoint(0.6f, 1f)),
+                            size = 100f,
+                            strength = 100f
+                        ),
+                        PhotoMarkupStroke(
+                            PhotoMarkupType.Mosaic,
+                            persistentListOf(NormalizedPoint(0.7f, 0.1f), NormalizedPoint(0.2f, 0.9f)),
+                            size = 60f,
+                            strength = 37f
+                        ),
+                        PhotoMarkupStroke(
+                            PhotoMarkupType.Blur,
+                            persistentListOf(NormalizedPoint(0f, 0.5f), NormalizedPoint(1f, 0.6f)),
+                            size = 30f,
+                            strength = 50f
+                        )
+                    )
+                )
+            )
+        )
+        val sink = CollectingSink(expectedWidth = size.width)
+        PhotoStripExporter().export(raster, doc, sink) {}
+        assertTrue(sink.finished)
+        val expected = CpuFrameRenderer(
+            SingleFrameSource(SrgbPixels(size, pixels).toLinearFrame())
+        ).render(RenderRequest(1, doc.renderGraph())).toSrgbPixels()
+        assertContentEquals(expected.copyPixels(), flatten(sink.rows))
     }
 
     private class SingleFrameSource(

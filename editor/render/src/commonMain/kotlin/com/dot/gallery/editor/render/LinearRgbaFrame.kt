@@ -16,11 +16,14 @@ import com.dot.gallery.editor.core.model.PixelSize
 class LinearRgbaFrame private constructor(
     val size: PixelSize,
     private val storage: FloatArray,
-    @Suppress("unused") ownership: Ownership
+    ownership: Ownership
 ) {
 
-    /** Distinguishes the trusted no-copy constructor from the copying public one. */
-    private enum class Ownership { Owned }
+    /**
+     * Distinguishes the trusted no-copy constructors from the copying public
+     * one; [Validated] storage has already passed [validateComponents].
+     */
+    private enum class Ownership { Owned, Validated }
 
     /** Copies [pixels] into a validated frame. */
     constructor(size: PixelSize, pixels: FloatArray) :
@@ -35,13 +38,7 @@ class LinearRgbaFrame private constructor(
             "pixel buffer holds ${storage.size} components but ${size.width}x${size.height} " +
                 "RGBA needs $expected"
         }
-        for (index in storage.indices) {
-            val value = storage[index]
-            require(value.isFinite()) { "non-finite component at index $index" }
-            if (index % COMPONENTS_PER_PIXEL == ALPHA_OFFSET) {
-                require(value in 0f..1f) { "alpha out of [0, 1] at index $index: $value" }
-            }
-        }
+        if (ownership != Ownership.Validated) validateComponents(storage, 0, storage.size)
     }
 
     /** Defensive copy of the pixel buffer. */
@@ -63,6 +60,31 @@ class LinearRgbaFrame private constructor(
          */
         internal fun fromOwned(size: PixelSize, pixels: FloatArray): LinearRgbaFrame =
             LinearRgbaFrame(size, pixels, Ownership.Owned)
+
+        /**
+         * [fromOwned] for a buffer whose every component the caller has
+         * already checked with [validateComponents], so it is not walked again.
+         */
+        internal fun fromValidated(size: PixelSize, pixels: FloatArray): LinearRgbaFrame =
+            LinearRgbaFrame(size, pixels, Ownership.Validated)
+
+        /**
+         * The frame invariant over components `from until to`, whole pixels:
+         * finite colour, and alpha finite and inside `[0, 1]`.
+         */
+        internal fun validateComponents(storage: FloatArray, from: Int, to: Int) {
+            var pixel = from
+            while (pixel < to) {
+                for (index in pixel until pixel + ALPHA_OFFSET) {
+                    require(storage[index].isFinite()) { "non-finite component at index $index" }
+                }
+                val alphaIndex = pixel + ALPHA_OFFSET
+                val alpha = storage[alphaIndex]
+                require(alpha.isFinite()) { "non-finite component at index $alphaIndex" }
+                require(alpha in 0f..1f) { "alpha out of [0, 1] at index $alphaIndex: $alpha" }
+                pixel += COMPONENTS_PER_PIXEL
+            }
+        }
 
         const val COMPONENTS_PER_PIXEL = 4
         const val ALPHA_OFFSET = 3

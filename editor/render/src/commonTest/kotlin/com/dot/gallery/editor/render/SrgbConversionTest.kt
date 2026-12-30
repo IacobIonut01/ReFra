@@ -49,6 +49,16 @@ class SrgbConversionTest {
     }
 
     @Test
+    fun `every 8 bit level decodes to a value that encodes back to it`() {
+        val decoded = FloatArray(4)
+        for (level in 0..255) {
+            decodeSrgbPixel((level shl 24) or (level shl 16) or (level shl 8) or level, decoded, 0)
+            assertEquals(level, encodeChannel(decoded[0]), "colour level $level")
+            assertEquals(level, encodeAlpha(decoded[3]), "alpha level $level")
+        }
+    }
+
+    @Test
     fun `mid grey encodes near the familiar 188`() = runTest {
         val frame = frameOf(floatArrayOf(0.5f, 0.5f, 0.5f, 1f), 1, 1)
         val pixel = frame.toSrgbPixels().copyPixels().single()

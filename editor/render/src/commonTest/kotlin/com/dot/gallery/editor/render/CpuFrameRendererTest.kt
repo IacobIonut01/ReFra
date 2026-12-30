@@ -360,6 +360,45 @@ class CpuFrameRendererTest {
     }
 
     @Test
+    fun `colour rendered into a buffer equals the rendered frame`() = runTest {
+        val size = PixelSize(3, 2)
+        val pixels = floatArrayOf(
+            1e-10f, -1e-10f, 3e-10f, 0f,
+            -0f, 0.5f, 1e30f, 1f,
+            0.2f, 0.4f, 0.6f, 0.5f,
+            1.5f, -0.25f, 0.18f, 1f,
+            0.01f, 0.02f, 0.03f, 0.75f,
+            0.9f, 0.1f, 0.0031f, 0.25f
+        )
+        val adjustments = listOf(
+            ColorAdjustments(),
+            ColorAdjustments(exposureStops = 1f),
+            ColorAdjustments(exposureStops = -0.7f, contrast = 1.4f, saturation = 0.6f),
+            ColorAdjustments(highlights = -0.4f, shadows = 0.3f, whites = 0.2f, blacks = -0.1f)
+        )
+        val delegating = object : FrameEffect {
+            override val descriptor = EffectDescriptor.ColorBasic
+            override suspend fun render(
+                inputs: List<LinearRgbaFrame>,
+                parameters: EffectParameters
+            ): LinearRgbaFrame = BasicColorEffect().render(inputs, parameters)
+        }
+        for (adjustment in adjustments) {
+            val parameters = EffectParameters.Color(adjustment)
+            val expected = BasicColorEffect()
+                .render(listOf(LinearRgbaFrame(size, pixels)), parameters).copyPixels()
+            for (effect in listOf(BasicColorEffect(), delegating)) {
+                val target = FloatArray(pixels.size)
+                effect.renderInto(pixels.copyOf(), target, size, parameters)
+                assertEquals(
+                    expected.map { it.toRawBits() }, target.map { it.toRawBits() },
+                    "$adjustment"
+                )
+            }
+        }
+    }
+
+    @Test
     fun `neutral stages bypass and preserve bits exactly`() = runTest {
         val pixels = floatArrayOf(
             1e-10f, -1e-10f, 3e-10f, 0f,

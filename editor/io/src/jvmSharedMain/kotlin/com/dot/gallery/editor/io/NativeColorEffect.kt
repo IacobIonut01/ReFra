@@ -2,6 +2,7 @@ package com.dot.gallery.editor.io
 
 import com.dot.gallery.editor.core.graph.EffectDescriptor
 import com.dot.gallery.editor.core.graph.EffectParameters
+import com.dot.gallery.editor.core.model.PixelSize
 import com.dot.gallery.editor.render.BackendUnavailableException
 import com.dot.gallery.editor.render.BasicColorEffect
 import com.dot.gallery.editor.render.FrameEffect
@@ -112,6 +113,48 @@ class NativeColorEffect(
             )
         }
         return LinearRgbaFrame(frame.size, output)
+    }
+
+    /**
+     * The kernel straight from [source] into [target]: no defensive copy and
+     * no second frame, with the same kernel call [render] makes. The kernel
+     * validates the input and the result itself.
+     */
+    override suspend fun renderInto(
+        source: FloatArray,
+        target: FloatArray,
+        size: PixelSize,
+        parameters: EffectParameters
+    ) {
+        val color = parameters as? EffectParameters.Color
+            ?: throw UnsupportedOperationException(
+                "color.basic requires EffectParameters.Color, got $parameters"
+            )
+        if (!nativeReady) {
+            fallback.renderInto(source, target, size, parameters)
+            return
+        }
+        coroutineContext.ensureActive()
+        val adjustments = color.adjustments
+        val status = NativeColorBridge.applyColor(
+            source,
+            target,
+            size.width,
+            size.height,
+            adjustments.exposureStops,
+            adjustments.contrast,
+            adjustments.saturation,
+            adjustments.highlights,
+            adjustments.shadows,
+            adjustments.whites,
+            adjustments.blacks
+        )
+        coroutineContext.ensureActive()
+        if (status != 0) {
+            throw IllegalStateException(
+                "native colour kernel rejected the frame (status $status)"
+            )
+        }
     }
 
     private companion object {
