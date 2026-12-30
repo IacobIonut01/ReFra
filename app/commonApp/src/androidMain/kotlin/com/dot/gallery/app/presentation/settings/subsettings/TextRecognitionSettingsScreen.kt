@@ -33,9 +33,13 @@ import com.dot.gallery.core.LocalEventHandler
 import com.dot.gallery.core.logging.printWarn
 import com.dot.gallery.core.navigate
 
+import com.dot.gallery.core.ocr.catalog.OcrCatalogModel
+import com.dot.gallery.core.ocr.catalog.OcrCatalogPack
+import com.dot.gallery.core.ocr.catalog.OcrModelCatalog
 import com.dot.gallery.core.ocr.model.OcrFileMatch
 import com.dot.gallery.core.ocr.model.OcrInstallPolicy
 import com.dot.gallery.core.ocr.model.OcrInstalledSizes
+import com.dot.gallery.core.ocr.model.OcrPackCompleteness
 import com.dot.gallery.core.ocr.model.OcrPackState
 import com.dot.gallery.core.ocr.model.OcrPackStore
 import com.dot.gallery.core.ocr.model.OcrSwitchPolicy
@@ -50,6 +54,7 @@ import com.dot.gallery.data.entity.SmartScanFeature
 import com.dot.gallery.domain.settings.OCR_MODE_ON_REQUEST
 import com.dot.gallery.domain.settings.SettingsKeys
 import com.dot.gallery.feature.help.domain.SettingsSearchRegistry
+import com.dot.gallery.feature.settings.ui.OcrMissingFiles
 import com.dot.gallery.feature.settings.ui.OcrPackRow
 import com.dot.gallery.feature.settings.ui.OcrPackStatus
 import com.dot.gallery.feature.settings.ui.OcrPacksActions
@@ -188,7 +193,8 @@ fun OcrPacksSettingsScreen() {
     }
     val suggestion = remember(ownTags) { OcrLocalePackResolver.suggest(ownTags, store.catalog) }
 
-    val rows by produceState(emptyList<OcrPackRow>(), states, uiLocale, ownTags, policy) {
+    // Linking a recognizer alone leaves every state as it was, so new links must also rebuild the rows.
+    val rows by produceState(emptyList<OcrPackRow>(), states, links, uiLocale, ownTags, policy) {
         value = withContext(Dispatchers.IO) { packRows(store, states, uiLocale, ownTags, suggestion.packIds, policy) }
     }
     val unavailable = remember(uiLocale) { sortedNames(store.catalog.unsupportedLocales, uiLocale) }
@@ -201,7 +207,8 @@ fun OcrPacksSettingsScreen() {
             links = store.linksEncoded()
             val newlyReady = store.catalog.packs.map { it.id }.filter { it in store.readyPackIds() && it !in before }
             packs = packs + newlyReady
-            verification = OcrVerification(files, newlyReady)
+            val stillNeeded = withContext(Dispatchers.IO) { ocrStillNeeded(files, store.catalog, store::missingModels) }
+            verification = OcrVerification(files, newlyReady, stillNeeded)
         }
     }
 
@@ -267,9 +274,7 @@ private fun packRows(
         val collator = Collator.getInstance(ULocale.forLocale(uiLocale))
         val sorted = named.sortedWith { a, b -> collator.compare(a.second, b.second) }
         val status = when (val state = states[pack.id] ?: OcrPackState.NotInstalled) {
-            OcrPackState.NotInstalled -> OcrPackStatus.NotAdded(
-                store.missingModels(pack.id).sumOf { it.onnx.sizeBytes }.takeIf { policy.downloadsAllowed }
-            )
+            OcrPackState.NotInstalled -> ocrNotReadyStatus(pack, store.missingModels(pack.id), policy.downloadsAllowed)
             is OcrPackState.Downloading -> OcrPackStatus.Downloading(state.downloadedBytes, state.totalBytes)
             OcrPackState.Installed -> {
                 val carries = pack.id == finderCarrier
@@ -287,6 +292,27 @@ private fun packRows(
             status = status,
         )
     }
+}
+
+/**
+ * A pack that is not on the device yet: Incomplete when one of its own files is installed or linked,
+ * otherwise Not added. A download fetches only [missing].
+ */
+internal fun ocrNotReadyStatus(pack: OcrCatalogPack, missing: List<OcrCatalogModel>, downloadsAllowed: Boolean): OcrPackStatus {
+    val downloadBytes = missing.sumOf { it.onnx.sizeBytes }.takeIf { downloadsAllowed }
+    val roles = OcrPackCompleteness.missingRoles(pack, missing)
+    return if (roles == null) OcrPackStatus.NotAdded(downloadBytes) else OcrPackStatus.Incomplete(roles, downloadBytes)
+}
+
+/** The packs the added [files] belong to that are still incomplete, grouped by the files they need. */
+internal fun ocrStillNeeded(
+    files: List<OcrVerifiedFile>,
+    catalog: OcrModelCatalog,
+    missing: (String) -> List<OcrCatalogModel>,
+): List<OcrMissingFiles> {
+    val touched = files.filter { it.result == OcrVerifiedResult.ADDED }.flatMapTo(HashSet()) { it.packIds }
+    return OcrPackCompleteness.stillNeeded(catalog.packs.filter { it.id in touched }, missing)
+        .map { (roles, packIds) -> OcrMissingFiles(packIds, roles) }
 }
 
 /** Checks one picked file against the catalog and links it when it is a known model. */

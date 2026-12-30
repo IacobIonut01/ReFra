@@ -937,6 +937,7 @@
     <string name="ocr_hub_status_on">On · %1$s · %2$s</string>
     <string name="ocr_packs_intro">Each pack reads one writing system. Nothing is downloaded until you choose a pack, and text never leaves this device.</string>
     <string name="ocr_packs_intro_offline">This version of ReFra has no internet access, so packs can't be downloaded. Add pack files you got elsewhere: ReFra checks each one against its list of known models before using it, and reads it where it is without copying it.</string>
+    <string name="ocr_packs_intro_offline_files">Every pack needs the shared text finder and text direction files once, plus its own recognizer file.</string>
     <string name="ocr_add_model_files">Add model files</string>
     <string name="ocr_pack_list">Pack list</string>
     <string name="ocr_pack_list_links">Pack list and download links</string>
@@ -977,8 +978,14 @@
     <string name="ocr_pack_tuned_summary">Tuned for these languages</string>
     <string name="ocr_text_finder">Text finder, shared by every pack</string>
     <string name="ocr_text_direction">Text direction, shared by every pack</string>
+    <string name="ocr_file_text_finder">text finder</string>
+    <string name="ocr_file_text_direction">text direction</string>
+    <string name="ocr_file_recognizer">recognizer</string>
+    <string name="ocr_list_and">%1$s and %2$s</string>
     <string name="ocr_verify_summary">%1$d added · %2$d not used</string>
     <string name="ocr_verify_ready">%1$s is ready to use.</string>
+    <string name="ocr_verify_still_needed">Still needed for %1$s: %2$s.</string>
+    <string name="ocr_verify_recognizer">Recognizer for %1$s</string>
     <string name="ocr_verify_added">%1$s · added</string>
     <string name="ocr_verify_unknown">Not a ReFra model file. It isn't in the list of known models, so it won't be used.</string>
     <string name="ocr_verify_altered">Altered or incomplete. Its size matches %1$s but its contents don't, so it won't be used.</string>
@@ -986,5 +993,9 @@
     <plurals name="ocr_verify_title">
         <item quantity="one">Checked %1$d file</item>
         <item quantity="other">Checked %1$d files</item>
+    </plurals>
+    <plurals name="ocr_pack_needs_files">
+        <item quantity="one">Needs the %1$s file</item>
+        <item quantity="other">Needs the %1$s files</item>
     </plurals>
 </resources>

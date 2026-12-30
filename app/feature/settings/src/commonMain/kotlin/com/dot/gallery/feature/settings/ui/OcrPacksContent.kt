@@ -74,6 +74,10 @@ import com.dot.gallery.feature.settings.generated.resources.ocr_cancel_download_
 import com.dot.gallery.feature.settings.generated.resources.ocr_delete_pack_cd
 import com.dot.gallery.feature.settings.generated.resources.ocr_done
 import com.dot.gallery.feature.settings.generated.resources.ocr_download_cd
+import com.dot.gallery.feature.settings.generated.resources.ocr_file_recognizer
+import com.dot.gallery.feature.settings.generated.resources.ocr_file_text_direction
+import com.dot.gallery.feature.settings.generated.resources.ocr_file_text_finder
+import com.dot.gallery.feature.settings.generated.resources.ocr_list_and
 import com.dot.gallery.feature.settings.generated.resources.ocr_more_options
 import com.dot.gallery.feature.settings.generated.resources.ocr_pack_downloading
 import com.dot.gallery.feature.settings.generated.resources.ocr_pack_failed
@@ -83,10 +87,12 @@ import com.dot.gallery.feature.settings.generated.resources.ocr_pack_linked
 import com.dot.gallery.feature.settings.generated.resources.ocr_pack_list
 import com.dot.gallery.feature.settings.generated.resources.ocr_pack_list_caption
 import com.dot.gallery.feature.settings.generated.resources.ocr_pack_list_links
+import com.dot.gallery.feature.settings.generated.resources.ocr_pack_needs_files
 import com.dot.gallery.feature.settings.generated.resources.ocr_pack_needs_readding
 import com.dot.gallery.feature.settings.generated.resources.ocr_pack_not_added
 import com.dot.gallery.feature.settings.generated.resources.ocr_packs_intro
 import com.dot.gallery.feature.settings.generated.resources.ocr_packs_intro_offline
+import com.dot.gallery.feature.settings.generated.resources.ocr_packs_intro_offline_files
 import com.dot.gallery.feature.settings.generated.resources.ocr_packs_title
 import com.dot.gallery.feature.settings.generated.resources.ocr_readd_cd
 import com.dot.gallery.feature.settings.generated.resources.ocr_retry_cd
@@ -101,6 +107,8 @@ import com.dot.gallery.feature.settings.generated.resources.ocr_unavailable_summ
 import com.dot.gallery.feature.settings.generated.resources.ocr_verify_added
 import com.dot.gallery.feature.settings.generated.resources.ocr_verify_altered
 import com.dot.gallery.feature.settings.generated.resources.ocr_verify_ready
+import com.dot.gallery.feature.settings.generated.resources.ocr_verify_recognizer
+import com.dot.gallery.feature.settings.generated.resources.ocr_verify_still_needed
 import com.dot.gallery.feature.settings.generated.resources.ocr_verify_summary
 import com.dot.gallery.feature.settings.generated.resources.ocr_verify_title
 import com.dot.gallery.feature.settings.generated.resources.ocr_verify_unknown
@@ -203,6 +211,10 @@ fun OcrPacksContent(state: OcrPacksState, actions: OcrPacksActions) {
 @Composable
 private fun statusLine(status: OcrPackStatus): String = when (status) {
     is OcrPackStatus.NotAdded -> status.downloadBytes?.let(::ocrSizeLabel) ?: stringResource(Res.string.ocr_pack_not_added)
+    is OcrPackStatus.Incomplete -> listOfNotNull(
+        pluralStringResource(Res.plurals.ocr_pack_needs_files, status.missing.size, ocrFileList(status.missing)),
+        status.downloadBytes?.let(::ocrSizeLabel),
+    ).joinToString(" · ")
     is OcrPackStatus.Downloading -> stringResource(
         Res.string.ocr_pack_downloading,
         ocrSizeLabel(status.doneBytes),
@@ -229,6 +241,11 @@ private fun PacksIntro(downloadsAllowed: Boolean, actions: OcrPacksActions) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         if (!downloadsAllowed) {
+            Text(
+                text = stringResource(Res.string.ocr_packs_intro_offline_files),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
             Spacer(Modifier.size(4.dp))
             Button(onClick = actions.onAddFiles, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
                 Icon(Icons.Outlined.UploadFile, contentDescription = null, modifier = Modifier.size(20.dp))
@@ -296,7 +313,7 @@ private fun PackControl(pack: OcrPackRow, title: String, downloadsAllowed: Boole
         OcrPackStatus.Failed -> if (downloadsAllowed) {
             RoundAction(Icons.Outlined.Refresh, stringResource(Res.string.ocr_retry_cd, title)) { actions.onDownload(pack.id) }
         }
-        is OcrPackStatus.NotAdded -> if (downloadsAllowed) {
+        is OcrPackStatus.NotAdded, is OcrPackStatus.Incomplete -> if (downloadsAllowed) {
             RoundAction(Icons.Outlined.Download, stringResource(Res.string.ocr_download_cd, title)) { actions.onDownload(pack.id) }
         }
         is OcrPackStatus.Downloading -> {
@@ -354,13 +371,25 @@ private fun VerificationSheet(verification: OcrVerification?, titles: Map<String
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                verification.stillNeeded.forEach { gap ->
+                    Text(
+                        stringResource(
+                            Res.string.ocr_verify_still_needed,
+                            gap.packIds.mapNotNull(titles::get).joinToString(", "),
+                            ocrFileList(gap.roles),
+                        ),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
                 val finder = stringResource(Res.string.ocr_text_finder)
                 val direction = stringResource(Res.string.ocr_text_direction)
                 verification.files.forEach { file ->
+                    val packs = file.packIds.mapNotNull(titles::get).joinToString(", ")
                     val modelLabel = when (file.role) {
                         OcrModelRole.DETECTOR -> finder
                         OcrModelRole.ORIENTATION -> direction
-                        OcrModelRole.RECOGNIZER, null -> file.packIds.mapNotNull(titles::get).joinToString(", ").ifEmpty { finder }
+                        OcrModelRole.RECOGNIZER, null ->
+                            if (packs.isEmpty()) finder else stringResource(Res.string.ocr_verify_recognizer, packs)
                     }
                     val detail = when (file.result) {
                         OcrVerifiedResult.ADDED -> stringResource(Res.string.ocr_verify_added, modelLabel)
@@ -387,6 +416,22 @@ private fun VerificationSheet(verification: OcrVerification?, titles: Map<String
             }
         },
     )
+}
+
+/** The files of [roles] as a lowercase list, such as "text finder and text direction". */
+@Composable
+private fun ocrFileList(roles: List<OcrModelRole>): String {
+    val labels = roles.map { role ->
+        stringResource(
+            when (role) {
+                OcrModelRole.DETECTOR -> Res.string.ocr_file_text_finder
+                OcrModelRole.ORIENTATION -> Res.string.ocr_file_text_direction
+                OcrModelRole.RECOGNIZER -> Res.string.ocr_file_recognizer
+            }
+        )
+    }
+    return if (labels.size < 2) labels.joinToString()
+    else stringResource(Res.string.ocr_list_and, labels.dropLast(1).joinToString(", "), labels.last())
 }
 
 private fun positionIn(index: Int, count: Int): Position = when {
