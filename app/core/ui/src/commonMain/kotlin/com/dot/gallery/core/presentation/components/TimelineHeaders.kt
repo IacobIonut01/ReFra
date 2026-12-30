@@ -87,6 +87,7 @@ import com.dot.gallery.domain.model.Media
 import com.dot.gallery.domain.model.MediaItem
 import com.dot.gallery.domain.model.MediaState
 import com.dot.gallery.domain.model.MosaicDisplayItem
+import com.dot.gallery.domain.model.contentRevisionSuffix
 import com.dot.gallery.domain.model.definedTimestamp
 import com.dot.gallery.domain.model.isBigHeaderKey
 import com.dot.gallery.domain.util.getUri
@@ -101,9 +102,12 @@ private val OnMedia = Color.White
 val MediaScrim = Color.Black.copy(alpha = 0.62f)
 private val MediaBadge = Color.Black.copy(alpha = 0.4f)
 
-/** Cache key matching the grid cells', so card thumbnails reuse their decoded bitmaps. */
+/**
+ * Cache key matching the grid cells', so card thumbnails reuse their decoded bitmaps. An in-app
+ * rewrite that keeps the timestamp and size (a lossless rotation) still changes it.
+ */
 fun Media.thumbnailSignature(): String =
-    "$id:$definedTimestamp:$size:$mimeType:$label:$path"
+    "$id:$definedTimestamp:$size:$mimeType:$label:$path${contentRevisionSuffix(id)}"
 
 /** "248 photos · 12 videos", leaving out a kind the month has none of. */
 @Composable

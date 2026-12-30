@@ -6,6 +6,7 @@
 package com.dot.gallery.feature.viewer.components.media
 
 import com.dot.gallery.domain.model.Media
+import com.dot.gallery.domain.model.contentRevisionSuffix
 import com.dot.gallery.domain.model.idLessKey
 import com.dot.gallery.domain.util.isEncrypted
 import com.github.panpf.sketch.request.ImageRequest
@@ -21,10 +22,10 @@ const val MEDIA_PREVIEW_SIZE = 600
 const val HEIF_PLATFORM_PREVIEW_EXTRA = "heifPlatformPreview"
 
 /**
- * Cache version extra for the low-res preview: busts the entry when the underlying file is
- * replaced in place.
+ * Cache version extra for the viewer's requests: busts the entry when the underlying file is
+ * replaced in place, including a lossless rotation that keeps the timestamp and size.
  */
-fun mediaPreviewVersion(media: Media): String = "${media.timestamp}:${media.size}"
+fun mediaPreviewVersion(media: Media): String = "${media.timestamp}:${media.size}${contentRevisionSuffix(media.id)}"
 
 /**
  * The one definition of the viewer's low-res preview request.

@@ -84,6 +84,7 @@ import com.dot.gallery.core.LocalMediaSelector
 import com.dot.gallery.core.LocalMediaViewerOverlayController
 import com.dot.gallery.core.presentation.components.util.advancedShadow
 import com.dot.gallery.domain.model.Media
+import com.dot.gallery.domain.model.MediaContentRevisions
 import com.dot.gallery.data.model.MediaMetadataState
 import com.dot.gallery.domain.util.isCloud
 import com.dot.gallery.domain.util.isEncrypted
@@ -135,7 +136,7 @@ fun <T : Media> MediaImage(
         derivedStateOf { rotationTracker?.entry(media.id) }
     }
     val pendingRotation = rotationEntry?.pending
-    val rotationRevision = rotationEntry?.revision ?: 0
+    val contentRevision by rememberedDerivedState(media.id) { MediaContentRevisions.revisionOf(media.id) }
 
     val selectedSize: Dp
     val scale: Float
@@ -213,8 +214,8 @@ fun <T : Media> MediaImage(
         // (definedTimestamp/size) and still carries filename/mime for animated-format detection.
         // Excludes volatile presentation fields (favorite/trashed/selection) so toggling them no
         // longer evicts the decoded thumbnail and forces a re-decode flash.
-        // A completed in-app rotation bumps the revision so the rewritten bytes are re-decoded
-        // even when the file kept its timestamp and size.
+        // An in-app rotation from the selection bar or the viewer bumps the content revision, so
+        // the rewritten bytes are re-decoded even when the file kept its timestamp and size.
         val thumbnailSignature = remember(
             media.id,
             media.definedTimestamp,
@@ -222,10 +223,9 @@ fun <T : Media> MediaImage(
             media.mimeType,
             media.label,
             media.path,
-            rotationRevision
+            contentRevision
         ) {
-            val base = "${media.id}:${media.definedTimestamp}:${media.size}:${media.mimeType}:${media.label}:${media.path}"
-            if (rotationRevision > 0) "$base:rot$rotationRevision" else base
+            media.thumbnailSignature()
         }
         // Rotation animation state exists only while this cell has a rotation in flight, like
         // the selection animations above, so idle cells pay nothing for it.
@@ -233,6 +233,9 @@ fun <T : Media> MediaImage(
             rememberCellRotation(media.id, pendingRotation, thumbnailSignature, rotationTracker)
         } else null
         val rotationDone = pendingRotation?.phase == PendingMediaRotation.Phase.Done
+        // The worker records the rewrite before the batch reports the item done, so the turning
+        // layer keeps the old thumbnail until then instead of turning the already rotated one.
+        val baseSignature = if (rotation != null && !rotationDone) rotation.outgoingSignature else thumbnailSignature
         val imageModifier = Modifier
             .fillMaxSize()
             .align(Alignment.Center)
@@ -272,13 +275,13 @@ fun <T : Media> MediaImage(
                 model = media.getUri(),
                 contentDescription = media.label,
                 contentScale = ContentScale.Crop,
-                signature = thumbnailSignature
+                signature = baseSignature
             )
         } else {
             renderer.RenderCachedImage(
                 modifier = imageModifier,
                 model = media.getUri(),
-                signature = thumbnailSignature
+                signature = baseSignature
             )
         }
         if (rotation != null && rotationDone) {

@@ -36,6 +36,7 @@ import androidx.exifinterface.media.ExifInterface
 import com.dot.gallery.core.util.ext.restoreMediaTimestamp
 import com.dot.gallery.core.util.ext.selectedModifiedTimestamp
 import com.dot.gallery.domain.model.Media
+import com.dot.gallery.domain.model.MediaContentRevisions
 import com.dot.gallery.domain.util.getUri
 import com.dot.gallery.core.logging.withLogScope
 import com.github.panpf.sketch.util.rotate
@@ -254,6 +255,10 @@ internal fun rotateSingleInputJson(runId: String, degrees: Int, item: RotateItem
         RotateMediaWorker.KEY_SOURCE_DATE_MODIFIED to item.sourceDateModified,
     )
 
+/** MediaStore row id of a `content://media` item URI, or null for any other URI. */
+internal fun mediaStoreIdOf(uri: String): Long? = uri.takeIf { it.startsWith("content://media/") }
+    ?.substringBefore('?')?.substringAfterLast('/')?.toLongOrNull()?.takeIf { it >= 0 }
+
 internal fun isJpegMime(mime: String): Boolean =
     mime.equals("image/jpeg", ignoreCase = true) || mime.equals("image/jpg", ignoreCase = true) ||
         mime.equals("image/pjpeg", ignoreCase = true)
@@ -407,7 +412,10 @@ class RotateMediaWorker @Inject constructor(
             // any resolution, keeps every byte of image data and metadata (dates, GPS, motion
             // video), and composes with an orientation the camera already set.
             update(Status.SAVING, "Updating orientation")
-            if (rotateJpegInPlace(sourceUri, degrees, modifiedTimestamp)) return ItemOutcome.Rotated(null)
+            if (rotateJpegInPlace(sourceUri, degrees, modifiedTimestamp)) {
+                recordRewrite(uriStr)
+                return ItemOutcome.Rotated(null)
+            }
             printWarn(
                 tag = "worker.rotate",
                 message = "Lossless JPEG rotation failed; re-encoding instead",
@@ -510,6 +518,7 @@ class RotateMediaWorker @Inject constructor(
                 )
                 rotated.recycle()
                 if (!saved) return ItemOutcome.Failed("Save failed")
+                recordRewrite(uriStr)
             }
 
             ItemOutcome.Rotated(null)
@@ -530,6 +539,15 @@ class RotateMediaWorker @Inject constructor(
             )
             ItemOutcome.Failed("Error: ${e.message}")
         }
+    }
+
+    /**
+     * Re-keys every thumbnail and viewer cache of a file rewritten in place. Both the selection
+     * bar and the viewer rotate through here, and a lossless rotation keeps the timestamp and
+     * size the cache keys are otherwise built from.
+     */
+    private fun recordRewrite(uriStr: String) {
+        mediaStoreIdOf(uriStr)?.let { MediaContentRevisions.markRewritten(it, System.currentTimeMillis()) }
     }
 
     private suspend fun rotateJpegInPlace(sourceUri: Uri, degrees: Int, modifiedTimestamp: Long?): Boolean {

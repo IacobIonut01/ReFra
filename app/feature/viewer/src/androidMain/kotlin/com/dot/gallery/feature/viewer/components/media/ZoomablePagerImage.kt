@@ -137,6 +137,7 @@ import com.dot.gallery.core.presentation.components.util.LocalBatteryStatus
 import com.dot.gallery.core.presentation.components.util.ProvideBatteryStatus
 import com.dot.gallery.core.util.HdrCapabilities
 import com.dot.gallery.domain.model.Media
+import com.dot.gallery.domain.model.MediaContentRevisions
 import com.dot.gallery.domain.settings.LONG_PRESS_ACTION_CUTOUT
 import com.dot.gallery.domain.settings.LONG_PRESS_ACTION_ROTATE
 import com.dot.gallery.domain.util.asSubsamplingImage
@@ -475,8 +476,10 @@ fun <T : Media> ZoomablePagerImage(
     // disk result caches are tied to the current file bytes. After editing or
     // overwriting an image its URI is unchanged, so without this the viewer kept
     // serving the stale original from cache while the Glide grid (keyed on
-    // media.toString) had already refreshed.
-    val mediaVersion = remember(media) { "${media.timestamp}:${media.size}" }
+    // media.toString) had already refreshed. A lossless rotation keeps the timestamp
+    // and size, so the content revision it records is part of the token.
+    val contentRevision = MediaContentRevisions.revisionOf(media.id)
+    val mediaVersion = remember(media, contentRevision) { mediaPreviewVersion(media) }
     val isEncrypted = remember(media) {
         media.isEncrypted
     }
@@ -1065,7 +1068,7 @@ fun <T : Media> ZoomablePagerImage(
     // The viewer-wide controller scans only the settled page; this page just shows the result
     // when it is for this exact media version.
     val insightController = LocalInsightController.current
-    val pageInsightKey = remember(media) { insightKey(media) }
+    val pageInsightKey = remember(media, contentRevision) { insightKey(media) }
     val insightState = insightController?.state?.collectAsState()
     val insightSnapshot = insightState?.value
     val codesRaw = remember(insightSnapshot, isSelected, pageInsightKey) {

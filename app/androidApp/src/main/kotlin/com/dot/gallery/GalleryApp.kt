@@ -41,6 +41,8 @@ import com.dot.gallery.core.Settings
 import com.dot.gallery.core.logging.AppLog
 import com.dot.gallery.core.AppIdentity
 import com.dot.gallery.domain.DomainHooks
+import com.dot.gallery.domain.model.MediaContentRevisions
+import com.dot.gallery.core.util.MediaContentRevisionFile
 import com.dot.gallery.core.logging.AppLogger
 import com.dot.gallery.core.logging.CrashCapture
 import com.dot.gallery.core.logging.LogLevel
@@ -279,6 +281,8 @@ class GalleryApp : Application(), SingletonSketch.Factory, ComponentOwner {
             AppLog.init(this@GalleryApp)
             CrashCapture.install()
         }
+        // Read on first use; keeps grid and viewer caches re-keyed for files rotated in place.
+        MediaContentRevisions.install(MediaContentRevisionFile(File(noBackupFilesDir, "media_content_revisions")))
         // Offline builds strip ACCESS_NETWORK_STATE: purge persisted network-constrained
         // WorkSpecs before WorkManager schedules them and arm the scheduler guard so no
         // new constrained spec can be enqueued (see NetworkConstraintGuard).

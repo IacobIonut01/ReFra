@@ -28,23 +28,13 @@ class MediaRotationTracker {
 
     fun markProcessing(mediaId: Long) = setPhase(mediaId, PendingMediaRotation.Phase.Processing)
 
-    fun markDone(mediaId: Long) {
-        val current = entries[mediaId] ?: return
-        val pending = current.pending ?: return
-        if (pending.phase == PendingMediaRotation.Phase.Done) return
-        entries[mediaId] = current.copy(
-            revision = current.revision + 1,
-            pending = pending.copy(phase = PendingMediaRotation.Phase.Done),
-        )
-    }
+    fun markDone(mediaId: Long) = setPhase(mediaId, PendingMediaRotation.Phase.Done)
 
     fun markFailed(mediaId: Long) = setPhase(mediaId, PendingMediaRotation.Phase.Failed)
 
-    /** Ends the animation for [mediaId] while keeping its revision. */
+    /** Ends the animation for [mediaId]. */
     fun settle(mediaId: Long) {
-        val current = entries[mediaId] ?: return
-        if (current.pending == null) return
-        entries[mediaId] = current.copy(pending = null)
+        if (entries[mediaId] != null) entries.remove(mediaId)
     }
 
     private fun setPhase(mediaId: Long, phase: PendingMediaRotation.Phase) {
