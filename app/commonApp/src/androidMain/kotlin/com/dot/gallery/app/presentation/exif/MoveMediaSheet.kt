@@ -82,6 +82,7 @@ fun <T : Media> MoveMediaSheet(
     mediaList: List<T>,
     albumState: State<AlbumState>,
     onFinish: () -> Unit,
+    profileDestination: (@Composable () -> Unit)? = null,
 ) {
     // The flows feeding mediaList re-emit once a move lands — the moved item leaves
     // the source album's list, or re-emits with an updated path on the timeline.
@@ -510,6 +511,7 @@ fun <T : Media> MoveMediaSheet(
     }
 
     MoveMediaSheetContent(
+        profileDestination = profileDestination,
         sheetState = sheetState,
         media = mediaList,
         albums = albumState.value.albums,

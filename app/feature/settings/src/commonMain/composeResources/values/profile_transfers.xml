@@ -1,0 +1,23 @@
+<resources>
+    <string name="profile_transfers_title">Cross-profile transfers</string>
+    <string name="profile_transfers_summary">Move photos and videos between profiles</string>
+    <string name="profile_transfer_preserve_albums">Preserve original albums</string>
+    <string name="profile_transfer_fixed_album">Fixed album</string>
+    <string name="profile_transfer_ask_album">Ask for an album each time</string>
+    <string name="profile_transfer_destination_albums">Destination albums</string>
+    <string name="profile_transfer_destination_description">Choose where received photos and videos are saved in this profile.</string>
+    <string name="profile_transfer_album">Album</string>
+    <string name="profile_transfer_default_album">Default album</string>
+    <string name="profile_transfer_save_album">Save album</string>
+    <string name="profile_transfer_enable">Enable transfers</string>
+    <string name="profile_transfer_enable_summary">Copies are verified in the other profile. Originals stay until you confirm deletion.</string>
+    <string name="profile_transfer_recent">Recent transfers</string>
+    <string name="profile_transfer_no_recent">No recent transfers</string>
+    <string name="profile_transfer_loading">Loading recent transfers…</string>
+    <string name="profile_transfer_verified_count">%1$d of %2$d files saved and verified</string>
+    <string name="profile_transfer_originals_deleted">Originals deleted</string>
+    <string name="profile_transfer_cancelled">Sharing cancelled</string>
+    <string name="profile_transfer_check_import">Originals retained · tap to check import</string>
+    <string name="profile_transfer_incoming">Incoming · %1$d files</string>
+    <string name="profile_transfer_outgoing">Outgoing · %1$d files</string>
+</resources>
