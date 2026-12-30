@@ -226,8 +226,9 @@ jobs:
         run: chmod +x ./gradlew
       - name: Tune Gradle for CI
         run: |
-          echo "org.gradle.jvmargs=-Xmx4g -Dfile.encoding=UTF-8" >> gradle.properties
+          echo "org.gradle.jvmargs=-Xmx6g -Dfile.encoding=UTF-8" >> gradle.properties
           echo "org.gradle.workers.max=2" >> gradle.properties
+          echo "kotlin.daemon.jvmargs=-Xmx2g" >> gradle.properties
       - name: Decode Keystore
         id: decode_keystore
         uses: timheuer/base64-to-file@v2
@@ -236,7 +237,14 @@ jobs:
           fileDir: 'app/androidApp/'
           encodedString: ${{ secrets.SIGNING_KEY }}
       - name: Build Google Play Bundle
-        run: test -n "$CARTO_BASEMAP_KEY" && ./gradlew --build-cache :app:androidApp:bundleUniversalWithMLGplay
+        run: |
+          trap 'df -h /' EXIT
+          test -n "$CARTO_BASEMAP_KEY"
+          df -h /
+          ./gradlew --build-cache --stacktrace :app:androidApp:packageUniversalWithMLGplayBundle
+          df -h /
+          ./gradlew --stop
+          ./gradlew --build-cache --stacktrace :app:androidApp:bundleUniversalWithMLGplay
         env:
           SIGNING_KEY_ALIAS: ${{ secrets.ALIAS }}
           SIGNING_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
