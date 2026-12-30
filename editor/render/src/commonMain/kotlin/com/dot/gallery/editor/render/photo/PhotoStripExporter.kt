@@ -105,10 +105,10 @@ class PhotoStripExporter(
         var y = 0
         while (y < outHeight) {
             val rows = min(bandRows, outHeight - y)
-            val retouchHalo = retouch.halo(y, rows)
-            val halo = spatialHalo + retouchHalo
-            val expandedTop = maxOf(0, y - halo)
-            val expandedRows = min(outHeight, y + rows + halo) - expandedTop
+            val retouchHalo = retouch.bandHalo(y, rows)
+            val expandedTop = maxOf(0, y - retouchHalo.above - spatialHalo)
+            val expandedRows =
+                min(outHeight, y + rows + retouchHalo.below + spatialHalo) - expandedTop
             val band = FloatArray(outWidth * expandedRows * COMPONENTS_PER_PIXEL)
             if (warpMapping == null) {
                 fillRigidBand(
@@ -142,8 +142,8 @@ class PhotoStripExporter(
             }
             // Retouch reads its own margin around the band, so finishing
             // runs over that margin too; only the band's rows are written.
-            val retouchTop = maxOf(0, y - retouchHalo)
-            val retouchRows = min(outHeight, y + rows + retouchHalo) - retouchTop
+            val retouchTop = maxOf(0, y - retouchHalo.above)
+            val retouchRows = min(outHeight, y + rows + retouchHalo.below) - retouchTop
             stage = cropRows(stage, top = retouchTop - expandedTop, rows = retouchRows)
             // The finishing stage sees the band in absolute output
             // coordinates — vignette and grain stay continuous across
@@ -155,7 +155,8 @@ class PhotoStripExporter(
                         originY = retouchTop,
                         fullSize = fullOutput
                     ),
-                    originY = retouchTop
+                    originY = retouchTop,
+                    keep = y until y + rows
                 ),
                 top = y - retouchTop, rows = rows
             )
@@ -232,7 +233,7 @@ class PhotoStripExporter(
                     processPhotoFinishing(
                         stage, document.finishing, retouchTop, fullSize, originX = left
                     ),
-                    originY = retouchTop, originX = left
+                    originY = retouchTop, originX = left, keep = y until y + rows
                 ),
                 y - retouchTop, rows
             ).toSrgbPixels()

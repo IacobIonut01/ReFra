@@ -6,11 +6,18 @@ import com.dot.gallery.editor.core.model.PhotoCropShape
 import com.dot.gallery.editor.core.model.PhotoCutoutMatte
 import com.dot.gallery.editor.core.model.PhotoEffects
 import com.dot.gallery.editor.core.model.PhotoMarkup
+import com.dot.gallery.editor.core.model.PhotoMarkupMetrics
 import com.dot.gallery.editor.core.model.PhotoMarkupStroke
 import com.dot.gallery.editor.core.model.PhotoMarkupText
 import com.dot.gallery.editor.core.model.PhotoMarkupType
 import com.dot.gallery.editor.core.model.PhotoRetouch
 import com.dot.gallery.editor.core.model.PixelSize
+import kotlin.math.ceil
+import kotlin.math.floor
+import kotlin.math.hypot
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -18,6 +25,7 @@ import kotlin.test.assertNotEquals
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toPersistentList
 import kotlinx.coroutines.test.runTest
 
 class PhotoRetouchTest {
@@ -259,5 +267,195 @@ class PhotoRetouchTest {
             .process(frame, originY = 24).toSrgbPixels().copyPixels()
         assertEquals(0, out[out.size - 1] ushr 24)
         assertEquals(0xFF, out[0 * band.width + 24] ushr 24, "the band's top centre is inside")
+    }
+
+    @Test
+    fun rowSpanStrokeCoverageMatchesMeasuringEveryBoxPixel() {
+        val full = PixelSize(320, 240)
+        val renderer = PhotoRetouchRenderer(PhotoRetouch(), full)
+        fun line(vararg xy: Float) =
+            xy.toList().chunked(2) { NormalizedPoint(it[0], it[1]) }.toPersistentList()
+        val strokes = listOf(
+            scribble(1, PhotoMarkupType.Mosaic, 100f),
+            scribble(2, PhotoMarkupType.Pen, 37f),
+            scribble(3, PhotoMarkupType.Blur, 3f),
+            scribble(4, PhotoMarkupType.Pen, 1f),
+            PhotoMarkupStroke(PhotoMarkupType.Mosaic, line(0.4f, 0.6f), 100f),
+            // A repeated point leaves a zero-length segment mid-stroke.
+            PhotoMarkupStroke(PhotoMarkupType.Pen, line(0f, 0.5f, 1f, 0.5f, 1f, 0.5f, 1f, 0f), 60f),
+            PhotoMarkupStroke(PhotoMarkupType.Pen, line(0.1f, 0f, 0.1f, 1f, 0.9f, 0.13f), 80f)
+        )
+        data class Zone(val x: Int, val y: Int, val width: Int, val height: Int, val rows: IntRange)
+        val zones = listOf(
+            Zone(0, 0, 320, 240, 0..239),
+            Zone(0, 50, 320, 100, 20..47),
+            Zone(40, 30, 200, 120, 0..119)
+        )
+        for (stroke in strokes) {
+            for (zone in zones) {
+                val expected = boxCoverage(stroke, full, zone.width, zone.height, zone.x, zone.y, zone.rows)
+                val coverage = FloatArray(zone.width * zone.height)
+                renderer.rasterizeStroke(stroke, coverage, zone.width, zone.x, zone.y, zone.rows)
+                assertContentEquals(expected, coverage, "${stroke.type} size ${stroke.size} in $zone")
+            }
+        }
+    }
+
+    @Test
+    fun keptRowBandsWithCachedMosaicCellsMatchTheFullFrame() = runTest {
+        val size = PixelSize(400, 300)
+        val frame = texture(size)
+        val retouch = PhotoRetouch(
+            tone = PhotoColourTone(skin = 0.3f),
+            effects = PhotoEffects(edges = 0.4f),
+            markup = PhotoMarkup(
+                persistentListOf(
+                    scribble(5, PhotoMarkupType.Mosaic, 100f, strength = 100f),
+                    scribble(6, PhotoMarkupType.Pen, 40f),
+                    scribble(7, PhotoMarkupType.Mosaic, 60f, strength = 40f),
+                    scribble(8, PhotoMarkupType.Blur, 50f, strength = 30f),
+                    scribble(9, PhotoMarkupType.Highlighter, 70f)
+                ),
+                persistentListOf(PhotoMarkupText(1L, "Band", 0.5f, 0.45f, -1, 0.2f, 20f))
+            )
+        )
+        val full = PhotoRetouchRenderer(retouch, size).process(frame).toSrgbPixels().copyPixels()
+        assertContentEquals(full, renderInBands(retouch, size, frame, rows = 4).pixels)
+    }
+
+    @Test
+    fun aMosaicWidensOneBandPerCellRow() = runTest {
+        val size = PixelSize(400, 300)
+        val frame = texture(size)
+        val stroke = PhotoMarkupStroke(
+            PhotoMarkupType.Mosaic,
+            persistentListOf(NormalizedPoint(0.5f, 0f), NormalizedPoint(0.5f, 1f)),
+            size = 100f,
+            strength = 100f
+        )
+        val retouch = PhotoRetouch(markup = PhotoMarkup(persistentListOf(stroke)))
+        val block = PhotoMarkupMetrics.mosaicBlock(stroke.strength, size)
+        val banded = renderInBands(retouch, size, frame, rows = 4)
+        val full = PhotoRetouchRenderer(retouch, size).process(frame).toSrgbPixels().copyPixels()
+        assertContentEquals(full, banded.pixels)
+        // Each cell row widens the one band that first reaches it; the rest read only their rows.
+        val cellRows = (size.height + block - 1) / block
+        assertTrue(banded.widenedBands <= cellRows, "${banded.widenedBands} bands widened")
+        val renderer = PhotoRetouchRenderer(retouch, size)
+        val symmetricRows = (0 until size.height step 4).sumOf { y ->
+            val halo = renderer.halo(y, 4)
+            minOf(size.height, y + 4 + halo) - maxOf(0, y - halo)
+        }
+        assertTrue(
+            banded.readRows * 3 < symmetricRows,
+            "read ${banded.readRows} rows, a symmetric halo reads $symmetricRows"
+        )
+    }
+
+    /** A busy pattern, so neighbouring Mosaic cells average to different colours. */
+    private suspend fun texture(of: PixelSize): LinearRgbaFrame {
+        val pixels = IntArray(of.width * of.height) { index ->
+            val x = index % of.width
+            val y = index / of.width
+            (0xFF shl 24) or (((x * 7 + y * 3) % 256) shl 16) or
+                (((x * y) % 256) shl 8) or ((x + y * 5) % 256)
+        }
+        return SrgbPixels(of, pixels).toLinearFrame()
+    }
+
+    /** A finger-drawn scribble: hundreds of short steps, as the editor records them. */
+    private fun scribble(
+        seed: Int,
+        type: PhotoMarkupType,
+        size: Float,
+        strength: Float = 70f
+    ): PhotoMarkupStroke {
+        val random = Random(seed)
+        var x = random.nextFloat()
+        var y = random.nextFloat()
+        val points = List(300) {
+            x = (x + (random.nextFloat() - .5f) * .03f).coerceIn(0f, 1f)
+            y = (y + (random.nextFloat() - .5f) * .03f).coerceIn(0f, 1f)
+            NormalizedPoint(x, y)
+        }
+        return PhotoMarkupStroke(type, points.toPersistentList(), size, strength)
+    }
+
+    /** The raster the row spans replaced: every pixel of every segment's box measured. */
+    private fun boxCoverage(
+        stroke: PhotoMarkupStroke,
+        full: PixelSize,
+        width: Int,
+        height: Int,
+        originX: Int,
+        originY: Int,
+        rows: IntRange
+    ): FloatArray {
+        val coverage = FloatArray(width * height)
+        val radius = PhotoMarkupMetrics.strokeWidth(stroke.size, full) / 2.0
+        var previous = stroke.points[0]
+        for (point in stroke.points) {
+            val ax = previous.x.toDouble() * full.width - originX
+            val ay = previous.y.toDouble() * full.height - originY
+            val bx = point.x.toDouble() * full.width - originX
+            val by = point.y.toDouble() * full.height - originY
+            previous = point
+            val reach = radius + 1.0
+            val left = floor(min(ax, bx) - reach).toInt().coerceAtLeast(0)
+            val right = ceil(max(ax, bx) + reach).toInt().coerceAtMost(width - 1)
+            val top = floor(min(ay, by) - reach).toInt().coerceAtLeast(rows.first)
+            val bottom = ceil(max(ay, by) + reach).toInt().coerceAtMost(rows.last)
+            val abx = bx - ax
+            val aby = by - ay
+            val lengthSquared = abx * abx + aby * aby
+            for (py in top..bottom) {
+                for (px in left..right) {
+                    val t = if (lengthSquared == 0.0) {
+                        0.0
+                    } else {
+                        (((px + .5 - ax) * abx + (py + .5 - ay) * aby) / lengthSquared)
+                            .coerceIn(0.0, 1.0)
+                    }
+                    val distance = hypot(px + .5 - (ax + t * abx), py + .5 - (ay + t * aby))
+                    val value = (radius - distance + .5).coerceIn(0.0, 1.0).toFloat()
+                    if (value > coverage[py * width + px]) coverage[py * width + px] = value
+                }
+            }
+        }
+        return coverage
+    }
+
+    private class BandedRender(val pixels: IntArray, val widenedBands: Int, val readRows: Int)
+
+    /** Renders [frame] in bands the way the exporter does: band halos and kept rows. */
+    private suspend fun renderInBands(
+        retouch: PhotoRetouch,
+        size: PixelSize,
+        frame: LinearRgbaFrame,
+        rows: Int
+    ): BandedRender {
+        val renderer = PhotoRetouchRenderer(retouch, size)
+        val source = frame.copyPixels()
+        val out = IntArray(size.width * size.height)
+        var widened = 0
+        var read = 0
+        var y = 0
+        while (y < size.height) {
+            val bandRows = minOf(rows, size.height - y)
+            val halo = renderer.bandHalo(y, bandRows)
+            if (halo != RetouchHalo(0, 0)) widened++
+            val top = maxOf(0, y - halo.above)
+            val bottom = minOf(size.height, y + bandRows + halo.below)
+            read += bottom - top
+            val band = LinearRgbaFrame(
+                PixelSize(size.width, bottom - top),
+                source.copyOfRange(top * size.width * 4, bottom * size.width * 4)
+            )
+            renderer.process(band, originY = top, keep = y until y + bandRows)
+                .toSrgbPixels().copyPixels()
+                .copyInto(out, y * size.width, (y - top) * size.width, (y - top + bandRows) * size.width)
+            y += bandRows
+        }
+        return BandedRender(out, widened, read)
     }
 }

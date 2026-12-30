@@ -6,6 +6,7 @@ import com.dot.gallery.editor.core.model.NormalizedCrop
 import com.dot.gallery.editor.core.model.NormalizedPoint
 import com.dot.gallery.editor.core.model.PhotoBlendMode
 import com.dot.gallery.editor.core.model.PhotoDocument
+import com.dot.gallery.editor.core.model.PhotoEffects
 import com.dot.gallery.editor.core.model.PhotoMapping
 import com.dot.gallery.editor.core.model.PhotoCurves
 import com.dot.gallery.editor.core.model.PhotoDetails
@@ -22,6 +23,10 @@ import com.dot.gallery.editor.core.model.PhotoLayerMask
 import com.dot.gallery.editor.core.model.PhotoLayerTransform
 import com.dot.gallery.editor.core.model.PhotoMaskMode
 import com.dot.gallery.editor.core.model.PhotoMaskStroke
+import com.dot.gallery.editor.core.model.PhotoMarkup
+import com.dot.gallery.editor.core.model.PhotoMarkupStroke
+import com.dot.gallery.editor.core.model.PhotoMarkupType
+import com.dot.gallery.editor.core.model.PhotoRetouch
 import com.dot.gallery.editor.core.model.PhotoWarp
 import com.dot.gallery.editor.core.model.PixelRect
 import com.dot.gallery.editor.core.model.PixelSize
@@ -618,6 +623,55 @@ class PhotoStripExporterTest {
             raster.requestedRects.any { it.height > 72 },
             "the halo must widen at least one band's source read"
         )
+    }
+
+    /**
+     * A full-strength Mosaic block (148 rows here) is far taller than a
+     * 64-row band. Each cell row is read whole once and cached, so the
+     * source is read about once and a half, not a full block of halo on
+     * both sides of every band, and the bands still match the one-pass graph.
+     */
+    @Test
+    fun `mosaic markup exports in narrow bands that match the CPU graph`() =
+        runTest {
+        val size = PixelSize(4096, 300)
+        val pixels = IntArray(size.width * size.height) { i ->
+            val x = i % size.width
+            val y = i / size.width
+            (0xFF shl 24) or (((x * 7 + y * 3) % 256) shl 16) or
+                (((x * y) % 256) shl 8) or ((x + y * 5) % 256)
+        }
+        val raster = FakeRaster("ref", size, pixels = pixels)
+        val doc = document("ref", size).copy(
+            retouch = PhotoRetouch(
+                effects = PhotoEffects(edges = 0.3f),
+                markup = PhotoMarkup(
+                    persistentListOf(
+                        PhotoMarkupStroke(
+                            PhotoMarkupType.Mosaic,
+                            persistentListOf(NormalizedPoint(0.3f, 0f), NormalizedPoint(0.6f, 1f)),
+                            size = 100f,
+                            strength = 100f
+                        ),
+                        PhotoMarkupStroke(
+                            PhotoMarkupType.Pen,
+                            persistentListOf(NormalizedPoint(0f, 0.4f), NormalizedPoint(1f, 0.7f)),
+                            size = 20f
+                        )
+                    )
+                )
+            )
+        )
+        val sink = CollectingSink(expectedWidth = size.width)
+        PhotoStripExporter().export(raster, doc, sink) {}
+        assertTrue(sink.finished)
+
+        val expected = CpuFrameRenderer(
+            SingleFrameSource(SrgbPixels(size, pixels).toLinearFrame())
+        ).render(RenderRequest(1, doc.renderGraph())).toSrgbPixels()
+        assertContentEquals(expected.copyPixels(), flatten(sink.rows))
+        val rowsRead = raster.requestedRects.sumOf { it.height }
+        assertTrue(rowsRead <= 2 * size.height, "read $rowsRead source rows")
     }
 
     @Test
