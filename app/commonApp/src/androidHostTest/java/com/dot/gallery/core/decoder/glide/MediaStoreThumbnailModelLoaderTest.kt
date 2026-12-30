@@ -9,6 +9,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.FileNotFoundException
+import java.io.IOException
 
 
 class MediaStoreThumbnailModelLoaderTest {
@@ -55,6 +57,19 @@ class MediaStoreThumbnailModelLoaderTest {
         // The same 540x405 thumbnail centre-cropped into a 512 px square needs a 1.26x stretch.
         assertFalse(MediaStoreThumbnailModelLoader.platformThumbnailFills(540, 405, 512, 512))
         assertFalse(MediaStoreThumbnailModelLoader.platformThumbnailFills(0, 0, 256, 256))
+    }
+
+    @Test
+    fun trashedOrDeletedItemIsNotLoggedAsAnError() {
+        // What loadThumbnail throws once the row is trashed or deleted (#1647).
+        val missing = FileNotFoundException("No item at content://media/external/images/media/1000124198")
+        assertEquals(ThumbnailFailureLog.DEBUG, thumbnailFailureLog(missing))
+    }
+
+    @Test
+    fun otherPlatformThumbnailFailuresStayErrors() {
+        assertEquals(ThumbnailFailureLog.ERROR, thumbnailFailureLog(IOException("Failed to create thumbnail")))
+        assertEquals(ThumbnailFailureLog.ERROR, thumbnailFailureLog(SecurityException("Permission denial")))
     }
 
     @Test

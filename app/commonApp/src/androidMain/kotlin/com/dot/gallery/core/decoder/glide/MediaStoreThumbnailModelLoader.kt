@@ -26,8 +26,10 @@ import com.bumptech.glide.load.model.ModelLoaderFactory
 import com.bumptech.glide.load.model.MultiModelLoaderFactory
 import com.bumptech.glide.signature.ObjectKey
 import com.dot.gallery.core.image.thumbnail.HeavyThumbnailClassifier
+import com.dot.gallery.core.logging.printDebug
 import com.dot.gallery.core.logging.printError
 import com.dot.gallery.core.logging.printWarn
+import java.io.FileNotFoundException
 import java.io.IOException
 
 /**
@@ -158,11 +160,14 @@ class MediaStoreThumbnailModelLoader(
                 }
                 callback.onDataReady(bitmap)
             } catch (e: Exception) {
-                // Includes OperationCanceledException on cancel and IOException when the provider
-                // cannot generate a thumbnail (unsupported format). Both fall through to the next
-                // registered Glide loader.
-                if (e !is OperationCanceledException) {
-                    printError("decode.thumb", "mediastore thumbnail load failed", e)
+                // Includes OperationCanceledException on cancel, FileNotFoundException when the
+                // row is gone and IOException when the provider cannot generate a thumbnail
+                // (unsupported format). All fall through to the next registered Glide loader.
+                when (thumbnailFailureLog(e)) {
+                    ThumbnailFailureLog.NONE -> Unit
+                    ThumbnailFailureLog.DEBUG ->
+                        printDebug("decode.thumb", "no platform thumbnail: ${e.message}")
+                    ThumbnailFailureLog.ERROR -> printError("decode.thumb", "mediastore thumbnail load failed", e)
                 }
                 callback.onLoadFailed(e)
             }
@@ -258,6 +263,21 @@ class MediaStoreThumbnailModelLoader(
             return scale <= UPSCALE_TOLERANCE
         }
     }
+}
+
+/** How a failed [ContentResolver.loadThumbnail] call is logged. */
+internal enum class ThumbnailFailureLog { NONE, DEBUG, ERROR }
+
+/**
+ * Cancellation is not a failure. A [FileNotFoundException] means MediaStore has no thumbnail to
+ * give: "No item at …" when the row was trashed or deleted after the grid listed it (#1647), or the
+ * provider's own thumbnail failure for a file it cannot decode. Both are expected and fall through
+ * to the next loader, so they must not be logged as an error that invites a bug report.
+ */
+internal fun thumbnailFailureLog(error: Throwable): ThumbnailFailureLog = when (error) {
+    is OperationCanceledException -> ThumbnailFailureLog.NONE
+    is FileNotFoundException -> ThumbnailFailureLog.DEBUG
+    else -> ThumbnailFailureLog.ERROR
 }
 
 internal fun shouldBypassPlatformThumbnail(
