@@ -31,6 +31,9 @@ import com.dot.gallery.feature.settings.ui.DeveloperScreenActions
 import com.dot.gallery.feature.settings.ui.DeveloperScreenContent
 import com.dot.gallery.feature.settings.ui.DeveloperScreenState
 import com.dot.gallery.core.presentation.util.Screen
+import com.dot.gallery.core.ui.settings.LocalSettingsStore
+import com.dot.gallery.domain.settings.SettingsKeys
+import com.dot.gallery.domain.settings.writePreference
 import kotlinx.coroutines.launch
 import com.dot.gallery.injection.injectViewModel
 import com.dot.gallery.feature.settings.subsettings.DeveloperViewModel
@@ -59,15 +62,16 @@ fun DeveloperScreen(
     val clipboard = LocalClipboardManager.current
     val uriHandler = LocalUriHandler.current
     val eventHandler = LocalEventHandler.current
+    val settingsStore = checkNotNull(LocalSettingsStore.current)
 
     var developerMode by Settings.Misc.rememberDeveloperMode()
     var breadcrumbsPref by Settings.Misc.rememberDevLogBreadcrumbs()
     var minLevelPref by Settings.Misc.rememberDevLogMinLevel()
 
-    // Opening this screen is the opt-in gesture: the menu is reachable from
-    // Settings and the Help deep-link without the version easter egg, so
-    // arriving here turns collection on. The pref write persists the choice;
-    // setEnabled makes it effective immediately for the test-error action.
+    // Opening this screen is the opt-in gesture: the Help deep-link reaches it
+    // without the version easter egg, so arriving here turns collection on.
+    // The pref write persists the choice; setEnabled makes it effective
+    // immediately for the test-error action.
     LaunchedEffect(Unit) {
         if (!developerMode) {
             developerMode = true
@@ -142,9 +146,15 @@ fun DeveloperScreen(
         },
         onDisableDeveloperMode = {
             viewModel.disableDeveloperMode()
-            developerMode = false
             Toast.makeText(context, disabledToast, Toast.LENGTH_SHORT).show()
-            eventHandler.navigateUp()
+            // Leave only once the pref is written: navigating up cancels this screen's scope,
+            // and a cancelled write would leave developer mode on.
+            scope.launch {
+                writePreference(SettingsKeys.developerMode.name) {
+                    settingsStore.put(SettingsKeys.developerMode, false)
+                }
+                eventHandler.navigateUp()
+            }
         },
         onToggleBreadcrumbs = { value ->
             breadcrumbsPref = value

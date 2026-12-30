@@ -160,15 +160,17 @@ fun SettingsScreenContent(
             title = stringResource(Res.string.help_title),
             summary = stringResource(Res.string.help_summary),
             onClick = { actions.onNavigate(SettingsRoute.HELP) },
-            screenPosition = Position.Top
+            screenPosition = if (state.developerMode) Position.Top else Position.Alone
         )
-        val developerPref = rememberPreference(
+        // Opening the Developer screen turns developer mode on, so the row only shows while it
+        // is on; otherwise disabling it could never stick (#1581).
+        val developerPref = if (state.developerMode) rememberPreference(
             icon = Icons.Outlined.BugReport,
             title = stringResource(Res.string.dev_menu_title),
             summary = stringResource(Res.string.dev_menu_summary),
             onClick = { actions.onNavigate(SettingsRoute.DEVELOPER) },
             screenPosition = Position.Bottom
-        )
+        ) else null
         return remember(
             appearancePref, timelineAlbumsPref, mediaViewerPref, gesturesPref, editorsPref,
             securityPref, generalPref, backupPref, cloudPref, smartPref, helpPref,
@@ -180,7 +182,8 @@ fun SettingsScreenContent(
                 securityPref, generalPref, backupPref,
             ).apply {
                 if (cloudPref != null) add(cloudPref)
-                addAll(listOf(smartPref, helpPref, developerPref))
+                addAll(listOf(smartPref, helpPref))
+                if (developerPref != null) add(developerPref)
             }
         }
     }
