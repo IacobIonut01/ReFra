@@ -14,7 +14,7 @@ import kotlin.uuid.Uuid
 @Serializable
 @Parcelize
 @SerialName("com.dot.gallery.feature_node.domain.model.EncryptedMedia2")
-@Entity(tableName = "encrypted_media", primaryKeys = ["id"])
+@Entity(tableName = "encrypted_media", primaryKeys = ["id", "uuid"])
 data class EncryptedMedia2(
     override val id: Long = 0,
     override val label: String,

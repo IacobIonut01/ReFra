@@ -153,7 +153,7 @@ import com.dot.gallery.data.Converters
         CloudTagEntity::class,
         CloudMediaTagEntity::class
     ],
-    version = 60,
+    version = 61,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
@@ -218,6 +218,7 @@ import com.dot.gallery.data.Converters
         AutoMigration(from = 57, to = 58), // smart_scan_runs.fullRefreshFeatures (per-feature full refresh)
         AutoMigration(from = 58, to = 59), // media_content_hash (exact duplicate detection)
         AutoMigration(from = 59, to = 60), // category_excluded_media (removals from a category, negative feedback)
+        AutoMigration(from = 60, to = 61), // encrypted_media primary key (id, uuid): one item can be in several vaults
     ]
 )
 @ColumnTypeConverters(Converters::class, CloudConverters::class, SmartScanConverters::class)

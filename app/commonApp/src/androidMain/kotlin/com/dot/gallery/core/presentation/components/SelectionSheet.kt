@@ -88,7 +88,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dot.gallery.core.LocalMediaDistributor
+import com.dot.gallery.core.LocalEventHandler
 import com.dot.gallery.core.LocalMediaHandler
+import com.dot.gallery.core.navigate
+import com.dot.gallery.core.presentation.util.Screen
 import com.dot.gallery.core.PendingRemovalScope
 import com.dot.gallery.core.LocalMediaSelector
 import com.dot.gallery.core.Settings
@@ -209,6 +212,7 @@ fun <T : Media> BoxScope.SelectionSheet(
     val isSelectionActive by selector.isSelectionActive.collectAsStateWithLifecycle()
 
     val handler = LocalMediaHandler.current
+    val eventHandler = LocalEventHandler.current
     val distributor = LocalMediaDistributor.current
     val context = LocalContext.current
     val downloadingText = stringResource(Res.string.downloading)
@@ -658,6 +662,9 @@ fun <T : Media> BoxScope.SelectionSheet(
                             logSelectionAction(if (isInVault) "vault_restore" else "vault_hide")
                             if (isInVault) {
                                 scope.launch { vaultRestoreConfirmState.show() }
+                            } else if (vaults.value.vaults.isEmpty()) {
+                                // Like Hide in the viewer: with no vault yet, open vault setup.
+                                eventHandler.navigate(Screen.VaultScreen())
                             } else {
                                 vaultSheetAction = "hide"
                                 scope.launch { vaultSheetState.show() }
