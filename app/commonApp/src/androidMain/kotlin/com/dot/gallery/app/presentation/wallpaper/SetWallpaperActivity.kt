@@ -7,6 +7,7 @@ package com.dot.gallery.app.presentation.wallpaper
 import android.app.WallpaperManager
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
@@ -100,20 +101,27 @@ class SetWallpaperActivity : ComponentActivity() {
 
     private fun forwardToWallpaperCropper(imageUri: Uri) {
         try {
-            val launchIntent = WallpaperManager.getInstance(this)
-                .getCropAndSetWallpaperIntent(imageUri)
-                .apply {
-                    putExtra("mimeType", "image/*")
-                }
+            val launchIntent = try {
+                WallpaperManager.getInstance(this).getCropAndSetWallpaperIntent(imageUri)
+            } catch (e: IllegalArgumentException) {
+                printWarn(
+                    TAG,
+                    "No default wallpaper cropper, trying a preinstalled one",
+                    mapOf("reason" to e.message.orEmpty()),
+                )
+                fallbackCropIntent(imageUri)
+            }
+            if (launchIntent == null) {
+                showWallpaperError()
+                return
+            }
+            launchIntent.putExtra("mimeType", "image/*")
             if (launchIntent.`package`.isNullOrEmpty() && launchIntent.component == null) {
                 printWarn(TAG, "Rejected an unrestricted wallpaper crop intent")
                 showWallpaperError()
                 return
             }
             startActivity(launchIntent)
-        } catch (e: IllegalArgumentException) {
-            printError(TAG, "Could not create the wallpaper crop intent", e)
-            showWallpaperError()
         } catch (e: ActivityNotFoundException) {
             printError(TAG, "No wallpaper cropper is available", e)
             showWallpaperError()
@@ -121,6 +129,31 @@ class SetWallpaperActivity : ComponentActivity() {
             printError(TAG, "The wallpaper cropper rejected the image grant", e)
             showWallpaperError()
         }
+    }
+
+    private fun fallbackCropIntent(imageUri: Uri): Intent? {
+        val intent = Intent(WallpaperManager.ACTION_CROP_AND_SET_WALLPAPER, imageUri)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        val handlers = packageManager.queryIntentActivities(intent, PackageManager.MATCH_DEFAULT_ONLY)
+            .map { info ->
+                val activity = info.activityInfo
+                WallpaperCropper(
+                    packageName = activity.packageName,
+                    className = activity.name,
+                    exported = activity.exported,
+                    preinstalled = activity.applicationInfo.flags and ApplicationInfo.FLAG_SYSTEM != 0,
+                )
+            }
+        val cropper = WallpaperUriPolicy.fallbackCropper(handlers)
+        if (cropper == null) {
+            printError(
+                TAG,
+                "No wallpaper cropper is available",
+                ctx = mapOf("handlers" to handlers.size.toString()),
+            )
+            return null
+        }
+        return intent.setClassName(cropper.packageName, cropper.className)
     }
 
     private fun showWallpaperError() {

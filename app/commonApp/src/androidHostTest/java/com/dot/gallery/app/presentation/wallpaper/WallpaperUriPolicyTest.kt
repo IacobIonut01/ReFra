@@ -1,6 +1,8 @@
 package com.dot.gallery.app.presentation.wallpaper
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -129,6 +131,26 @@ class WallpaperUriPolicyTest {
     }
 
     @Test
+    fun fallbackCropperPicksThePreinstalledOemCropper() {
+        // Motorola has no cropper in the home app or the platform cropper package (#1584).
+        val oemCropper = cropper("com.oem.wallpaper", exported = true, preinstalled = true)
+        val handlers = listOf(
+            cropper("com.thirdparty.walls", exported = true, preinstalled = false),
+            cropper("com.oem.hidden", exported = false, preinstalled = true),
+            oemCropper,
+        )
+
+        assertEquals(oemCropper, WallpaperUriPolicy.fallbackCropper(handlers))
+    }
+
+    @Test
+    fun fallbackCropperNeverForwardsToAThirdPartyApp() {
+        val handlers = listOf(cropper("com.thirdparty.walls", exported = true, preinstalled = false))
+
+        assertNull(WallpaperUriPolicy.fallbackCropper(handlers))
+    }
+
+    @Test
     fun launchTokenIsSingleUseAndBoundToUri() {
         val uri = "content://$OWN_AUTHORITY/shared_cache/media/photo.jpg"
         val token = WallpaperLaunchTokens.issue(uri)
@@ -137,6 +159,9 @@ class WallpaperUriPolicyTest {
         assertTrue(WallpaperLaunchTokens.consume(uri, token))
         assertFalse(WallpaperLaunchTokens.consume(uri, token))
     }
+
+    private fun cropper(packageName: String, exported: Boolean, preinstalled: Boolean) =
+        WallpaperCropper(packageName, "$packageName.Crop", exported, preinstalled)
 
     private companion object {
         const val OWN_AUTHORITY = "com.dot.gallery.media_provider"
