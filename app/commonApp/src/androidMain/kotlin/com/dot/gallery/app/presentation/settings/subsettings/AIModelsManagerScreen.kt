@@ -11,6 +11,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dot.gallery.BuildConfig
+import com.dot.gallery.core.AppIdentity
 import com.dot.gallery.core.LocalEventHandler
 import com.dot.gallery.core.ml.ModelStatus
 import com.dot.gallery.handover.HandoverConfig
@@ -43,7 +44,7 @@ fun AIModelsManagerScreen(
             },
             onOpenTextRecognition = { handler.navigate(Screen.TextRecognitionSettingsScreen()) },
         ),
-        textRecognition = rememberTextRecognitionState(),
+        textRecognition = if (AppIdentity.mlRuntimeIncluded) rememberTextRecognitionState() else null,
     )
 }
 

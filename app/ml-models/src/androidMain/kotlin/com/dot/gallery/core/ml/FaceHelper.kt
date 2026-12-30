@@ -27,7 +27,9 @@ class FaceHelper(
     private val model: FaceModel = FaceModel.DEFAULT,
 ) {
 
-    private val ortEnv: OrtEnvironment = OrtEnvironment.getEnvironment()
+    // Lazy: creating it loads libonnxruntime.so, which offline NoML builds do not ship.
+    // Session setup reaches it only after the model readiness check.
+    private val ortEnv: OrtEnvironment by lazy { OrtEnvironment.getEnvironment() }
 
     private var detectSession: OrtSession? = null
     private var recogSession: OrtSession? = null

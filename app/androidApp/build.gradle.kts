@@ -384,6 +384,11 @@ android {
                 )
             }
         }
+        // Offline NoML drops the ONNX runtime's native library (see the jniLibs exclusion
+        // below), so it also drops the provider that loads it at startup.
+        if (isOffline) {
+            maybeCreate("NoML").manifest.srcFile("src/offlineNoML/AndroidManifest.xml")
+        }
     }
 
     flavorDimensions += listOf("abi", "ml")
@@ -401,10 +406,14 @@ android {
         create("WithML") {
             dimension = "ml"
             buildConfigField("Boolean", "ML_MODELS_BUNDLED", "true")
+            buildConfigField("Boolean", "ML_RUNTIME_INCLUDED", "true")
         }
         create("NoML") {
             dimension = "ml"
             buildConfigField("Boolean", "ML_MODELS_BUNDLED", "false")
+            // Offline NoML can neither download nor bundle models, so it ships without
+            // the ONNX runtime (see the jniLibs exclusion below).
+            buildConfigField("Boolean", "ML_RUNTIME_INCLUDED", "${!isOffline}")
         }
     }
 
@@ -627,4 +636,10 @@ val mergeComposeResAssets by tasks.registering(MergeComposeResAssetsTask::class)
 }
 androidComponents.onVariants { variant ->
     variant.sources.assets?.addGeneratedSourceDirectory(mergeComposeResAssets) { it.output }
+    // libonnxruntime.so is 23-38 MB per ABI and only runs models, which an offline NoML
+    // build can never obtain. The Java API classes stay so ML code still links; the app
+    // gates every path that would load the native library on ML_RUNTIME_INCLUDED.
+    if (isOffline && ("ml" to "NoML") in variant.productFlavors) {
+        variant.packaging.jniLibs.excludes.addAll("**/libonnxruntime.so", "**/libonnxruntime4j_jni.so")
+    }
 }

@@ -20,6 +20,13 @@ object AppIdentity {
     var mlModelsBundled: Boolean = false
 
     /**
+     * Mirrors the app's per-flavor `BuildConfig.ML_RUNTIME_INCLUDED` flag. False in builds that
+     * ship without the ONNX runtime's native library (offline NoML): no model or OCR pack may be
+     * reported as usable there, because loading one would fail to link the runtime.
+     */
+    var mlRuntimeIncluded: Boolean = true
+
+    /**
      * Set from [isReleaseBuildType] of `BuildConfig.BUILD_TYPE` so module code can
      * gate debug-only instrumentation without seeing BuildConfig.
      */

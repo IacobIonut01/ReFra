@@ -8,6 +8,7 @@ package com.dot.gallery.app.presentation.settings.subsettings
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.dot.gallery.core.AppIdentity
 import com.dot.gallery.core.LocalEventHandler
 import com.dot.gallery.core.navigate
 import com.dot.gallery.core.smart.SmartScanPlan
@@ -109,6 +110,6 @@ fun SettingsSmartFeaturesScreen(
             },
             onOpenTextRecognition = { handler.navigate(Screen.TextRecognitionSettingsScreen()) },
         ),
-        textRecognition = rememberTextRecognitionState(),
+        textRecognition = if (AppIdentity.mlRuntimeIncluded) rememberTextRecognitionState() else null,
     )
 }

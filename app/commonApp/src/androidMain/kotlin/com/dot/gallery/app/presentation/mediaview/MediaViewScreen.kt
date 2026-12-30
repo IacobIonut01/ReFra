@@ -175,6 +175,7 @@ import com.composables.core.SheetDetent.Companion.FullyExpanded
 import com.composables.core.rememberBottomSheetState
 import com.composeunstyled.LocalTextStyle
 import com.dot.gallery.cloud.core.CloudRuntimeSettings
+import com.dot.gallery.core.AppIdentity
 import com.dot.gallery.core.LocalEventHandler
 import com.dot.gallery.core.LocalMediaDistributor
 import com.dot.gallery.core.Settings
@@ -991,8 +992,10 @@ fun <T : Media> MediaViewScreen(
     }
     // Codes in photos: one controller per viewer screen, null while the setting is off.
     val insightController = rememberViewerInsightController()
-    // Text in photos: null while off, without a ready pack, or without the app graph (previews).
+    // Text in photos: null while off, without a ready pack, without the app graph (previews), or in
+    // builds without the ONNX runtime.
     val ocrRuntime = remember {
+        if (!AppIdentity.mlRuntimeIncluded) return@remember null
         runCatching { WorkComponentHolder.component.let { OcrRuntime(it.ocrPackStore, it.ppOcrV5Engine, it.ocrRepository) } }
             .onFailure { printWarn("insight.ocr", "No OCR runtime for the viewer", mapOf("error" to it.toString())) }
             .getOrNull()

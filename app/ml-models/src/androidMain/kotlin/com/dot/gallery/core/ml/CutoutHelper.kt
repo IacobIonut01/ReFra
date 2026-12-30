@@ -83,7 +83,9 @@ object CutoutHelper {
         private val media: Media?,
         private val modelManager: ModelManager
     ) {
-        private var env: OrtEnvironment = OrtEnvironment.getEnvironment()
+        // Lazy: creating it loads libonnxruntime.so, which offline NoML builds do not ship.
+        // initAndRunEncoder reaches it only after the model readiness check.
+        private val env: OrtEnvironment by lazy { OrtEnvironment.getEnvironment() }
         private var encoderSession: OrtSession? = null
         private var decoderSession: OrtSession? = null
 

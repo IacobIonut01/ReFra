@@ -14,6 +14,7 @@ import androidx.compose.material.icons.automirrored.outlined.MergeType
 import androidx.compose.material.icons.automirrored.outlined.RotateRight
 import androidx.compose.material.icons.automirrored.outlined.ViewQuilt
 import androidx.compose.material.icons.outlined.AddPhotoAlternate
+import com.dot.gallery.core.AppIdentity
 import com.dot.gallery.feature.help.generated.resources.help_tip_view_codes_title
 import com.dot.gallery.feature.help.generated.resources.help_tip_view_codes_subtitle
 import com.dot.gallery.feature.help.generated.resources.help_tip_view_codes_p1_title
@@ -1512,9 +1513,9 @@ import com.dot.gallery.feature.help.generated.resources.help_tip_widget_styles_t
 
 object HelpRepository {
 
-    fun getAllTips(): List<HelpTip> = ALL_TIPS
-    fun getTipsByCategory(category: HelpCategory): List<HelpTip> = ALL_TIPS.filter { it.category == category }
-    fun getTip(id: String): HelpTip? = ALL_TIPS.find { it.id == id }
+    fun getAllTips(): List<HelpTip> = availableTips
+    fun getTipsByCategory(category: HelpCategory): List<HelpTip> = availableTips.filter { it.category == category }
+    fun getTip(id: String): HelpTip? = availableTips.find { it.id == id }
     fun getFeaturedTips(): List<HelpTip> = listOf("search_ai", "ai_categories").mapNotNull { getTip(it) }
 
     fun getGetStartedCategories() = listOf(
@@ -2653,6 +2654,11 @@ object HelpRepository {
         FAV_TRASH_TIPS + LOCATION_TIPS + METADATA_TIPS +
         SETTINGS_APPEARANCE_TIPS + SETTINGS_GENERAL_TIPS + SETTINGS_NAV_TIPS + SETTINGS_SMART_TIPS +
         SETTINGS_SECURITY_TIPS + GESTURE_TIPS + SELECTION_TIPS + ACCESSIBILITY_TIPS
+
+    // Text recognition runs on the ONNX runtime, which offline NoML builds do not ship.
+    private val availableTips: List<HelpTip>
+        get() = if (AppIdentity.mlRuntimeIncluded) ALL_TIPS
+        else ALL_TIPS.filter { it.deepLink != HelpRoute.Target.TEXT_RECOGNITION }
 
     // endregion
 }

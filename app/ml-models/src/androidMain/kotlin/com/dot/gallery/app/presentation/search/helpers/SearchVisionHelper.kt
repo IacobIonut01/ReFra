@@ -73,7 +73,9 @@ class SearchVisionHelper(private val modelManager: ModelManager) {
         }
     }
 
-    private val ortEnv = OrtEnvironment.getEnvironment()
+    // Lazy: creating it loads libonnxruntime.so, which offline NoML builds do not ship.
+    // Session setup reaches it only after the model readiness check.
+    private val ortEnv: OrtEnvironment by lazy { OrtEnvironment.getEnvironment() }
 
     /** Lazily resolved so only the active engine's tokenizer pays the parse cost. */
     private val clipTokenizer by lazy {

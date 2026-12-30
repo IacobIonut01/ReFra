@@ -126,13 +126,15 @@ fun AiModelsManagerContent(
 fun LazyListScope.intelligenceHubItems(
     state: AiModelsManagerState,
     actions: AiModelsManagerActions,
-    /** Text recognition's state for its row; null leaves the row out (previews). */
+    /** Text recognition's state for its row; null leaves the row out (previews, no ONNX runtime). */
     textRecognition: TextRecognitionState?,
 ) {
-    // Builds that can neither download nor bundle models still read text: language packs can be
-    // added from files. There the hub lists text recognition alone, without the model summary.
+    // Builds that can neither download nor bundle models but have the runtime still read text:
+    // language packs can be added from files. There the hub lists text recognition alone, without
+    // the model summary. With nothing to list, the hub adds no items at all.
     val features = if (state.canInstallModels) IntelligenceFeature.entries else emptyList()
     val rowCount = features.size + if (textRecognition != null) 1 else 0
+    if (rowCount == 0) return
     if (state.canInstallModels) {
         item(key = "hub_summary") {
             // Same gap a settings group leaves above the next header.

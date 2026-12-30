@@ -10,6 +10,7 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.DocumentsContract
 import android.provider.OpenableColumns
+import com.dot.gallery.core.AppIdentity
 import com.dot.gallery.core.logging.printInfo
 import com.dot.gallery.core.logging.printWarn
 import com.dot.gallery.core.ocr.catalog.OcrCatalogModel
@@ -179,6 +180,9 @@ class OcrPackStore(context: Context) : OcrModelSource {
     }
 
     private fun computeState(pack: OcrCatalogPack): OcrPackState {
+        // Without the ONNX runtime no pack can run, so none may count as ready: the viewer, the
+        // indexer and the settings switch all start recognition only for ready packs.
+        if (!AppIdentity.mlRuntimeIncluded) return OcrPackState.NotInstalled
         val availability = dependencies.resolvePack(pack.id).map { model ->
             val link = links[model.id]
             when {

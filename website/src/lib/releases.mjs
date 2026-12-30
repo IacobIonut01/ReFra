@@ -21,7 +21,7 @@ export const ARCHITECTURES = [
 ];
 export const VARIANTS = [
   { id: 'standard', title: 'Standard', description: 'Maps, cloud providers, and online features. Download AI models when you need them.', detail: 'No models bundled' },
-  { id: 'offline', title: 'Offline', description: 'No network access, maps, or cloud providers. AI models cannot be downloaded after installation.', detail: 'No models bundled' },
+  { id: 'offline', title: 'Offline', description: 'No network access, maps, or cloud providers. No AI features or text recognition; choose Offline with AI for those.', detail: 'No models bundled' },
   { id: 'offline-ml', title: 'Offline with AI', description: 'The offline build with bundled models for on-device AI features.', detail: 'Models included' },
   { id: 'standard-ml', title: 'Standard with AI', description: 'Online features with bundled AI models.', detail: 'Models included' },
 ];

@@ -250,6 +250,9 @@ class ModelManager @Inject constructor(
                 printWarning("ModelManager: failed to read face model pref: ${it.message}")
                 FaceModel.DEFAULT
             }
+            if (!AppIdentity.mlRuntimeIncluded) {
+                printInfo("ModelManager: this build has no ONNX runtime, every model group stays unavailable")
+            }
             if (AppIdentity.mlModelsBundled) {
                 ModelGroup.entries.filter { it.bundled }.forEach { group ->
                     if (group !in removedGroups && !checkModelsPresent(group)) {
@@ -303,9 +306,11 @@ class ModelManager @Inject constructor(
     }
 
     /**
-     * Check if all model files for [group] are present and non-empty.
+     * Check if all model files for [group] are present and non-empty. Always false in a build
+     * without the ONNX runtime: files an earlier install downloaded stay on disk but cannot be run.
      */
     fun checkModelsPresent(group: ModelGroup): Boolean {
+        if (!AppIdentity.mlRuntimeIncluded) return false
         val signature = group.files.joinToString(":") { fileName ->
             val file = getDestinationFile(fileName)
             "$fileName:${file.length()}:${file.lastModified()}"

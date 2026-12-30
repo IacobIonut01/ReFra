@@ -250,6 +250,7 @@ class GalleryApp : Application(), SingletonSketch.Factory, ComponentOwner {
         StaticMapDefaults.apiKey = BuildConfig.CARTO_BASEMAP_KEY
         AppIdentity.allowAllFilesAccess = BuildConfig.ALLOW_ALL_FILES_ACCESS
         AppIdentity.mlModelsBundled = BuildConfig.ML_MODELS_BUNDLED
+        AppIdentity.mlRuntimeIncluded = AppBuildConfig.ML_RUNTIME_INCLUDED
         AppIdentity.isReleaseBuild = AppIdentity.isReleaseBuildType(BuildConfig.BUILD_TYPE)
         AppIdentity.contentAuthority = BuildConfig.CONTENT_AUTHORITY
         AppIdentity.versionName = BuildConfig.VERSION_NAME
