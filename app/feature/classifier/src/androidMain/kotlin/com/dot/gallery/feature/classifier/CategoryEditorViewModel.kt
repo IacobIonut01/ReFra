@@ -12,6 +12,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.dot.gallery.core.Constants
 import com.dot.gallery.core.Settings
+import com.dot.gallery.core.logging.printError
 import com.dot.gallery.domain.model.Category
 import com.dot.gallery.domain.model.ImageEmbedding
 import com.dot.gallery.domain.model.MediaState
@@ -20,6 +21,7 @@ import com.dot.gallery.feature.classifier.ui.search.SearchHelper
 import com.dot.gallery.domain.date.SystemDateFormatField
 import com.dot.gallery.core.presentation.util.resolvedDateFormat
 import com.dot.gallery.data.entity.SmartScanFeature
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -139,7 +141,15 @@ class CategoryEditorViewModel @Inject constructor(
 
     private fun loadData() {
         viewModelScope.launch(Dispatchers.IO) {
-            imageEmbeddings = repository.getImageEmbeddings().first()
+            // Shares the distributor's rows; a query of its own would hold a second copy of every vector.
+            imageEmbeddings = try {
+                distributor.imageEmbeddingsSnapshot()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                printError("ml.categories", "category editor could not load the photo index", e)
+                emptyList()
+            }
             // The complete timeline: repository.getMedia() only yields the newest startup slice.
             allMediaList = distributor.timelineMediaFlow.first { !it.isLoading }.media
             _allMedia.value = allMediaList

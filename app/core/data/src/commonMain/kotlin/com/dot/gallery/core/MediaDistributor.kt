@@ -116,6 +116,12 @@ interface MediaDistributor {
      */
     val imageEmbeddingsFlow: StateFlow<List<ImageEmbedding>>
 
+    /**
+     * The current rows of [imageEmbeddingsFlow], read on demand even while nothing collects it. The rows are the
+     * ones that flow shares, so a caller never holds a second copy of the index.
+     */
+    suspend fun imageEmbeddingsSnapshot(): List<ImageEmbedding> = imageEmbeddingsFlow.value
+
 
     fun locationBasedMedia(
         gpsLocationNameCity: String,
