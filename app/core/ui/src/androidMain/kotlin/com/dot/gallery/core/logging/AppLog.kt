@@ -21,6 +21,7 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import java.io.BufferedWriter
 import java.io.File
+import java.io.FileOutputStream
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -109,6 +110,9 @@ object AppLog {
 
     private val crumbLock = Any()
     private val crumbs = ArrayDeque<Breadcrumb>()
+
+    private val crashLock = Any()
+    private var crashFile: File? = null
 
     private val preInitLock = Any()
     private val preInitBuffer = ArrayDeque<LogEntry>()
@@ -324,6 +328,7 @@ object AppLog {
 
     private fun crashEntryFor(file: File): LogEntry? = runCatching {
         val text = file.readText(Charsets.UTF_8)
+        if (text.isBlank()) return@runCatching null
         val firstTrace = text.lineSequence()
             .firstOrNull { it.contains("Exception") || it.contains("Error") }
             ?: "Uncaught exception"
@@ -370,37 +375,55 @@ object AppLog {
 
     // --- Crash lifecycle ---
 
-    /** Synchronous crash write for [CrashCapture]. No coroutines — the process is dying. */
+    /**
+     * Synchronous crash write for [CrashCapture]. No coroutines — the process is dying.
+     * Every uncaught exception of the process goes to one file: a thread that crashes while
+     * another is writing waits, so its handler cannot kill the process mid-write, then
+     * appends its trace. A write that left nothing on disk deletes the empty file.
+     */
     fun writeCrashSync(thread: Thread, throwable: Throwable) {
         if (!enabled || !initialized) return
-        runCatching {
-            val file = File(logsDir, "$CRASH_PREFIX${System.currentTimeMillis()}.log")
-            file.bufferedWriter(Charsets.UTF_8).use { w ->
-                w.appendLine("ReFra ${AppIdentity.versionName} (${AppIdentity.versionCode})")
-                w.appendLine("Thread: ${thread.name}")
-                w.appendLine("Screen: ${currentScreen ?: "unknown"}")
-                w.appendLine()
-                w.appendLine(LogSanitizer.sanitize(throwable.stackTraceToString()))
-                w.appendLine()
-                w.appendLine("--- breadcrumbs ---")
-                snapshotCrumbs().forEach { c ->
-                    w.appendLine("${c.ts} ${c.label} ${c.ctx.orEmpty()}")
-                }
-                w.appendLine("--- recent entries ---")
-                recentEntries.value.takeLast(50).forEach { e ->
-                    runCatching { w.appendLine(e.toJson(json)) }
+        synchronized(crashLock) {
+            val first = crashFile == null
+            val file = crashFile ?: File(logsDir, "$CRASH_PREFIX${System.currentTimeMillis()}.log")
+            runCatching {
+                val trace = runCatching { throwable.stackTraceToString() }.getOrElse { throwable.toString() }
+                FileOutputStream(file, !first).bufferedWriter(Charsets.UTF_8).use { w ->
+                    if (first) {
+                        w.appendLine("ReFra ${AppIdentity.versionName} (${AppIdentity.versionCode})")
+                    } else {
+                        w.appendLine()
+                        w.appendLine("--- also uncaught ---")
+                    }
+                    w.appendLine("Thread: ${thread.name}")
+                    w.appendLine("Screen: ${currentScreen ?: "unknown"}")
+                    w.appendLine()
+                    w.appendLine(LogSanitizer.sanitize(trace))
+                    if (first) {
+                        w.appendLine()
+                        w.appendLine("--- breadcrumbs ---")
+                        snapshotCrumbs().forEach { c ->
+                            w.appendLine("${c.ts} ${c.label} ${c.ctx.orEmpty()}")
+                        }
+                        w.appendLine("--- recent entries ---")
+                        recentEntries.value.takeLast(50).forEach { e ->
+                            runCatching { w.appendLine(e.toJson(json)) }
+                        }
+                    }
                 }
             }
+            if (file.length() == 0L) file.delete()
+            crashFile = file.takeIf { it.exists() }
         }
     }
 
-    /** Newest crash file the user hasn't been nudged about yet (no `.seen` sidecar). */
+    /** Newest readable crash file the user hasn't been nudged about yet (no `.seen` sidecar). */
     fun unseenCrash(): File? =
-        crashFiles().firstOrNull { !File(logsDir, it.name + SEEN_SUFFIX).exists() }
+        crashFiles().firstOrNull { !File(logsDir, it.name + SEEN_SUFFIX).exists() && crashEntryFor(it) != null }
 
-    /** Newest crash file not yet reported upstream (no `.reported` sidecar). */
+    /** Newest readable crash file not yet reported upstream (no `.reported` sidecar). */
     fun unreportedCrash(): File? =
-        crashFiles().firstOrNull { !File(logsDir, it.name + REPORTED_SUFFIX).exists() }
+        crashFiles().firstOrNull { !File(logsDir, it.name + REPORTED_SUFFIX).exists() && crashEntryFor(it) != null }
 
     fun markCrashSeen(file: File) {
         runCatching { File(logsDir, file.name + SEEN_SUFFIX).createNewFile() }
@@ -464,6 +487,7 @@ object AppLog {
         breadcrumbsEnabled = true
         currentScreen = null
         sessionFile = null
+        crashFile = null
         _recentEntries.value = emptyList()
         synchronized(crumbLock) { crumbs.clear() }
         synchronized(preInitLock) { preInitBuffer.clear() }
@@ -478,7 +502,7 @@ object AppLog {
 
             val crashes = crashFiles()
             crashes.drop(MAX_CRASH_FILES).forEach { it.delete() }
-            crashes.filter { now - it.lastModified() > MAX_CRASH_AGE_MS }.forEach { it.delete() }
+            crashes.filter { now - it.lastModified() > MAX_CRASH_AGE_MS || it.length() == 0L }.forEach { it.delete() }
 
             var total = logsDir.listFiles()?.sumOf { it.length() } ?: 0L
             for (file in sessionFiles().sortedBy { it.name }) {

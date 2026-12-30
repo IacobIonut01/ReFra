@@ -14,6 +14,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import java.io.File
+import java.io.PrintWriter
 import java.nio.file.Files
 import com.dot.gallery.core.logging.AreaGroup
 import com.dot.gallery.core.logging.LogEntry
@@ -160,6 +161,48 @@ class AppLogTest {
     }
 
     @Test
+    fun `uncaught exceptions on several threads share one crash file`() {
+        // #1653: an OOM and the SQLiteException it caused 31 ms later wrote two crash
+        // files, one of them blank, and the blank one was offered as its own report.
+        AppLog.setEnabled(true)
+        AppLog.writeCrashSync(Thread("first"), OutOfMemoryError("heap exhausted"))
+        Thread.sleep(5)
+        AppLog.writeCrashSync(Thread("second"), IllegalStateException("cursor window"))
+        val file = AppLog.crashFiles().single()
+        val text = file.readText()
+        assertTrue(text.contains("OutOfMemoryError: heap exhausted"))
+        assertTrue(text.contains("Thread: second"))
+        assertTrue(text.contains("IllegalStateException: cursor window"))
+        assertTrue(AppLog.crashEntryForFile(file)!!.message.contains("OutOfMemoryError"))
+    }
+
+    @Test
+    fun `a crash whose trace cannot be rendered still records the exception`() {
+        AppLog.setEnabled(true)
+        AppLog.writeCrashSync(Thread.currentThread(), UnprintableException())
+        val crash = AppLog.unseenCrash()
+        assertNotNull(crash)
+        assertTrue(AppLog.crashEntryForFile(crash!!)!!.message.contains("UnprintableException: no trace"))
+    }
+
+    @Test
+    fun `blank crash files are never offered for reporting`() {
+        AppLog.setEnabled(true)
+        File(dir, "crash-1798621486150.log").createNewFile()
+        assertNull(AppLog.unseenCrash())
+        assertNull(AppLog.unreportedCrash())
+        assertTrue(AppLog.readEntries().none { it.logLevel == LogLevel.CRASH })
+    }
+
+    @Test
+    fun `blank crash files are pruned on init`() {
+        val blank = File(dir, "crash-1798621486150.log").apply { createNewFile() }
+        AppLog.resetForTests()
+        AppLog.initDir(dir)
+        assertFalse(blank.exists())
+    }
+
+    @Test
     fun `clear logs deletes files and keeps logging`() {
         AppLog.setEnabled(true)
         AppLog.log(LogLevel.ERROR, "t", "before clear")
@@ -182,5 +225,11 @@ class AppLogTest {
         assertTrue(stats.sessionCount >= 1)
         assertTrue(stats.totalBytes > 0)
         assertFalse(stats.unreportedCrash)
+    }
+}
+
+private class UnprintableException : IllegalStateException("no trace") {
+    override fun printStackTrace(s: PrintWriter) {
+        throw OutOfMemoryError("trace")
     }
 }
