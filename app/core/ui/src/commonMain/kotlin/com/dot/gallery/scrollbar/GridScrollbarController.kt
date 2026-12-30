@@ -119,24 +119,15 @@ internal fun rememberGridScrollbarController(
         }
     }
 
-    fun offsetCorrection(top: Float): Float {
-        val topRealMax = (1f - thumbSizeNormalizedReal.value).coerceIn(0f, 1f)
-        if (thumbSizeNormalizedReal.value >= thumbMinLengthUpdated.value) {
-            return if (reverseLayout.value) topRealMax - top else top
-        }
-        val topMax = 1f - thumbMinLengthUpdated.value
-        return if (reverseLayout.value) {
-            (topRealMax - top) * topMax / topRealMax
-        } else {
-            top * topMax / topRealMax
-        }
-    }
-
+    // The thumb's travel (the track minus its length) spans the whole scroll range, so the first
+    // and last rows put it at the track's ends even when its length differs from the visible share.
     val layoutThumbOffsetNormalized = remember {
         derivedStateOf {
             state.layoutInfo.let {
                 if (it.totalItemsCount == 0 || it.visibleItemsInfo.isEmpty()) return@let 0f
-                offsetCorrection(visibleStartProgress.value / it.totalItemsCount)
+                val start = visibleStartProgress.value
+                val travel = scrollbarTravel(start, start + thumbSizeNormalizedReal.value * it.totalItemsCount, it.totalItemsCount)
+                (if (reverseLayout.value) 1f - travel else travel) * (1f - thumbSizeNormalized.value).coerceAtLeast(0f)
             }
         }
     }
@@ -175,7 +166,6 @@ internal fun rememberGridScrollbarController(
             dragTargetIndex = dragTargetIndex,
             selectionMode = selectionModeUpdated,
             realFirstVisibleItem = realFirstVisibleItem,
-            thumbMinLength = thumbMinLengthUpdated,
             reverseLayout = reverseLayout,
             nElementsMainAxis = nElementsMainAxis,
             snapIndices = snapIndicesUpdated,
@@ -198,7 +188,6 @@ internal class GridScrollbarController(
     private val dragTargetIndex: MutableIntState,
     private val selectionMode: State<ScrollbarSelectionMode>,
     private val realFirstVisibleItem: State<LazyGridItemInfo?>,
-    private val thumbMinLength: State<Float>,
     private val reverseLayout: State<Boolean>,
     private val nElementsMainAxis: State<Int>,
     private val snapIndices: State<IntArray>,
@@ -291,9 +280,10 @@ internal class GridScrollbarController(
         if (totalItems == 0) return
         // The inverse of the thumb's item-space progress, so letting go leaves the thumb where
         // the finger put it instead of jumping to a differently computed position.
-        val exactIndex = (offsetCorrectionInverse(dragOffset.floatValue) * totalItems)
-            .coerceIn(0f, (totalItems - 1).toFloat())
-        val continuousIndex = floor(exactIndex).toInt()
+        val travelLength = 1f - thumbSizeNormalized.value
+        val travel = if (travelLength > 0f) dragOffset.floatValue / travelLength else 0f
+        val progress = scrollbarTargetProgress(travel, totalItems, visibleSpan())
+        val continuousIndex = floor(progress).toInt().coerceIn(0, totalItems - 1)
 
         // The grid follows the thumb continuously; month starts only mark where a haptic tick
         // fires, once each time the thumb crosses into a different month.
@@ -306,7 +296,7 @@ internal class GridScrollbarController(
         }
 
         dragTargetIndex.intValue = continuousIndex
-        scrollTarget.value = GridScrollTarget(progress = exactIndex)
+        scrollTarget.value = GridScrollTarget(progress = progress)
     }
 
     /** Greatest month-start index that is &lt;= [target] (the month the thumb currently points at). */
@@ -331,12 +321,5 @@ internal class GridScrollbarController(
     private fun setDragOffset(value: Float) {
         val maxValue = (1f - thumbSizeNormalized.value).coerceAtLeast(0f)
         dragOffset.floatValue = value.coerceIn(0f, maxValue)
-    }
-
-    private fun offsetCorrectionInverse(top: Float): Float {
-        if (thumbSizeNormalizedReal.value >= thumbMinLength.value) return top
-        val topRealMax = 1f - thumbSizeNormalizedReal.value
-        val topMax = 1f - thumbMinLength.value
-        return top * topRealMax / topMax
     }
 }

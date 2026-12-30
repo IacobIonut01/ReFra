@@ -8,6 +8,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 import com.dot.gallery.core.ui.components.settings
 import com.dot.gallery.scrollbar.ScrollbarSelectionActionable
+import com.dot.gallery.scrollbar.ScrollbarSelectionMode
 
 
 
@@ -28,9 +29,13 @@ class MosaicGridBoundsTest {
     fun `timeline scrollbar remains available after scrolling stops`() {
         val settings = timelineScrollbarSettings(enabled = true)
 
-        assertEquals(2_000, settings.hideDelayMillis)
-        assertEquals(24.dp, settings.indicatorOffset)
+        assertEquals(3_000, settings.hideDelayMillis)
+        assertEquals(48.dp, settings.indicatorOffset)
         assertEquals(48.dp, settings.hideDisplacement)
+        // The handle is the thumb, and its grab target is at least 48 dp each way.
+        assertEquals(48.dp, settings.thumbThickness)
+        assertEquals(56.dp, settings.thumbLength)
+        assertEquals(ScrollbarSelectionMode.Thumb, settings.selectionMode)
         assertEquals(ScrollbarSelectionActionable.WhenVisible, settings.selectionActionable)
     }
 

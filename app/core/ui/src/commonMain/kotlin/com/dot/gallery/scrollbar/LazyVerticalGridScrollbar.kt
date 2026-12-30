@@ -15,6 +15,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.isSpecified
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
@@ -69,11 +70,13 @@ fun InternalLazyVerticalGridScrollbar(
     onSnap: (Int) -> Unit = {},
     onDraggingChanged: (Boolean) -> Unit = {},
     indicatorContent: (@Composable (index: Int, isThumbSelected: Boolean) -> Unit)? = null,
-) {
+) = BoxWithConstraints(modifier) {
+    val maxLengthPixels = constraints.maxHeight.toFloat()
+    val fixedLength = if (settings.thumbLength.isSpecified) (settings.thumbLength / maxHeight).coerceIn(0f, 1f) else null
     val controller = rememberGridScrollbarController(
         state = state,
-        thumbMinLength = settings.thumbMinLength,
-        thumbMaxLength = settings.thumbMaxLength,
+        thumbMinLength = fixedLength ?: settings.thumbMinLength,
+        thumbMaxLength = fixedLength ?: settings.thumbMaxLength,
         alwaysShowScrollBar = settings.alwaysShowScrollbar,
         selectionMode = settings.selectionMode,
         snapIndices = snapIndices,
@@ -90,14 +93,19 @@ fun InternalLazyVerticalGridScrollbar(
             .collectLatest { target ->
                 // Close targets are reached with a relative pixel scroll measured from the real
                 // layout, so a drag moves the grid steadily even where headers and mosaic tiles
-                // make rows uneven. Only a far jump (a fast flick of the thumb) goes by index.
+                // make rows uneven. Only a far jump (a fast flick of the thumb) goes by index, and so
+                // do the track's ends: an estimate from the rows in view stops short of the first or
+                // last row where those months are sparser than the ones on screen.
                 val delta = target.progress - controller.currentProgress()
                 val span = controller.visibleSpan()
+                val total = state.layoutInfo.totalItemsCount
                 val viewport = state.layoutInfo.let { it.viewportEndOffset - it.viewportStartOffset }
-                if (span > 0f && viewport > 0 && abs(delta) <= span * FarJumpViewports) {
-                    state.scrollBy(delta * viewport / span)
-                } else {
-                    state.scrollToItem(floor(target.progress).toInt().coerceAtLeast(0))
+                when {
+                    target.progress <= 0f -> state.scrollToItem(0)
+                    target.progress >= total -> state.scrollToItem(total - 1)
+                    span > 0f && viewport > 0 && abs(delta) <= span * FarJumpViewports ->
+                        state.scrollBy(delta * viewport / span)
+                    else -> state.scrollToItem(floor(target.progress).toInt().coerceAtLeast(0))
                 }
             }
     }
@@ -114,30 +122,30 @@ fun InternalLazyVerticalGridScrollbar(
         onDraggingChanged(isSelected)
     }
 
-    BoxWithConstraints(modifier) {
-        val maxLengthPixels = constraints.maxHeight.toFloat()
-
-        VerticalScrollbarLayout(
-            thumbSizeNormalized = { controller.thumbSizeNormalized.value },
-            thumbOffsetNormalized = { controller.thumbOffsetNormalized.value },
-            thumbIsInAction = thumbIsInAction,
-            thumbIsSelected = isSelected,
-            settings = settings,
-            indicator = indicatorContent?.let {
-                { it(controller.indicatorValue(), isSelected) }
+    VerticalScrollbarLayout(
+        thumbSizeNormalized = { controller.thumbSizeNormalized.value },
+        thumbOffsetNormalized = { controller.thumbOffsetNormalized.value },
+        thumbIsInAction = thumbIsInAction,
+        thumbIsSelected = isSelected,
+        settings = settings,
+        indicator = indicatorContent?.let {
+            { it(controller.indicatorValue(), isSelected) }
+        },
+        draggableModifier = Modifier.draggable(
+            state = rememberDraggableState { deltaPixels ->
+                controller.onDraggableState(deltaPixels, maxLengthPixels)
             },
-            draggableModifier = Modifier.draggable(
-                state = rememberDraggableState { deltaPixels ->
-                    controller.onDraggableState(deltaPixels, maxLengthPixels)
-                },
-                orientation = Orientation.Vertical,
-                enabled = settings.selectionMode != ScrollbarSelectionMode.Disabled,
-                startDragImmediately = true,
-                onDragStarted = { offset ->
-                    controller.onDragStarted(offset.y, maxLengthPixels)
-                },
-                onDragStopped = { controller.onDragStopped() }
-            )
+            orientation = Orientation.Vertical,
+            enabled = settings.selectionMode != ScrollbarSelectionMode.Disabled,
+            startDragImmediately = true,
+            onDragStarted = { offset ->
+                // In Thumb mode the hit area is the thumb itself, so every grab lands on it.
+                val y = if (settings.selectionMode == ScrollbarSelectionMode.Thumb) {
+                    (controller.thumbOffsetNormalized.value + controller.thumbSizeNormalized.value / 2f) * maxLengthPixels
+                } else offset.y
+                controller.onDragStarted(y, maxLengthPixels)
+            },
+            onDragStopped = { controller.onDragStopped() }
         )
-    }
+    )
 }

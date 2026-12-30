@@ -116,11 +116,11 @@ class TimelineScrollerMotionTest {
         .copy(alwaysShowScrollbar = true)
 
     /**
-     * The x centre of the thumb's draggable strip: right-most [thumbThickness] (24 dp).
+     * The x centre of the thumb's draggable strip: right-most [thumbThickness] (48 dp).
      * Must be called inside the injection scope where `width` is bound.
      */
     private val androidx.compose.ui.test.TouchInjectionScope.stripX: Float
-        get() = (width - with(rule.density) { 12.dp.roundToPx() }).toFloat()
+        get() = (width - with(rule.density) { 24.dp.roundToPx() }).toFloat()
 
     /**
      * Grab the thumb at ~5% of the track and drag it [fraction] further down in [steps] moves.

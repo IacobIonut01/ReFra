@@ -29,7 +29,9 @@ import kotlinx.coroutines.delay
 
 /**
  * Pure layout for the vertical scrollbar: a thumb, an optional indicator anchored to the
- * thumb centre, and a full-height draggable hit-area. All values are normalised [0f, 1f].
+ * thumb centre, and a draggable hit-area: the thumb itself in [ScrollbarSelectionMode.Thumb], so
+ * the rest of the track passes touches to the content, else the full height. All values are
+ * normalised [0f, 1f].
  *
  * [thumbSizeNormalized] and [thumbOffsetNormalized] are passed as lambdas and read inside the
  * measure/placement phase on purpose: they change every scroll frame, so reading them here
@@ -134,7 +136,10 @@ internal fun VerticalScrollbarLayout(
                 constraints.copy(minHeight = thumbHeight, maxHeight = thumbHeight)
             )
             val placeableIndicator = measurables[1].measure(constraints)
-            val placeableScrollbarArea = measurables[2].measure(constraints)
+            val thumbOnly = settings.selectionMode == ScrollbarSelectionMode.Thumb
+            val placeableScrollbarArea = measurables[2].measure(
+                if (thumbOnly) constraints.copy(minHeight = thumbHeight, maxHeight = thumbHeight) else constraints
+            )
             layout(constraints.minWidth, constraints.minHeight) {
                 // Read thumb offset in the placement phase (state read -> re-place, not recompose).
                 val offset = (constraints.maxHeight.toFloat() * thumbOffsetNormalized()).toInt()
@@ -166,7 +171,7 @@ internal fun VerticalScrollbarLayout(
                         ScrollbarLayoutSide.Start -> 0
                         ScrollbarLayoutSide.End -> constraints.maxWidth - placeableScrollbarArea.width
                     },
-                    y = 0
+                    y = if (thumbOnly) offset else 0
                 )
             }
         }

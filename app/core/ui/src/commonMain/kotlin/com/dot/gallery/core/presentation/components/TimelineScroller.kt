@@ -256,13 +256,19 @@ fun timelineScrollbarSettings(enabled: Boolean): ScrollbarSettings =
         selectionMode = ScrollbarSelectionMode.Thumb,
         selectionActionable = ScrollbarSelectionActionable.WhenVisible,
         scrollbarPadding = 0.dp,
-        indicatorOffset = 24.dp,
-        thumbThickness = 24.dp,
+        // The handle is the thumb: it travels the whole track and the whole handle (at least
+        // 48 dp each way) is the grab target.
+        indicatorOffset = 48.dp,
+        thumbThickness = 48.dp,
+        thumbLength = ScrollerHandleHeight,
         thumbUnselectedColor = Color.Transparent,
         thumbSelectedColor = Color.Transparent,
-        hideDelayMillis = 2_000,
+        hideDelayMillis = 3_000,
         hideDisplacement = 48.dp
     )
+
+/** The scroller handle's resting height, which is also the scrollbar thumb's length. */
+private val ScrollerHandleHeight = 56.dp
 
 @Composable
 fun <T : Media> rememberScrollbarSettings(
@@ -383,7 +389,7 @@ fun <T : Media> TimelineScroller(
 @Composable
 private fun ScrollerHandle(held: Boolean) {
     val width by animateDpAsState(if (held) 48.dp else 40.dp, label = "scrollerHandleWidth")
-    val height by animateDpAsState(if (held) 64.dp else 56.dp, label = "scrollerHandleHeight")
+    val height by animateDpAsState(if (held) 64.dp else ScrollerHandleHeight, label = "scrollerHandleHeight")
     val container by animateColorAsState(
         if (held) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh,
         label = "scrollerHandleContainer",

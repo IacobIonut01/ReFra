@@ -23,6 +23,8 @@ import androidx.compose.ui.unit.dp
  *
  * @param thumbMinLength Thumb minimum length proportional to the total scrollbar length
  * (e.g. 0.1 -> 10% of the track). Mirrors the original library semantics.
+ * @param thumbLength A fixed thumb length that replaces the proportional [thumbMinLength] to
+ * [thumbMaxLength] size when specified, e.g. a handle that is itself the thumb.
  */
 @Immutable
 data class ScrollbarSettings(
@@ -35,6 +37,7 @@ data class ScrollbarSettings(
     val thumbShape: Shape = CircleShape,
     val thumbMinLength: Float = 0.1f,
     val thumbMaxLength: Float = 1.0f,
+    val thumbLength: Dp = Dp.Unspecified,
     val thumbUnselectedColor: Color = Color(0xFF2A59B6),
     val thumbSelectedColor: Color = Color(0xFF5281CA),
     val selectionMode: ScrollbarSelectionMode = ScrollbarSelectionMode.Thumb,

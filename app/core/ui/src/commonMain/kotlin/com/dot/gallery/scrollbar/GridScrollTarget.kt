@@ -15,6 +15,9 @@ import androidx.compose.runtime.Stable
  */
 @Stable
 internal data class GridScrollTarget(
-    /** Where the drag wants the top of the viewport, in item units (see the controller). */
+    /**
+     * Where the drag wants the top of the viewport, in item units (see the controller). 0 is the
+     * first row and the item count the last ([scrollbarTargetProgress]).
+     */
     val progress: Float,
 )
