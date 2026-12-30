@@ -25,6 +25,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dot.gallery.core.work.WorkSignals
 import dev.brewkits.kmpworkmanager.background.domain.TaskState
 import com.dot.gallery.core.LocalEventHandler
+import com.dot.gallery.core.LocalMediaViewerOverlayController
+import com.dot.gallery.app.presentation.mediaview.MediaViewerOverlayController
 import com.dot.gallery.core.LocalMediaDistributor
 import com.dot.gallery.core.Settings.Misc.rememberGridSize
 import com.dot.gallery.core.Settings.Misc.rememberMosaicGridSize
@@ -60,6 +62,7 @@ fun TimelineScreen(
     animatedContentScope: AnimatedContentScope,
 ) {
     val eventHandler = LocalEventHandler.current
+    val viewerController = LocalMediaViewerOverlayController.current as? MediaViewerOverlayController
     val distributor = LocalMediaDistributor.current
     val isRefreshing by distributor.isRefreshing.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -133,8 +136,9 @@ fun TimelineScreen(
         scrollToTopRoute = Screen.TimelineScreen.route,
         sharedTransitionScope = sharedTransitionScope,
         animatedContentScope = animatedContentScope,
-        onMediaClick = {
-            eventHandler.navigate(Screen.MediaViewScreen.idAndAlbum(it.id, -1L))
+        onMediaClick = { media, source ->
+            val route = Screen.MediaViewScreen.idAndAlbum(media.id, -1L)
+            eventHandler.navigate(viewerController?.prepareTimelineSource(route, source) ?: route)
         },
         onOpenPlace = { place ->
             eventHandler.navigate(

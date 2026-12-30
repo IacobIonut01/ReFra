@@ -92,7 +92,7 @@ fun TimelineContent(
     scrollToTopRoute: String,
     sharedTransitionScope: SharedTransitionScope,
     animatedContentScope: AnimatedContentScope,
-    onMediaClick: (UriMedia) -> Unit,
+    onMediaClick: (UriMedia, State<MediaState<UriMedia>>) -> Unit,
     emptyContent: @Composable () -> Unit = { EmptyMedia() },
     selectionOverlay: @Composable BoxScope.(
         allMedia: MediaState<UriMedia>,
@@ -223,7 +223,7 @@ fun TimelineContent(
                             lastMosaicCellIndex = lastMosaicCellIndex,
                             sharedTransitionScope = sharedTransitionScope,
                             animatedContentScope = animatedContentScope,
-                            onMediaClick = onMediaClick,
+                            onMediaClick = { media -> onMediaClick(media, filteredMediaState) },
                             emptyContent = emptyContent,
                             onRetry = { refreshScope.launch { onRefresh() } },
                             scrollToTopRoute = scrollToTopRoute,

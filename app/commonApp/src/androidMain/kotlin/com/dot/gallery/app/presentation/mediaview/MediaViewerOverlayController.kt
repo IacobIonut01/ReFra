@@ -3,6 +3,7 @@ package com.dot.gallery.app.presentation.mediaview
 import androidx.compose.animation.core.DeferredTransitionState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -29,6 +30,8 @@ import com.dot.gallery.feature.vault.privatefolder.PrivateFolderViewModel
 import com.dot.gallery.core.Constants.Target.TARGET_FAVORITES
 import com.dot.gallery.core.Constants.Target.TARGET_TRASH
 import com.dot.gallery.domain.uri.path
+import com.dot.gallery.domain.model.MediaState
+import com.dot.gallery.domain.model.UriMedia
 import java.util.UUID
 
 
@@ -55,11 +58,26 @@ class MediaViewerOverlayController : MediaViewerOverlaySignals {
     var entryKey by mutableStateOf("")
         private set
 
+    // The grid owns the filtered, grouped state. Keep its live State for this entry only.
+    private var pendingTimelineSource: Pair<String, State<MediaState<UriMedia>>>? = null
+    var timelineSource by mutableStateOf<State<MediaState<UriMedia>>?>(null)
+        private set
+
+    // Bind the hand-off to a unique route, not merely a media id (widgets and search
+    // can open the same id without a timeline filter).
+    internal fun prepareTimelineSource(route: String, source: State<MediaState<UriMedia>>): String {
+        val scopedRoute = "$route&timelineSource=${UUID.randomUUID()}"
+        pendingTimelineSource = scopedRoute to source
+        return scopedRoute
+    }
+
     override val visible: Boolean
         get() = route != null
 
     fun open(route: String): Boolean {
         if (!isMediaViewerRoute(route)) return false
+        timelineSource = pendingTimelineSource?.takeIf { it.first == route }?.second
+        pendingTimelineSource = null
         this.route = route
         retainedRoute = route
         currentMediaId = mediaViewerRouteMediaId(route)
@@ -73,11 +91,15 @@ class MediaViewerOverlayController : MediaViewerOverlaySignals {
     }
 
     fun dismiss() {
+        pendingTimelineSource = null
         route = null
     }
 
     fun clearRetained() {
-        if (route == null) retainedRoute = null
+        if (route == null) {
+            retainedRoute = null
+            timelineSource = null
+        }
     }
 }
 
