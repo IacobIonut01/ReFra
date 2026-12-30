@@ -323,8 +323,9 @@ class CategoryEditorViewModel @Inject constructor(
                     )
                     repository.updateCategory(updatedCategory)
                     if (refIds.isNotEmpty()) repository.clearCategoryExclusions(existingCategory.id, refIds)
+                    // A user-visible run: an automatic one waits for the charger and hides its progress (#1290).
                     if (searchTermsChanged || thresholdChanged || refImagesChanged) {
-                        classifierRuntime.smartScanAutomatic(SmartScanFeature.CATEGORIES.bit)
+                        classifierRuntime.smartScanManual(SmartScanFeature.CATEGORIES.bit)
                     }
                 } else {
                     val category = Category(
@@ -335,7 +336,7 @@ class CategoryEditorViewModel @Inject constructor(
                         isUserCreated = true
                     )
                     repository.createCategory(category)
-                    classifierRuntime.smartScanAutomatic(SmartScanFeature.CATEGORIES.bit)
+                    classifierRuntime.smartScanManual(SmartScanFeature.CATEGORIES.bit)
                 }
                 _saveSuccess.value = true
                 withContext(Dispatchers.Main) {

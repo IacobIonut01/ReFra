@@ -267,7 +267,7 @@ class CategoriesViewModel @Inject constructor(
         viewModelScope.launch(Dispatchers.IO) {
             repository.updateCategoryThreshold(categoryId, threshold.coerceIn(Category.MIN_THRESHOLD, Category.MAX_THRESHOLD))
             // Trigger reclassification
-            classifierRuntime.smartScanAutomatic(SmartScanFeature.CATEGORIES.bit)
+            classifierRuntime.smartScanManual(SmartScanFeature.CATEGORIES.bit)
         }
     }
 
@@ -362,7 +362,7 @@ class CategoriesViewModel @Inject constructor(
         viewModelScope.launch(Dispatchers.IO) {
             repository.resetCategoryData()
             repository.initializeDefaultCategories()
-            classifierRuntime.smartScanAutomatic(SmartScanFeature.CATEGORIES.bit)
+            classifierRuntime.smartScanManual(SmartScanFeature.CATEGORIES.bit)
         }
     }
 
