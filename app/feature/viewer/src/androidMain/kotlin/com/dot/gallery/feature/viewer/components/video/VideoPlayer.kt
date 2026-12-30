@@ -21,11 +21,25 @@ import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.OpenInNew
+import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -56,6 +70,8 @@ import androidx.compose.ui.layout.onVisibilityChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.zIndex
@@ -88,7 +104,11 @@ import com.dot.gallery.domain.util.volume
 import com.dot.gallery.feature.viewer.LocalViewerRuntime
 import com.dot.gallery.feature.viewer.generated.resources.Res
 import com.dot.gallery.feature.viewer.generated.resources.decrypt_failed_tap_to_retry
-import com.dot.gallery.feature.viewer.generated.resources.media_load_failed_tap_to_retry
+import com.dot.gallery.feature.viewer.generated.resources.open_with
+import com.dot.gallery.feature.viewer.generated.resources.video_format_unsupported
+import com.dot.gallery.feature.viewer.generated.resources.video_playback_failed
+import com.dot.gallery.core.ui.generated.resources.Res as ResCoreUi
+import com.dot.gallery.core.ui.generated.resources.retry
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -133,6 +153,8 @@ fun <T : Media> VideoPlayer(
     storyActive: Boolean = false,
     compositedOutput: Boolean = storyActive,
     onLoadFailed: () -> Unit = {},
+    // Opens the video in another app; null hides that action on the playback error state.
+    onOpenWith: (() -> Unit)? = null,
     onVideoEnded: () -> Unit = {},
     onVideoHdrChanged: (VideoHdrInfo) -> Unit = {}
 ) {
@@ -597,23 +619,81 @@ fun <T : Media> VideoPlayer(
         }
     }
 
-    if (playback.decryptFailed || playback.playbackFailed) {
+    val playbackFailure = playback.playbackFailure
+    if (playback.decryptFailed) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Text(
-                text = stringResource(
-                    if (playback.decryptFailed) Res.string.decrypt_failed_tap_to_retry
-                    else Res.string.media_load_failed_tap_to_retry
-                ),
+                text = stringResource(Res.string.decrypt_failed_tap_to_retry),
                 modifier = Modifier
                     .combinedClickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
-                        onClick = {
-                            if (playback.decryptFailed) vm.retryDecryption()
-                            else vm.retryPlayback()
-                        }
+                        onClick = vm::retryDecryption
                     )
             )
+        }
+    } else if (playbackFailure != null) {
+        VideoPlaybackFailedState(
+            failure = playbackFailure,
+            onRetry = vm::retryPlayback,
+            onOpenWith = onOpenWith
+        )
+    }
+}
+
+@Composable
+private fun VideoPlaybackFailedState(
+    failure: VideoPlaybackFailure,
+    onRetry: () -> Unit,
+    onOpenWith: (() -> Unit)?,
+) {
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Surface(
+            modifier = Modifier.padding(32.dp),
+            shape = MaterialTheme.shapes.extraLarge,
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        ) {
+            Column(
+                modifier = Modifier.padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                Text(
+                    text = stringResource(
+                        when (failure) {
+                            VideoPlaybackFailure.UNSUPPORTED_FORMAT -> Res.string.video_format_unsupported
+                            VideoPlaybackFailure.LOAD_FAILED -> Res.string.video_playback_failed
+                        }
+                    ),
+                    style = MaterialTheme.typography.bodyLarge,
+                    textAlign = TextAlign.Center,
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    FilledTonalButton(onClick = onRetry) {
+                        Icon(
+                            imageVector = Icons.Outlined.Refresh,
+                            contentDescription = null,
+                            modifier = Modifier.size(ButtonDefaults.IconSize)
+                        )
+                        Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+                        Text(stringResource(ResCoreUi.string.retry))
+                    }
+                    if (onOpenWith != null) {
+                        Button(onClick = onOpenWith) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Outlined.OpenInNew,
+                                contentDescription = null,
+                                modifier = Modifier.size(ButtonDefaults.IconSize)
+                            )
+                            Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+                            Text(stringResource(Res.string.open_with))
+                        }
+                    }
+                }
+            }
         }
     }
 }

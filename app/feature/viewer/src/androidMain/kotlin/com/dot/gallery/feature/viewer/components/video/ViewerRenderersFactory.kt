@@ -16,8 +16,16 @@ import androidx.media3.exoplayer.video.VideoRendererEventListener
  * decoders accept `MediaCodec.setOutputSurface` but then fail every following
  * `queueInputBuffer` with "MediaCodec already in error", so for those codecs the video renderer
  * releases and re-creates the codec on a surface change instead.
+ *
+ * Decoder fallback is on, so when the preferred decoder fails to initialise (a hardware decoder
+ * that rejects the stream's profile, or one that is out of instances) the next decoder for the
+ * MIME type, such as the platform software decoder, is tried instead of failing playback.
  */
 class ViewerRenderersFactory(context: Context) : DefaultRenderersFactory(context) {
+
+    init {
+        setEnableDecoderFallback(true)
+    }
 
     override fun buildVideoRenderers(
         context: Context,

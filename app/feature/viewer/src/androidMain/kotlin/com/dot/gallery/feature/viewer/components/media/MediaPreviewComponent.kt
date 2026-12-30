@@ -101,6 +101,8 @@ fun <T : Media> MediaPreviewComponent(
     storyActive: Boolean = false,
     cutoutEnabled: Boolean = true,
     onLoadFailed: () -> Unit = {},
+    // Opens the video in another app from its playback error state; null hides that action.
+    onOpenWith: (() -> Unit)? = null,
     // Full-resolution still image is on screen (see ZoomablePagerImage).
     onFullImageLoaded: () -> Unit = {},
     onVideoEnded: () -> Unit = {},
@@ -167,6 +169,7 @@ fun <T : Media> MediaPreviewComponent(
                         storyActive = storyActive,
                         compositedOutput = storyActive || !swipeToDismissEnabled,
                         onLoadFailed = onLoadFailed,
+                        onOpenWith = onOpenWith,
                         onVideoEnded = onVideoEnded,
                         onVideoHdrChanged = onVideoHdrChanged
                     )

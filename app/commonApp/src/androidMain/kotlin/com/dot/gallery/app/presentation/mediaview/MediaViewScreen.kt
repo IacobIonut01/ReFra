@@ -220,6 +220,7 @@ import com.dot.gallery.feature.viewer.components.video.VideoPlayerController
 import com.dot.gallery.feature.viewer.SlideshowAdvance
 import com.dot.gallery.core.ui.util.AppBottomSheetState
 import com.dot.gallery.app.presentation.util.FullBrightnessWindow
+import com.dot.gallery.app.presentation.util.launchOpenWithIntent
 import com.dot.gallery.core.presentation.util.LocalHazeState
 import com.dot.gallery.core.presentation.util.MediaSharedElementKey
 import com.dot.gallery.core.presentation.util.ProvideInsets
@@ -2603,6 +2604,11 @@ fun <T : Media> MediaViewScreen(
                                     cutoutEnabled = currentCapabilities?.cutout == true,
                                     onLoadFailed = {
                                         media?.id?.let { failedMediaIds = failedMediaIds + it }
+                                    },
+                                    onOpenWith = if (displayMedia.viewerActionCapabilities().openExternally) {
+                                        { scope.launch { context.launchOpenWithIntent(displayMedia) } }
+                                    } else {
+                                        null
                                     },
                                     onFullImageLoaded = {
                                         media?.id?.let { fullImageLoadedIds = fullImageLoadedIds + it }

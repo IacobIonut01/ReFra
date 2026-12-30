@@ -18,6 +18,7 @@ import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.TrackSelectionParameters
 import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.ExoPlaybackException
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.SeekParameters
 import androidx.media3.datasource.DataSource
@@ -52,6 +53,7 @@ import com.dot.gallery.core.logging.printInfo
 import com.dot.gallery.core.logging.printWarning
 import com.dot.gallery.core.logging.printDebug
 import com.dot.gallery.core.logging.printWarn
+import com.dot.gallery.core.logging.printError
 
 
 /**
@@ -77,7 +79,7 @@ class VideoPlayerViewModel @me.tatarka.inject.annotations.Inject constructor(
     data class PlaybackState(
         val isDecrypting: Boolean = false,
         val decryptFailed: Boolean = false,
-        val playbackFailed: Boolean = false,
+        val playbackFailure: VideoPlaybackFailure? = null,
         val ready: Boolean = false,
         val durationMs: Long = 0L,
         val positionMs: Long = 0L,
@@ -86,7 +88,9 @@ class VideoPlayerViewModel @me.tatarka.inject.annotations.Inject constructor(
         val isPlaying: Boolean = false,
         val subtitleTracks: List<SubtitleTrack> = emptyList(),
         val videoHdr: VideoHdrInfo = VideoHdrInfo.NONE
-    )
+    ) {
+        val playbackFailed: Boolean get() = playbackFailure != null
+    }
 
     private val keychainHolder = KeychainHolder(appContext)
 
@@ -141,15 +145,26 @@ class VideoPlayerViewModel @me.tatarka.inject.annotations.Inject constructor(
                 }
 
                 override fun onPlayerError(error: PlaybackException) {
-                    printWarning("Video load failed for ${media.id}: ${error.message}")
-                    loadTimeoutJob?.cancel()
-                    _state.update {
-                        it.copy(
-                            ready = false,
-                            isPlaying = false,
-                            playbackFailed = true,
-                        )
+                    val rendererError = (error as? ExoPlaybackException)
+                        ?.takeIf { it.type == ExoPlaybackException.TYPE_RENDERER }
+                    val formatSupport = rendererError?.rendererFormatSupport ?: C.FORMAT_HANDLED
+                    val failure = classifyVideoPlaybackFailure(error.errorCode, formatSupport)
+                    val message = "Video playback failed for ${media.id}: ${error.message}"
+                    val ctx = mapOf(
+                        "failure" to failure.name,
+                        "errorCode" to error.errorCodeName,
+                        "mimeType" to media.mimeType,
+                        "trackMime" to rendererError?.rendererFormat?.sampleMimeType.toString(),
+                        "codecs" to rendererError?.rendererFormat?.codecs.toString(),
+                        "formatSupport" to formatSupport.toString(),
+                    )
+                    // A codec the device lacks is not an app fault, so it must not invite a bug report.
+                    if (failure == VideoPlaybackFailure.UNSUPPORTED_FORMAT) {
+                        printWarn("video.playback", message, ctx)
+                    } else {
+                        printError("video.playback", message, error, ctx)
                     }
+                    failPlayback(failure)
                 }
 
                 override fun onEvents(player: Player, events: Player.Events) {
@@ -171,6 +186,7 @@ class VideoPlayerViewModel @me.tatarka.inject.annotations.Inject constructor(
                 override fun onTracksChanged(tracks: Tracks) {
                     updateSubtitleTracks(tracks)
                     updateVideoHdrInfo(tracks)
+                    failIfVideoUndecodable(tracks)
                 }
             })
             // Reports which decoder was actually selected for the video track — the field that
@@ -280,7 +296,7 @@ class VideoPlayerViewModel @me.tatarka.inject.annotations.Inject constructor(
         _state.update {
             it.copy(
                 ready = false,
-                playbackFailed = false,
+                playbackFailure = null,
                 videoHdr = VideoHdrInfo.NONE
             )
         }
@@ -295,21 +311,60 @@ class VideoPlayerViewModel @me.tatarka.inject.annotations.Inject constructor(
             delay(LOAD_TIMEOUT_MS)
             if (!_state.value.ready) {
                 player.pause()
-                _state.update {
-                    it.copy(
-                        ready = false,
-                        isPlaying = false,
-                        playbackFailed = true,
-                    )
-                }
+                val failure = classifyVideoPlaybackFailure(
+                    PlaybackException.ERROR_CODE_TIMEOUT,
+                    selectedVideoTrackSupport()
+                )
+                printWarn(
+                    "video.playback",
+                    "Video ${media.id} not ready after ${LOAD_TIMEOUT_MS}ms",
+                    ctx = mapOf("failure" to failure.name, "mimeType" to media.mimeType)
+                )
+                failPlayback(failure)
             }
         }
+    }
+
+    private fun failPlayback(failure: VideoPlaybackFailure) {
+        loadTimeoutJob?.cancel()
+        _state.update { it.copy(ready = false, isPlaying = false, playbackFailure = failure) }
+    }
+
+    /**
+     * Support of the selected video track, so a decoder that stalls without an error still reads
+     * as a format problem when the track was beyond the advertised decoder capabilities.
+     */
+    private fun selectedVideoTrackSupport(): Int {
+        val group = player.currentTracks.groups
+            .firstOrNull { it.type == C.TRACK_TYPE_VIDEO && it.isSelected }
+            ?: return C.FORMAT_HANDLED
+        return (0 until group.length).firstOrNull(group::isTrackSelected)
+            ?.let(group::getTrackSupport)
+            ?: C.FORMAT_HANDLED
+    }
+
+    private fun failIfVideoUndecodable(tracks: Tracks) {
+        if (_state.value.playbackFailed) return
+        val videoGroups = tracks.groups.filter { it.type == C.TRACK_TYPE_VIDEO }
+        val support = videoGroups.flatMap { group -> (0 until group.length).map(group::getTrackSupport) }
+        if (!hasUndecodableVideo(support)) return
+        printWarn(
+            "video.playback",
+            "No decoder for the video track of ${media.id}",
+            ctx = mapOf(
+                "mimeType" to media.mimeType,
+                "trackMimes" to videoGroups.joinToString { it.getTrackFormat(0).sampleMimeType.toString() },
+                "formatSupport" to support.joinToString(),
+            )
+        )
+        player.stop()
+        failPlayback(VideoPlaybackFailure.UNSUPPORTED_FORMAT)
     }
 
     private fun markReady() {
         loadTimeoutJob?.cancel()
         if (!_state.value.ready) {
-            _state.update { it.copy(ready = true, playbackFailed = false) }
+            _state.update { it.copy(ready = true, playbackFailure = null) }
             // Apply initial seek only once
             if (!initialSeekApplied && _state.value.positionMs > 0) {
                 player.seekTo(_state.value.positionMs)

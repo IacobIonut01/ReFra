@@ -92,6 +92,8 @@
     <string name="more_options_cd">More options</string>
     <string name="decrypt_failed_tap_to_retry">Decrypt failed. Tap to retry.</string>
     <string name="media_load_failed_tap_to_retry">Couldn't load this media. Tap to retry.</string>
+    <string name="video_playback_failed">Couldn't play this video.</string>
+    <string name="video_format_unsupported">This video format isn't supported on this device.</string>
     <string name="frame_picker_shots_heading">Shots in this photo</string>
     <string name="cutout_no_object">No object detected under long-press</string>
     <string name="cutout_init_failed">Failed to initialize cutout engine</string>
