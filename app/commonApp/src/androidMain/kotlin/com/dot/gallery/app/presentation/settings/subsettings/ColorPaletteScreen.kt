@@ -84,10 +84,7 @@ fun ColorPaletteScreen() {
         state = ColorPaletteState(
             supportsBlur = SdkCompat.supportsBlur,
             mapsEnabled = BuildConfig.MAPS_ENABLED,
-            showManualCartoKey = shouldShowManualCartoKeySetting(
-                mapsEnabled = BuildConfig.MAPS_ENABLED,
-                embeddedKey = BuildConfig.CARTO_BASEMAP_KEY,
-            ),
+            showManualCartoKey = shouldShowManualCartoKeySetting(mapsEnabled = BuildConfig.MAPS_ENABLED),
             wallpaperPalettes = wallpaperPalettes,
             appNameAlias = appNameAlias,
             appLogoAlias = appLogoAlias,

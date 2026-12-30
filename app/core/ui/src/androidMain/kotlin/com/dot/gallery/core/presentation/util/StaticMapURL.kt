@@ -18,11 +18,14 @@ import kotlin.math.sinh
 import kotlin.math.tan
 
 
+/**
+ * A key the user entered wins over the one built into the app, so an expired or rate-limited
+ * built-in key can be replaced without waiting for an update (#1532).
+ */
 fun effectiveCartoBasemapKey(embeddedKey: String, userKey: String): String =
-    embeddedKey.takeIf(String::isNotBlank) ?: userKey.trim()
+    userKey.trim().ifBlank { embeddedKey }
 
-fun shouldShowManualCartoKeySetting(mapsEnabled: Boolean, embeddedKey: String): Boolean =
-    mapsEnabled && embeddedKey.isBlank()
+fun shouldShowManualCartoKeySetting(mapsEnabled: Boolean): Boolean = mapsEnabled
 
 object StaticMapURL {
 

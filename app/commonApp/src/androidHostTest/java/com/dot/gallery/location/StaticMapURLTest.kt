@@ -125,16 +125,20 @@ class StaticMapURLTest {
     }
 
     @Test
-    fun embeddedKeyTakesPrecedenceWithoutExposingManualSetting() {
-        assertEquals("embedded", effectiveCartoBasemapKey("embedded", "manual"))
-        assertFalse(shouldShowManualCartoKeySetting(mapsEnabled = true, embeddedKey = "embedded"))
+    fun manualKeyOverridesTheEmbeddedKey() {
+        assertEquals("manual", effectiveCartoBasemapKey("embedded", " manual "))
+        assertEquals("manual", effectiveCartoBasemapKey("", "manual"))
     }
 
     @Test
-    fun manualKeyIsUsedOnlyWhenEmbeddedKeyIsMissing() {
-        assertEquals("manual", effectiveCartoBasemapKey("", " manual "))
-        assertTrue(shouldShowManualCartoKeySetting(mapsEnabled = true, embeddedKey = ""))
-        assertFalse(shouldShowManualCartoKeySetting(mapsEnabled = false, embeddedKey = ""))
+    fun embeddedKeyIsUsedWhenNoManualKeyIsSet() {
+        assertEquals("embedded", effectiveCartoBasemapKey("embedded", "  "))
+    }
+
+    @Test
+    fun manualKeySettingFollowsMapsOnly() {
+        assertTrue(shouldShowManualCartoKeySetting(mapsEnabled = true))
+        assertFalse(shouldShowManualCartoKeySetting(mapsEnabled = false))
     }
 
     @Test
