@@ -57,6 +57,25 @@ enum class MotionThumbnailBridge {
 fun motionThumbnailBridge(isHeavyCodec: Boolean): MotionThumbnailBridge =
     if (isHeavyCodec) MotionThumbnailBridge.CACHED_ONLY else MotionThumbnailBridge.DECODE
 
+/** Signature markers of a HEIF item: its MIME type or file extension. */
+private val HEIF_SIGNATURE_MARKERS = listOf("image/heic", "image/heif", ".heic", ".heif", ".hif")
+
+/** Appended to a HEIF item's REFINED signature; bump it to drop cached HEIF cells again. */
+private const val HEIF_REFINED_SIGNATURE_VERSION = "|heif-refined-v2"
+
+/**
+ * Cache signature of a REFINED grid request. A HEIF cell the platform thumbnail could not fill was
+ * decoded by Glide's built-in BitmapFactory path before #1644, and Glide's disk cache kept the
+ * corrupted result some Samsung devices produced. HEIF signatures carry a version so those entries
+ * are never served again; other formats keep their signature and cache.
+ */
+fun refinedThumbnailSignature(signature: String): String =
+    if (HEIF_SIGNATURE_MARKERS.any { signature.contains(it, ignoreCase = true) }) {
+        signature + HEIF_REFINED_SIGNATURE_VERSION
+    } else {
+        signature
+    }
+
 /**
  * Derive a debounced motion flag from a scroll container's `isScrollInProgress`.
  *

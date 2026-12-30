@@ -38,6 +38,7 @@ import com.dot.gallery.core.image.thumbnail.ThumbnailTelemetry
 import com.dot.gallery.core.decoder.glide.MediaStoreThumbnailModelLoader
 import com.dot.gallery.core.image.thumbnail.MotionThumbnailBridge
 import com.dot.gallery.core.image.thumbnail.motionThumbnailBridge
+import com.dot.gallery.core.image.thumbnail.refinedThumbnailSignature
 import com.dot.gallery.core.image.thumbnail.shouldUseMotionThumbnail
 import com.github.panpf.sketch.request.Depth
 import android.content.Context
@@ -212,7 +213,9 @@ val GlideMediaImageRenderer = object : MediaImageRenderer {
                     motion
                 } else {
                     var refined = base
-                    if (signature != null) refined = refined.signature(ObjectKey(signatureStr))
+                    if (signature != null) {
+                        refined = refined.signature(ObjectKey(refinedThumbnailSignature(signatureStr)))
+                    }
                     refined = refined.addListener(refinedLoadListener)
                     // Keep the motion bitmap on screen while the refined image loads; without a
                     // thumbnail Glide clears the cell to its placeholder and it flashes (#1385).

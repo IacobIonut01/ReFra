@@ -10,6 +10,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -40,6 +41,25 @@ class ThumbnailMotionTest {
     @Test
     fun regularCodecRefinedRequestBridgesFromMotionBitmap() {
         assertEquals(MotionThumbnailBridge.DECODE, motionThumbnailBridge(isHeavyCodec = false))
+    }
+
+    @Test
+    fun heifRefinedSignatureSkipsThumbnailsCachedBeforeTheFix() {
+        // #1644: corrupted HEIC cells cached by Glide's BitmapFactory fallback must not be served.
+        val heic = "42:1700000000:12345678:image/heic:Camera:/storage/emulated/0/DCIM/Camera/20250101_120000.heic"
+        val refined = refinedThumbnailSignature(heic)
+        assertNotEquals(heic, refined)
+        assertTrue(refined.startsWith(heic))
+        assertEquals(refined, refinedThumbnailSignature(heic))
+        val hif = "7:1700000000:2345678:image/heif:Camera:/storage/emulated/0/DCIM/Camera/IMG_0002.HIF"
+        assertNotEquals(hif, refinedThumbnailSignature(hif))
+    }
+
+    @Test
+    fun nonHeifRefinedSignatureIsUnchanged() {
+        val jpeg = "43:1700000000:4567890:image/jpeg:Camera:/storage/emulated/0/DCIM/Camera/IMG_0001.jpg"
+        assertEquals(jpeg, refinedThumbnailSignature(jpeg))
+        assertEquals("", refinedThumbnailSignature(""))
     }
 
     @Test

@@ -35,6 +35,7 @@ import com.dot.gallery.core.decoder.glide.HeifMimeInputStreamDecoder
 import com.dot.gallery.core.decoder.glide.HeifPfdBitmapDecoder
 import com.dot.gallery.core.decoder.glide.HeifPfdBitmapDrawableDecoder
 import com.dot.gallery.core.decoder.glide.HeifPfdDrawableDecoder
+import com.dot.gallery.core.decoder.glide.HeifThumbnailFallbackModelLoader
 import com.dot.gallery.core.decoder.glide.JxlBitmapDecoder
 import com.dot.gallery.core.decoder.glide.SandboxedHeifBitmapDecoder
 import com.dot.gallery.core.decoder.glide.SandboxedHeifMimeDecoder
@@ -113,6 +114,16 @@ class GlideModule: AppGlideModule() {
             Uri::class.java,
             InputStream::class.java,
             HeifInputStreamModelLoader.Factory(context)
+        )
+
+        // HEIF the MIME decoders deferred to the platform thumbnail, reopened for them when
+        // MediaStoreThumbnailModelLoader could not serve it (thumbnail too small for the cell, or
+        // none). Registered before that loader's prepend, so Glide tries it right after that
+        // loader; without it the request reached Glide's built-in BitmapFactory decode.
+        registry.prepend(
+            Uri::class.java,
+            MimeInputStream::class.java,
+            HeifThumbnailFallbackModelLoader.Factory(context)
         )
 
         // local MediaStore motion-tier fast path. Handles plain
