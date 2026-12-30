@@ -69,6 +69,7 @@ import com.dot.gallery.core.util.or
 import com.dot.gallery.core.presentation.util.add
 import com.dot.gallery.core.presentation.util.remove
 import com.dot.gallery.cloud.sync.deleteAppLocalCopies
+import com.dot.gallery.cloud.sync.withLocalOriginalDates
 import com.dot.gallery.domain.uri.path
 import com.dot.gallery.domain.uri.query
 import com.dot.gallery.core.logging.printDebug
@@ -909,7 +910,7 @@ open class NetworkFileSystemProvider(
             syncState = SyncState.SYNCED,
             localCopyPath = localMedia.getUri().toString(),
             contentHash = checksum
-        )
+        ).withLocalOriginalDates(localMedia)
         cloudMediaDao.insert(entity)
         Result.success(entity)
     } catch (e: CancellationException) {

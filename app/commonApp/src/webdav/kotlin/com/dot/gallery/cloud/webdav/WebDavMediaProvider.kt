@@ -78,6 +78,7 @@ import com.dot.gallery.core.presentation.util.add
 import com.dot.gallery.core.presentation.util.clear
 import com.dot.gallery.core.presentation.util.remove
 import com.dot.gallery.cloud.sync.deleteAppLocalCopies
+import com.dot.gallery.cloud.sync.withLocalOriginalDates
 import com.dot.gallery.domain.uri.path
 import com.dot.gallery.domain.uri.query
 import com.dot.gallery.cloud.image.RangeBlockReader
@@ -696,7 +697,7 @@ open class WebDavMediaProvider(
                         size = tempFile.length(),
                         syncState = SyncState.SYNCED,
                         localCopyPath = localMedia.getUri().toString()
-                    )
+                    ).withLocalOriginalDates(localMedia)
                     cloudMediaDao.insert(entity)
                     Result.success(entity)
                 } finally {
@@ -799,7 +800,7 @@ open class WebDavMediaProvider(
                 syncState = SyncState.SYNCED,
                 localCopyPath = media.getUri().toString(),
                 contentHash = checksum
-            )
+            ).withLocalOriginalDates(media)
             cloudMediaDao.insert(entity)
             Result.success(entity)
         } finally {

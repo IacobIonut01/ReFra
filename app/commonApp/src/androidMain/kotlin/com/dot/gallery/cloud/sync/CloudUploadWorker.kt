@@ -1020,6 +1020,17 @@ internal suspend fun cacheVerifiedBackupRevision(
 internal fun CloudMediaEntity.withUploadedChecksum(checksum: String?): CloudMediaEntity =
     if (contentHash.isNullOrBlank() && !checksum.isNullOrBlank()) copy(contentHash = checksum) else this
 
+/**
+ * A path-based server's file time is the upload moment, so a row created by writing
+ * [local] keeps the original's dates. Sync keeps this timestamp while the row has a
+ * local copy, so the upload time would date every backup without a capture date to
+ * the day it was backed up.
+ */
+internal fun CloudMediaEntity.withLocalOriginalDates(local: Media): CloudMediaEntity = copy(
+    timestamp = local.timestamp.takeIf { it > 0L }?.let { it * 1000L } ?: timestamp,
+    takenTimestamp = local.takenTimestamp ?: takenTimestamp
+)
+
 internal suspend fun cacheSuccessfulBackupRevision(
     cloudMediaDao: CloudMediaDao,
     configId: Long,
