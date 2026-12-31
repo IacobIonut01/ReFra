@@ -1,0 +1,5 @@
+What's new in 6.0.3:
+
+Bug fixes:
+
+• Viewer no longer crashes when it hides the controls and system bars
