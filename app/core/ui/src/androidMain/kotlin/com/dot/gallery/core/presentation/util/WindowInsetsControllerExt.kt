@@ -112,10 +112,12 @@ fun WindowInsetsControllerCompat.toggleSystemBars(show: Boolean) {
                 handler.removeCallbacks(watchdog)
                 animator?.cancel()
                 animator = null
-                if (controller == null &&
-                    latestSystemBarsRequest[compatController] == false
-                ) {
-                    compatController.hide(WindowInsetsCompat.Type.systemBars())
+                if (controller == null) {
+                    handler.post {
+                        if (latestSystemBarsRequest[compatController] == false) {
+                            compatController.hide(WindowInsetsCompat.Type.systemBars())
+                        }
+                    }
                 }
             }
         },
