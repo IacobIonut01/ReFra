@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="gallery_home_loading_stories">Läser in höjdpunkter</string>
+    <string name="gallery_home_backup_expanded">Säkerhetskopieringsförlopp expanderat</string>
+    <string name="gallery_home_backup_collapsed">Säkerhetskopieringsförlopp minimerat</string>
+    <string name="gallery_home_backup_collapse">Dölj säkerhetskopieringsförlopp</string>
+    <string name="settings_pane_placeholder">Välj en inställning för att se dess alternativ här</string>
+</resources>

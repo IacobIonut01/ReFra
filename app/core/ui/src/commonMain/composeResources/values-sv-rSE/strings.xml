@@ -13,9 +13,13 @@
     <string name="cutout_share_failed">Misslyckades med att dela utskärningsobjekt</string>
     <string name="cutout_save_failed">Misslyckades med att spara utskärningsobjekt</string>
     <string name="cutout_saved">Sparade utskuret till Bilder/Utskärningar</string>
+    <string name="app_name">ReFra</string>
     <string name="app_dev">av %1$s</string>
+    <string name="app_dev_name">ReFra</string>
     <string name="donate">Donera</string>
     <string name="donate_button_cd">Donationsknapp</string>
+    <string name="github">GitHub</string>
+    <string name="github_url">https://github.com/IacobIonut01/ReFra</string>
     <string name="github_button_cd">GitHub-knapp</string>
     <string name="dismiss_banner_title">Flytta bannern?</string>
     <string name="dismiss_banner_message">Knapparna Donera och GitHub flyttas till ett kompakt fält längst ner på inställningssidan.</string>
@@ -103,6 +107,7 @@
     <string name="trash_empty_state_title">Papperskorgen är tom</string>
     <string name="empty_trash_cd">Papperskorgen är tom</string>
     <string name="empty_favorites_title">Du har inga favoriter</string>
+    <string name="video">Video</string>
     <string name="videos">Videor</string>
     <string name="photos">Foton</string>
     <string name="media_type_gifs">GIF-bilder</string>
@@ -127,6 +132,7 @@
     <string name="gallery_pane_resize">Ändra storlek på galleri- och visningspanelerna</string>
     <string name="gallery_pane_resize_state">Galleriet använder %1$d % av bredden</string>
     <string name="gallery_pane_reset">Återställ panelstorlekarna</string>
+    <string name="version_build_format">%1$s (%2$s)</string>
     <string name="action_move_to_trash">Flytta till papperskorgen</string>
     <string name="action_delete_permanently">Radera permanent</string>
     <string name="trash_restore">Återställ</string>
@@ -162,10 +168,15 @@
         <item quantity="one">%1$d objekt</item>
         <item quantity="other">%1$d objekt</item>
     </plurals>
+    <plurals name="timeline_places_two">
+        <item quantity="one">%1$s och %2$s</item>
+        <item quantity="other">%1$s och %2$s</item>
+    </plurals>
     <plurals name="timeline_places_and_more">
         <item quantity="one">%2$s, %3$s och %1$d till</item>
         <item quantity="other">%2$s, %3$s och %1$d till</item>
     </plurals>
+    <string name="timeline_summary_separator"> · </string>
     <string name="timeline_play_month_recap">Spela upp återblicken för %1$s</string>
     <string name="timeline_open_place">Visa foton tagna i %1$s</string>
     <string name="timeline_open_months">Visa alla månader</string>
