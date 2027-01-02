@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="timeline_controls">Tidslinjekontroller</string>
+    <string name="order_by">Sortera efter</string>
+    <string name="capture_time">Inspelningstid</string>
+    <string name="capture_time_summary">Inbäddat datum för foto eller video, med ändringstid som reserv</string>
+    <string name="sort_by_date_modified">Ändringsdatum</string>
+    <string name="modified_time_summary">När filen senast ändrades</string>
+    <string name="sort_descending">Nyast först</string>
+    <string name="sort_ascending">Äldst först</string>
+    <string name="sort_by_file_name">Filnamn</string>
+    <string name="file_name_summary">Alfabetiskt efter filnamn</string>
+    <string name="sort_name_ascending">A till Ö</string>
+    <string name="sort_name_descending">Ö till A</string>
+    <string name="filter_display">Visning</string>
+    <string name="show_date_headers">Visa datumrubriker</string>
+    <string name="show_date_headers_summary">Gruppera rutnätet under datumrubriker</string>
+    <string name="capture_time_indexing">Kontrollerar inspelningsdatum: %1$d%%</string>
+    <string name="filter_type">Typ</string>
+    <string name="filter_all">Alla</string>
+    <string name="photos">Foton</string>
+    <string name="videos">Videor</string>
+    <string name="filter_status">Status</string>
+    <string name="favorites">Favoriter</string>
+    <string name="filter_time">Tid</string>
+    <string name="filter_source">Källa</string>
+    <string name="filter_reset">Återställ</string>
+    <string name="remember_filters">Kom ihåg filter</string>
+    <string name="save_for_this_album">Spara för detta album</string>
+    <string name="save_for_this_album_summary">Behåll denna ordning och dessa filter för %1$s</string>
+    <string name="month_highlights_eyebrow">Månadens höjdpunkter</string>
+    <string name="month_best_of">Bästa från %1$s</string>
+    <string name="month_places_title">Platser</string>
+    <string name="month_all_photos">Alla foton</string>
+    <string name="month_photo_position">Foto %1$s av %2$s</string>
+    <string name="month_place_more">+%1$s</string>
+    <string name="month_open_photo">Öppna foto</string>
+    <string name="month_show_places">Visa platserna i den här månaden</string>
+    <string name="month_open_place">Öppna %1$s</string>
+    <string name="remember_filters_summary">Behåll dessa filter när du lämnar tidslinjen och kommer tillbaka</string>
+    <string name="sort_and_filter">Sortera och filtrera</string>
+    <string name="story_this_year">I år</string>
+    <string name="story_highlight_count">%1$d höjdpunkter från %2$d objekt</string>
+    <plurals name="story_years_ago">
+        <item quantity="one">%1$d år sedan</item>
+        <item quantity="other">%1$d år sedan</item>
+    </plurals>
+    <plurals name="story_item_count">
+        <item quantity="one">%1$d objekt</item>
+        <item quantity="other">%1$d objekt</item>
+    </plurals>
+    <string name="timeline_months_title">Månader</string>
+    <string name="timeline_months_close">Tillbaka till tidslinjen</string>
+    <string name="timeline_months_this_month">Den här månaden</string>
+</resources>

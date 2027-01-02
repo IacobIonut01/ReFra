@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ReFra</string>
+    <string name="granted">Beviljad</string>
+    <string name="optional">Valfri</string>
+    <string name="back_cd">Tillbaka</string>
+
+    <string name="setup_step_progress">Steg %1$d av %2$d</string>
+    <string name="setup_continue">Fortsätt</string>
+    <string name="setup_open_app_settings">Öppna appinställningar</string>
+    <string name="setup_permission_used_for">Används till:</string>
+    <string name="setup_permission_not_granted">Inte beviljad</string>
+    <string name="setup_media_access_full">Full medieåtkomst</string>
+    <string name="setup_media_access_limited">Valda foton och videor</string>
+
+
+    <string name="setup_permissions_title">Visa dina foton</string>
+    <string name="setup_permissions_subtitle">ReFra ber bara om det som behövs. Resten är valfritt.</string>
+
+    <string name="setup_looks_title">Gör den till din</string>
+    <string name="setup_looks_subtitle">Välj ett namn och en ikon för hemskärmen.</string>
+    <string name="setup_section_app_name">Appnamn</string>
+    <string name="setup_section_app_logo">Appikon</string>
+    <string name="setup_looks_restart_note">ReFra startar om en gång när du är klar för att tillämpa ett nytt namn eller en ny ikon.</string>
+    <string name="setup_section_appearance">Tema och färger</string>
+    <string name="setup_appearance_summary">Ljust eller mörkt läge, accentfärger med mera</string>
+
+    <string name="setup_cloud_title">Ta med din egen server</string>
+    <string name="setup_cloud_subtitle">Valfritt. Säkerhetskopiera och bläddra på en server du driver själv. ReFra har inget eget moln.</string>
+    <string name="setup_cloud_configured">Ansluten · %1$s</string>
+    <string name="setup_cloud_none">Du har inget molnkonto anslutet. Du kan alltid ställa in detta senare i Inställningar.</string>
+    <string name="setup_cap_remote_assets">Bläddra i fjärrmedier</string>
+    <string name="setup_cap_remote_albums">Fjärralbum</string>
+    <string name="setup_cap_sync">Säkerhetskopiering och synkronisering</string>
+    <string name="setup_cap_people">Personer och ansikten</string>
+    <string name="setup_cap_map">Karta och platser</string>
+    <string name="setup_cap_smart_search">Smart sökning</string>
+    <string name="setup_cap_text_search">Textsökning</string>
+    <string name="setup_cap_share_link">Delade länkar</string>
+    <string name="setup_cap_ocr">Textigenkänning</string>
+    <string name="setup_cap_archive">Arkiv</string>
+    <string name="setup_cap_memories">Minnen</string>
+    <string name="setup_cap_tags">Taggar</string>
+
+    <string name="setup_ai_title">Lär den att se</string>
+    <string name="setup_ai_subtitle">Valfria modeller för smart sökning, personer och urklipp. De körs bara på den här telefonen.</string>
+    <string name="setup_ai_ready">AI-modellerna är installerade och redo.</string>
+    <string name="setup_feature_faces">Ansiktsgruppering</string>
+    <string name="setup_feature_faces_desc">Hitta och namnge personerna på dina foton</string>
+    <string name="setup_feature_search">Smart sökning</string>
+    <string name="setup_feature_search_desc">Sök efter vad som finns på ett foto</string>
+    <string name="setup_feature_cutout">Motivurklipp</string>
+    <string name="setup_feature_cutout_desc">Lyft ut motiv ur foton i redigeraren</string>
+    <string name="setup_feature_ready">Redo</string>
+    <string name="setup_feature_not_installed">Inte nedladdad</string>
+    <string name="setup_feature_downloading">Laddar ner · %1$d%%</string>
+    <string name="setup_ai_no_internet">En internetanslutning krävs för att ladda ner AI-modellerna.</string>
+
+    <string name="setup_skip">Hoppa över</string>
+    <string name="setup_back">Tillbaka</string>
+    <string name="setup_not_now">Inte nu</string>
+    <string name="setup_step_label">Steg %1$d av %2$d · %3$s</string>
+    <string name="setup_welcome_title">Hej, %1$s</string>
+    <string name="setup_welcome_body">Ditt privata galleri på enheten.\nVi gör det redo på under en minut.</string>
+    <string name="setup_chip_private">Stannar på telefonen</string>
+    <string name="setup_chip_search">Smart sökning</string>
+    <string name="setup_chip_servers">Egna servrar</string>
+    <string name="setup_lets_go">Kör igång</string>
+    <string name="setup_step_permissions">Behörigheter</string>
+    <string name="setup_allow_access">Tillåt åtkomst</string>
+    <string name="setup_tap_to_allow">Tryck för att tillåta</string>
+    <string name="setup_perm_media">Foton och videor</string>
+    <string name="setup_perm_media_summary">Behövs för att visa ditt bibliotek</string>
+    <string name="setup_perm_location">Plats i foton</string>
+    <string name="setup_perm_location_summary">Valfritt · för kartan och platser</string>
+    <string name="setup_perm_internet">Internet</string>
+    <string name="setup_perm_internet_summary">Kartor, casting, nedladdning av AI-modeller och molnsynk</string>
+    <string name="setup_perm_local_network">Lokalt nätverk</string>
+    <string name="setup_perm_local_network_summary">Valfritt · för en server i ditt hemnätverk</string>
+    <string name="setup_perm_notifications">Aviseringar</string>
+    <string name="setup_perm_notifications_summary">Förlopp för säkerhetskopiering och nedladdning</string>
+    <string name="setup_perm_manage_media">Hantera mediefiler</string>
+    <string name="setup_perm_manage_media_summary">Valfritt · färre bekräftelser vid redigering av många objekt</string>
+    <string name="setup_perm_files">Alla filer</string>
+    <string name="setup_perm_files_summary">Valfritt · album utanför Pictures och DCIM</string>
+    <string name="setup_permissions_footnote">Du kan ändra alla dessa senare i systeminställningarna.</string>
+    <string name="setup_step_looks">Utseende och känsla</string>
+    <string name="setup_step_cloud">Moln</string>
+    <string name="setup_cloud_footnote">Du kan lägga till fler konton senare under Inställningar › Molnkonton.</string>
+    <string name="setup_step_ai">AI-modeller</string>
+    <string name="setup_ai_download_rest">Ladda ner resten</string>
+    <string name="setup_ai_footnote">Du kan ladda ner eller ta bort modeller senare i Intelligence Hub.</string>
+    <string name="setup_step_done">Klart</string>
+    <string name="setup_done_title">Allt är klart!</string>
+    <string name="setup_done_subtitle">Några saker som är bra att veta:</string>
+    <string name="setup_tip_pinch">Nyp i rutnätet</string>
+    <string name="setup_tip_pinch_summary">Zooma tidslinjen in eller ut med två fingrar</string>
+    <string name="setup_tip_select">Tryck länge och dra</string>
+    <string name="setup_tip_select_summary">Markera en hel svit foton i ett drag</string>
+    <string name="setup_tip_help">Hjälp</string>
+    <string name="setup_tip_help_summary">Guider och nyheter, när som helst i Inställningar</string>
+    <string name="setup_start_browsing">Börja bläddra</string>
+</resources>

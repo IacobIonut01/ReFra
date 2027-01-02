@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="editor_crop_free">Fri</string>
+    <string name="editor_crop_ratio_desc">Bildförhållande %1$s</string>
+    <string name="editor_crop_swap_orientation">Byt orientering</string>
+    <string name="editor_crop_swap_to_portrait">Växla till stående</string>
+    <string name="editor_crop_swap_to_landscape">Växla till liggande</string>
+    <string name="editor_crop_tab_straighten">Räta upp</string>
+    <string name="editor_crop_reset_value">Återställ %1$s till 0</string>
+    <string name="editor_crop_value_hint">Dubbeltryck för att återställa, tryck för att ange</string>
+    <string name="editor_crop_frame">Beskärningsram</string>
+    <string name="editor_crop_frame_state">%1$s × %2$s px</string>
+    <string name="editor_crop_handle_left">Vänster kant</string>
+    <string name="editor_crop_handle_right">Höger kant</string>
+    <string name="editor_crop_handle_top">Övre kant</string>
+    <string name="editor_crop_handle_bottom">Nedre kant</string>
+    <string name="editor_crop_reset">Återställ</string>
+    <string name="editor_crop_guided_upright">Styrd upprätning</string>
+    <string name="editor_crop_guided_hint">Rita längs linjer som ska vara raka</string>
+    <string name="editor_crop_guided_count">%1$d av 4 hjälplinjer</string>
+    <string name="editor_crop_guides_clear">Rensa hjälplinjer</string>
+    <string name="editor_crop_guide">Hjälplinje %1$d</string>
+</resources>

@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="locations">Platser</string>
+    <string name="cloud_people">Personer</string>
+    <string name="categories">Kategorier</string>
+    <string name="categorise_your_media">Kategorisera dina mediefiler</string>
+    <string name="library_customize_title">Anpassa biblioteket</string>
+    <string name="library_customize_hint">Genvägar: dra för att ordna om. Tryck på en panel och dra sedan i kanten för att ändra storlek</string>
+    <string name="library_shortcuts_more">Visa fler</string>
+    <string name="library_shortcuts_less">Visa färre</string>
+    <string name="library_section_all_shortcuts">Alla genvägar</string>
+    <string name="library_section_all_shortcuts_summary">Visa alla genvägar i stället för Visa fler</string>
+    <string name="library_section_pinned">Fästa album</string>
+    <string name="library_section_pinned_summary">Karusell ovanför dina album</string>
+    <string name="library_section_album_sections">Albumavsnitt</string>
+    <string name="library_section_album_sections_summary">Gruppera album i Vanliga, Appar med mera</string>
+    <string name="library_section_media_types">Medietyper</string>
+    <string name="library_section_media_types_summary">Videor, foton, GIF-bilder och RAW som album</string>
+    <string name="library_edit_done">Klar</string>
+    <string name="library_shortcut_hide">Dölj genväg</string>
+    <string name="library_shortcut_resize_width">Ändra bredd, nu %1$s</string>
+    <string name="library_shortcut_resize_height">Ändra höjd, nu %1$s</string>
+    <string name="library_shortcut_select">Markera för att ändra storlek</string>
+    <string name="library_shortcut_cover">Foton på Favoriter-panelen</string>
+    <string name="library_shortcut_cover_latest">Senaste</string>
+    <string name="library_shortcut_cover_oldest">Äldsta</string>
+    <string name="library_shortcut_cover_shuffle">Blanda</string>
+    <string name="library_shortcut_layout">Layout</string>
+    <string name="library_shortcut_layout_grid">Rutnät</string>
+    <string name="library_shortcut_layout_scrapbook">Scrapbook</string>
+    <string name="library_shortcut_scrapbook_frames">Vita ramar</string>
+    <string name="library_albums_order">Albumordning</string>
+    <string name="library_albums_order_summary">Dra albumen till den ordning du vill ha</string>
+    <string name="library_albums_order_unavailable">Kräver minst två album med albumavsnitt avstängda</string>
+    <string name="library_vault_locked">Låst</string>
+    <plurals name="library_vault_count">
+        <item quantity="one">%1$d valv</item>
+        <item quantity="other">%1$d valv</item>
+    </plurals>
+    <plurals name="library_trash_next_expiry">
+        <item quantity="one">Nästa objekt tas bort om %1$d dag</item>
+        <item quantity="other">Nästa objekt tas bort om %1$d dagar</item>
+    </plurals>
+    <string name="library_trash_expiry_today">Nästa objekt tas bort i dag</string>
+    <string name="library_section_hidden">Dolda</string>
+    <string name="library_shortcut_show">Visa genväg</string>
+    <string name="library_sections_title">Avsnitt</string>
+    <string name="trash">Papperskorg</string>
+    <string name="favorites">Favoriter</string>
+    <string name="vault">Valv</string>
+    <string name="ignored">Ignorerade</string>
+    <string name="memories">Minnen</string>
+    <string name="security_private_folder">Privat mapp</string>
+    <string name="cloud_archive">Arkiv</string>
+    <string name="cloud_shared_links">Delade länkar</string>
+    <string name="cloud_backup_and_sync">Säkerhetskopiering och synkronisering</string>
+    <string name="cloud_accounts">Molnkonton</string>
+    <string name="favorites_info_title">Dina favoriter</string>
+    <string name="favorites_info_summary">Tryck länge på ett foto eller en video för att markera det och tryck sedan på hjärtikonen för att lägga till i favoriter. Objekt som läggs till här är en genväg och tas inte bort från sitt ursprungliga album.</string>
+    <string name="unknown_location">Okänd plats</string>
+    <string name="duplicates">Dubbletter</string>
+    <plurals name="library_duplicates_summary">
+        <item quantity="one">%1$d uppsättning · %2$s</item>
+        <item quantity="other">%1$d uppsättningar · %2$s</item>
+    </plurals>
+</resources>

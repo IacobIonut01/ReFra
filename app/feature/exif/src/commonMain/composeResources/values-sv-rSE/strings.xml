@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Generic actions -->
+    <string name="action_cancel">Avbryt</string>
+    <string name="action_confirm">Bekräfta</string>
+    <string name="close">Stäng</string>
+    <string name="copy">Kopiera</string>
+    <string name="done">Klar</string>
+    <string name="ok">OK</string>
+    <string name="search">Sök</string>
+    <string name="search_albums">Sök album</string>
+
+    <!-- Album picker -->
+    <string name="album_name">Albumnamn</string>
+    <string name="create_new_album">Skapa nytt album</string>
+    <string name="location_new_album">Plats: Internlagring/%1$s</string>
+    <string name="move_to_another_album">Flytta till ett annat album</string>
+    <string name="n_albums">%1$d album</string>
+    <string name="open_album">Öppna album</string>
+    <string name="open_media">Öppna objekt</string>
+    <string name="transfer_on_device">På den här enheten</string>
+    <string name="transfer_unavailable_cloud">Otillgängliga molnalbum</string>
+
+    <!-- Transfer progress / completion -->
+    <string name="category_media_count">%1$d objekt</string>
+    <string name="cloud_copy_incomplete">Kopieringen är ofullständig</string>
+    <string name="cloud_move_incomplete">Flytten är ofullständig</string>
+    <string name="cloud_move_removing_originals">Tar bort original…</string>
+    <string name="retry_failed_items">Försök igen med misslyckade objekt</string>
+    <string name="transfer_complete_summary">%1$d objekt · %2$s</string>
+    <string name="transfer_copy_complete">Kopieringen är klar</string>
+    <string name="transfer_copy_failed">Kopieringen kunde inte slutföras. Dina original är oförändrade.</string>
+    <string name="transfer_copying">Kopierar</string>
+    <string name="transfer_move_complete">Flytten är klar</string>
+    <string name="transfer_moving">Flyttar</string>
+    <string name="transfer_original_retained">Kopierad; originalet behölls</string>
+
+    <!-- Transfer destination status -->
+    <string name="cloud_copy_account_unavailable">Molnkontot är otillgängligt</string>
+    <string name="cloud_copy_offline">Anslut för att kopiera till det här albumet</string>
+    <string name="cloud_copy_provider_unsupported">Den här leverantören stöder inte albumkopiering</string>
+    <string name="cloud_copy_read_only">Molnkontot är skrivskyddat</string>
+    <string name="cloud_copy_source_unsupported">Den här källan kan inte överföras</string>
+    <string name="cloud_move_mixed_unsupported">Flytta lokala objekt och molnobjekt separat</string>
+    <string name="cloud_move_unsupported">Det här urvalet kan inte flyttas säkert till det albumet; använd Kopiera i stället</string>
+
+    <!-- Locked albums -->
+    <string name="locked">Låst</string>
+    <string name="locked_album_security_error">Ställ in en säkerhetsåtgärd på telefonen (PIN, mönster, lösenord eller biometri) innan du låser eller låser upp album.</string>
+
+    <!-- Metadata view -->
+    <string name="all_metadata">All metadata</string>
+    <string name="loading_metadata">Hämtar metadata…</string>
+    <string name="no_metadata_found">Ingen metadata hittades</string>
+    <string name="no_metadata_found_summary">Den här filen saknar EXIF-, XMP- eller IPTC-data. Skärmdumpar och bilder som sparats från appar saknar ofta det.</string>
+    <string name="filter_metadata_fields">Filtrera fält</string>
+    <string name="clear_metadata_filter">Rensa filter</string>
+    <string name="no_matching_metadata_fields">Inga fält matchar ”%1$s”</string>
+    <string name="copy_all_metadata">Kopiera all metadata</string>
+    <plurals name="metadata_field_count">
+        <item quantity="one">%1$d fält</item>
+        <item quantity="other">%1$d fält</item>
+    </plurals>
+
+    <!-- Metadata edit -->
+    <string name="description">Beskrivning</string>
+    <string name="edit_name_and_description">Namn och beskrivning</string>
+    <string name="media_name">Namn</string>
+    <string name="action_save">Spara</string>
+    <string name="video_description_local_only">Videobeskrivningar lagras lokalt och skrivs inte till filen</string>
+
+    <!-- Capture date edit -->
+    <string name="capture_date_date">Datum</string>
+    <string name="capture_date_may_move">Om du ändrar datumet kan objektet flyttas på din tidslinje.</string>
+    <string name="capture_date_time">Tid</string>
+    <string name="create_copy">Skapa kopia</string>
+    <string name="dated_copy_created">Daterad kopia skapad</string>
+    <string name="dated_copy_created_summary">Den nya kopian innehåller det valda inspelningsdatumet.</string>
+    <string name="dated_copy_loss_summary">Kopian är en sammanslagen bild och bevarar kanske inte animering, HDR, lager eller ursprungliga sensordata. Originalet behålls.</string>
+    <string name="dated_copy_required">Skapa en daterad kopia?</string>
+    <string name="dated_copy_required_summary">Den här filen kan inte lagra ett inspelningsdatum direkt. ReFra kan skapa en PNG-kopia med det valda datumet.</string>
+    <string name="edit_capture_date">Redigera inspelningsdatum</string>
+    <string name="keep_both">Behåll båda</string>
+    <string name="move_original_to_trash">Flytta originalet till papperskorgen</string>
+    <string name="save_date">Spara datum</string>
+    <string name="set_capture_date">Ange inspelningsdatum</string>
+</resources>

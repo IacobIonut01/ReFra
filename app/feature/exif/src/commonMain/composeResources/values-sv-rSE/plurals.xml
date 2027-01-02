@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="cloud_copy_failed_count">
+        <item quantity="one">%1$d av %2$d objekt kunde inte kopieras</item>
+        <item quantity="other">%1$d av %2$d objekt kunde inte kopieras</item>
+    </plurals>
+</resources>

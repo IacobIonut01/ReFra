@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<resources>
+    <string name="ai_models_not_installed">AI-modeller är inte installerade. Ladda ner dem från Inställningar &gt; Smarta funktioner.</string>
+    <string name="night_mode">Nattläge</string>
+    <string name="panoramas">Panoramor</string>
+    <string name="photospheres">Fotosfärer</string>
+    <string name="long_exposures">Lång exponering</string>
+    <string name="motion_photos">Rörelsefoton</string>
+    <string name="group_type_bursts">Serietagningar</string>
+    <string name="group_type_raw_jpg">RAW + JPG</string>
+    <string name="group_type_edits">Redigeringar</string>
+    <string name="visual_search_failed">Visuell sökning kunde inte bearbeta den här bilden</string>
+    <string name="search_failed">Sökningen kunde inte slutföras</string>
+</resources>
