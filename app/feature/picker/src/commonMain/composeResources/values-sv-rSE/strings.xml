@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="photos">Foton</string>
+    <string name="albums">Album</string>
+    <string name="favorites">Favoriter</string>
+    <string name="preview">Förhandsgranska</string>
+    <string name="close">Stäng</string>
+    <string name="security_private_folder">Privat mapp</string>
+    <string name="cloud">Moln</string>
+    <string name="vault">Valv</string>
+    <string name="action_add">Lägg till</string>
+    <string name="action_add_count">Lägg till %1$d</string>
+    <string name="action_ok">OK</string>
+    <string name="add_media">Lägg till mediefiler</string>
+    <string name="picker_selected_count">%1$d markerade</string>
+    <string name="picker_preparing_title">Förbereder dina objekt</string>
+    <string name="picker_preparing">Förbereder %1$d av %2$d…</string>
+    <string name="picker_preparing_generic">Förbereder…</string>
+    <string name="picker_prepare_failed">Vissa objekt kunde inte förberedas</string>
+    <string name="picker_locked_title">Ställ in ett skärmlås</string>
+    <string name="locked">Låst</string>
+    <string name="locked_album_security_error">Ställ in en säkerhetsåtgärd på telefonen (PIN, mönster, lösenord eller biometri) innan du låser eller låser upp album.</string>
+    <plurals name="picker_album_items">
+        <item quantity="one">%1$d objekt</item>
+        <item quantity="other">%1$d objekt</item>
+    </plurals>
+    <string name="picker_vault_intro_title">Välj ett valv</string>
+    <string name="picker_vault_intro">Lås upp ett valv för att välja från det. Endast de objekt du lägger till dekrypteras.</string>
+    <string name="picker_vault_notice">Endast de objekt du lägger till dekrypteras när du trycker på Lägg till.</string>
+    <string name="picker_cloud_notice">Objekt du lägger till laddas ner först, så stora videor kan ta en stund.</string>
+    <string name="picker_empty_title">Inget att välja än</string>
+    <string name="picker_empty_summary">Foton och videor visas här. Testa Album för din privata mapp, valv och molnet.</string>
+    <string name="picker_empty_source">Det finns inget här än.</string>
+    <string name="header_today">I dag</string>
+    <string name="header_yesterday">I går</string>
+</resources>

@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="action_cancel">Avbryt</string>
+    <string name="action_save">Spara</string>
+    <string name="albums">Album</string>
+    <string name="continue_string">Fortsätt</string>
+    <string name="go_back">Gå tillbaka</string>
+    <string name="ignored_albums">Ignorerade album</string>
+    <string name="no_ignored_albums">Inget ignoreras</string>
+    <string name="setup_type_regex_example_second_subtitle">.*/WhatsApp/.*</string>
+    <string name="setup_type_regex_example_third_subtitle">/storage/emulated/0/DCIM/.*</string>
+    <string name="setup_type_regex_example_title">Exempel</string>
+    <string name="setup_type_regex_first_subtitle">.*Screenshots.*</string>
+
+    <!-- Feature-local literals that were hardcoded in the app sources -->
+    <string name="unknown_album">Okänd</string>
+    <string name="no_matches">Inga träffar</string>
+    <string name="matched_more_count">+%1$d till</string>
+    <string name="album_items_count">%1$d objekt</string>
+    <string name="continue_with_count">%1$s · %2$d</string>
+
+    <!-- Ignored albums page -->
+    <string name="ignored_summary_title">Utom synhåll, kvar på telefonen</string>
+    <string name="ignored_summary_body">Ignorerade album flyttas eller raderas aldrig. De slutar bara visas där du väljer.</string>
+    <plurals name="ignored_rules_count">
+        <item quantity="one">%1$d regel</item>
+        <item quantity="other">%1$d regler</item>
+    </plurals>
+    <string name="ignored_rules_label">aktiva</string>
+    <plurals name="ignored_albums_hidden_count">
+        <item quantity="one">%1$d album</item>
+        <item quantity="other">%1$d album</item>
+    </plurals>
+    <string name="ignored_albums_hidden_label">dolda från vyn</string>
+    <string name="ignored_filter_all">Alla</string>
+    <string name="ignored_filter_single">Enskilt album</string>
+    <string name="ignored_filter_several">Flera album</string>
+    <string name="ignored_filter_patterns">Mönster</string>
+    <string name="ignored_filter_empty">Inga regler av den här typen</string>
+    <string name="ignored_group_both">Album och tidslinje</string>
+    <string name="ignored_group_both_summary">Dolda överallt i galleriet</string>
+    <string name="ignored_group_albums">Endast fliken Album</string>
+    <string name="ignored_group_albums_summary">Deras foton visas fortfarande på tidslinjen</string>
+    <string name="ignored_group_timeline">Endast tidslinje</string>
+    <string name="ignored_group_timeline_summary">Albumen finns kvar i biblioteket, deras foton lämnar tidslinjen</string>
+    <string name="ignored_kind_single">Enskilt album</string>
+    <plurals name="ignored_kind_several">
+        <item quantity="one">%1$d album</item>
+        <item quantity="other">%1$d album</item>
+    </plurals>
+    <plurals name="ignored_kind_pattern">
+        <item quantity="one">Sökvägsmönster · %1$d träff</item>
+        <item quantity="other">Sökvägsmönster · %1$d träffar</item>
+    </plurals>
+    <string name="ignored_footnote">Filerna ligger kvar där de är, så andra appar och molnsäkerhetskopior ser dem fortfarande. Använd Valv för att låsa in foton i stället.</string>
+    <string name="ignored_add_action">Ignorera album</string>
+    <string name="ignored_empty_body">Dölj album du inte vill bläddra förbi, som skärmdumpar eller chattnedladdningar. Inget flyttas eller raderas.</string>
+
+    <!-- Rule options sheet -->
+    <string name="ignored_rule_hidden_from">Dold från</string>
+    <string name="ignored_rule_name">Namn</string>
+    <string name="ignored_rule_name_unset">Inte angivet</string>
+    <string name="ignored_rule_pattern">Sökvägsmönster</string>
+    <string name="ignored_location_albums">Fliken Album</string>
+    <string name="ignored_location_timeline">Tidslinje</string>
+    <string name="ignored_location_both">Album och tidslinje</string>
+    <string name="ignored_stop">Sluta ignorera</string>
+    <string name="ignored_stopped">Slutade ignorera %1$s</string>
+    <string name="ignored_undo">Ångra</string>
+
+    <!-- Ignore sheet -->
+    <string name="ignored_setup_step">Steg %1$d av %2$d</string>
+    <string name="ignored_setup_choose_title">Välj vad som ska ignoreras</string>
+    <string name="ignored_setup_edit_albums_title">Ändra vad som ignoreras</string>
+    <string name="ignored_method_albums">Album</string>
+    <string name="ignored_method_pattern">Sökvägsmönster</string>
+    <string name="ignored_search_albums">Sök album</string>
+    <string name="ignored_search_empty">Inga album matchar ”%1$s”</string>
+    <string name="ignored_album_already_ignored">Redan ignorerat</string>
+    <string name="ignored_action_back">Tillbaka</string>
+    <string name="ignored_pattern_label">Mönster för mappsökväg</string>
+    <plurals name="ignored_pattern_matches">
+        <item quantity="one">%1$d album matchar. Uppdateras medan du skriver.</item>
+        <item quantity="other">%1$d album matchar. Uppdateras medan du skriver.</item>
+    </plurals>
+    <string name="ignored_pattern_no_matches">Inga album matchar ännu. Matchande mappar som skapas senare döljs också.</string>
+    <string name="ignored_pattern_invalid">Ogiltigt mönster. Kontrollera hakparenteser och specialtecken.</string>
+    <string name="ignored_pattern_in_use">En annan regel använder redan det här mönstret.</string>
+    <string name="ignored_matches_title">Träffar</string>
+    <string name="ignored_examples_summary">Tryck på ett för att utgå från det. Ett mönster måste matcha hela mappsökvägen.</string>
+    <string name="ignored_example_screenshots">Allt med ”Screenshots” i sökvägen</string>
+    <string name="ignored_example_whatsapp">Allt i mappen WhatsApp</string>
+    <string name="ignored_example_dcim">Allt under DCIM på internlagringen</string>
+    <string name="ignored_setup_where_title">Var ska de döljas?</string>
+    <string name="ignored_setup_edit_where_title">Redigera den här regeln</string>
+    <string name="ignored_hide_from">Dölj från</string>
+    <string name="ignored_hide_from_summary">Inget raderas. Du kan ändra detta senare.</string>
+    <string name="ignored_option_albums_summary">Albumet lämnar biblioteket. Dess foton finns kvar på tidslinjen.</string>
+    <string name="ignored_option_timeline_summary">Dess foton lämnar tidslinjen. Albumet finns kvar i biblioteket.</string>
+    <string name="ignored_option_both">Överallt</string>
+    <string name="ignored_option_both_summary">Dold från både biblioteket och tidslinjen.</string>
+    <string name="ignored_name_label">Regelnamn (valfritt)</string>
+    <plurals name="ignored_selection_summary">
+        <item quantity="one">%1$d album · %2$d objekt</item>
+        <item quantity="other">%1$d album · %2$d objekt</item>
+    </plurals>
+    <plurals name="ignored_confirm_albums">
+        <item quantity="one">Ignorera %1$d album</item>
+        <item quantity="other">Ignorera %1$d album</item>
+    </plurals>
+    <string name="ignored_confirm_pattern">Ignorera matchande album</string>
+</resources>
